@@ -4,16 +4,10 @@
 
 <h1 align="center">Pleje</h1>
 
-<p align="center"><b>Was im Haus dran ist.</b><br>
-Filter, Entkalken, Rauchmelder, Hecke und Batterien: Pleje weiß, was wann zu pflegen ist,<br>
-mit den Werten aus Home Assistant, als App auf iPhone, iPad und Mac.</p>
+*Pleje* ist Dänisch und heißt Pflege. Die App weiß, was im Haus wann dran ist: Filter tauschen, entkalken, Rauchmelder testen, Hecke schneiden, Batterien wechseln.
+Sie rechnet nach Kalender, nach Läufen der Spülmaschine oder danach, wie voll ein Filter ist. Zählerstände, Batterien und Wetter holt sie sich aus Home Assistant.
 
-<p align="center">
-  <a href="docs/installation.md">Installieren</a> ·
-  <a href="docs/verbindungen.md">Verbinden</a> ·
-  <a href="docs/api.md">Schnittstelle</a> ·
-  <a href="docs/architektur.md">Architektur</a>
-</p>
+Bei uns läuft sie seit Dezember 2026. Ein fertiges Produkt ist sie nicht, und die Oberfläche gibt es nur auf Deutsch.
 
 <table align="center">
   <tr>
@@ -44,41 +38,36 @@ mit den Werten aus Home Assistant, als App auf iPhone, iPad und Mac.</p>
   </tr>
 </table>
 
-## Was Pleje kann
+## Die Lüftung braucht neue Filter
 
-- **Fällig:** Pleje öffnet mit dem, was überfällig ist, diese Woche ansteht und demnächst kommt. Die Zahl steht am Tab und am App-Symbol.
-- **Vorlagen:** 38 übliche Geräte mit ihren Aufgaben zum Antippen, von der Spülmaschine bis zum Rauchmelder. Danach lässt sich alles ändern.
-- **Fünf Rhythmen:** in festem Abstand, in bestimmten Monaten, nach Läufen oder Betriebsstunden, bei einem bestimmten Stand („Filter zu 90 % verbraucht“) oder vor einer anderen Aufgabe („Filter kaufen“ vor „Filter tauschen“).
-- **Passende Tage:** Saisonarbeiten richten sich nach dem Wetter: vor dem ersten Frost, an trockenen Tagen, erst wenn kein Frost mehr kommt oder bei Sonne vom Dach.
-- **Erledigt, Später, Auslassen:** mit einem Tipp oder Wischen, auf Wunsch mit Datum, Kosten und Notiz, immer mit Rückgängig. Was Home Assistant selbst bemerkt (ein Zähler springt zurück), trägt Pleje von allein ein.
-- **Anleitung:** je Aufgabe Schritte, Teilenummer, Link zum Material und Fotos.
-- **Material:** Filter, Entkalker und Ähnliches mit Bestand. Was für die nächsten 30 Tage fehlt, steht unter „Bestellen“, bis es angekommen ist.
-- **Batterien:** Stand, Zelltyp und letzter Wechsel aller Funkgeräte, dazu, welche Zellen fehlen und welche Geräte verstummt sind.
-- **Jahr und Verlauf:** was in den nächsten zwölf Monaten kommt, und was wann gemacht wurde und gekostet hat.
-- **QR-Aufkleber:** ans Gerät kleben, scannen, abhaken.
-- **Wochenmitteilung:** samstags, was diese Woche ansteht, nur wenn etwas ansteht.
+1. Zweimal im Jahr müssen die Filter raus. Zwei Wochen vorher steht in Pleje „Filter kaufen“, mit Teilenummer und Link.
+2. Ein Tipp auf „Bestellt“, später einer auf „Angekommen“. Dann stimmt auch der Bestand.
+3. Am Samstag vorher kommt auf Wunsch eine Mitteilung, was in der Woche ansteht. Die Schritte zum Tauschen stehen an der Aufgabe, gern auch mit Fotos.
+4. Nach links wischen, erledigt. Pleje zieht die Filter vom Bestand ab und rechnet ab heute wieder ein halbes Jahr.
 
-Pleje läuft im Browser und als App auf dem Home-Bildschirm, ohne App Store.
-Die Oberfläche ist deutsch.
+## Und sonst
 
-## Zusammen mit anderen
+- Für den Anfang gibt es Vorlagen für 38 Geräte, vom Kaffeevollautomaten bis zur Hecke.
+- Springt der Zähler der Kaffeemaschine zurück, hat jemand entkalkt. Pleje trägt das dann selbst ein.
+- Den Außenwasserhahn zieht Pleje vor den ersten Frost. Zum Ölen der Gartenmöbel nennt es den nächsten trockenen Tag.
+- Bei Batterien steht, welche Zelle hineingehört, wie voll sie ist und welches Gerät sich nicht mehr meldet.
+- Ein QR-Aufkleber am Gerät führt direkt zu seinen Aufgaben.
+- Der Verlauf weiß, wann zuletzt jemand dran war und was es gekostet hat.
 
-Pleje geht allein. Mit diesen dreien kann es mehr, und bei jeder genügt es,
-sie auf einer Seite zu verbinden:
+## Was man braucht
 
-| | Pleje bekommt | und gibt zurück |
-|---|---|---|
-| [Home Assistant](https://github.com/bryggers/pleje-homeassistant) | Zählerstände, Batterien, Wetter | Aufgabenliste, Kalender, Sensoren, Ereignisse und Aktionen, Sprachbefehle |
-| [Styr](https://github.com/sty-re/styr), Einkaufsliste und Vorrat | wie viele Batterien da sind | fehlende auf die Einkaufsliste, was fällig ist auf die Startseite |
-| [Vink](https://github.com/bryggers/vink), Alarme aufs Handy | gewechselte Batterien und Erledigtes, gleich am Alarm eingetragen | wichtige überfällige Aufgaben und leere Batterien ohne Ersatz, dazu Zelltyp und Vorrat am Alarm |
+| Vorhanden | Dann geht |
+|---|---|
+| nur Docker | Aufgaben nach Kalender, Material, Verlauf und die Mitteilung am Samstag |
+| [Home Assistant](https://github.com/bryggers/pleje-homeassistant) | dazu Zählerstände, Wetter und mit [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) die Batterien. Die Aufgaben stehen auch dort, als To-do-Liste und im Kalender |
+| [Styr](https://github.com/sty-re/styr) | wie viele Batterien noch da sind. Fehlende kommen auf die Einkaufsliste |
+| [Vink](https://github.com/bryggers/vink) | wichtiges Überfälliges als Alarm aufs Handy, abhaken geht gleich dort |
 
-So geht es: [docs/verbindungen.md](docs/verbindungen.md).
+Wie die Apps zusammenarbeiten, steht bei [Bryggers](https://github.com/bryggers).
 
 ## Installieren
 
-**In Home Assistant OS** läuft Pleje als App mit eigener Datenbank und ist
-sofort mit Home Assistant verbunden:
-[bryggers/pleje-homeassistant](https://github.com/bryggers/pleje-homeassistant).
+**In Home Assistant OS** läuft Pleje als App mit eigener Datenbank und ist sofort mit Home Assistant verbunden. Wie das geht, steht in [pleje-homeassistant](https://github.com/bryggers/pleje-homeassistant).
 
 **Mit Docker**, auf amd64 und arm64:
 
@@ -87,38 +76,21 @@ curl -LO https://raw.githubusercontent.com/bryggers/pleje/main/docker/docker-com
 docker compose up -d
 ```
 
-Danach http://localhost:3100 öffnen und das erste Konto anlegen. Eigene
-Adresse, HTTPS, Anmeldung über OpenID Connect und Sicherung stehen in
-[docs/installation.md](docs/installation.md).
+Danach http://localhost:3100 öffnen und das erste Konto anlegen.
+
+Die App auf dem Home-Bildschirm und die Mitteilung am Samstag brauchen [HTTPS](docs/installation.md#https).
+
+## Anleitungen
+
+- [Installation, HTTPS, OpenID Connect und Sicherung](docs/installation.md)
+- [Home Assistant, Styr und Vink verbinden](docs/verbindungen.md)
+- [Eigenes Monitoring](docs/monitoring.md)
+- [Schnittstelle](docs/api.md) und [Aufbau](docs/architektur.md)
 
 ## Entwickeln
 
-Pleje ist eine SvelteKit-App mit PostgreSQL und Drizzle. Zum Entwickeln
-braucht es weder einen Postgres-Server noch Home Assistant: PGlite ersetzt
-die Datenbank, Probedaten ersetzen die Quellen.
-
-```sh
-cd app
-npm ci
-cp .env.lokal.example .env
-mkdir -p .lokal
-npm run dev:db          # läuft weiter, zweites Terminal für den Rest
-npm run db:migrate
-npm run db:testdaten
-npm run dev             # http://127.0.0.1:5195
-```
-
-Vor einem Commit müssen `npm run check`, `npm test` und `npm run build`
-durchlaufen.
-
-| Ordner | Inhalt |
-|---|---|
-| [app/](app/) | Die App: SvelteKit, Datenbankschema, Migrationen, Tests, Dockerfile |
-| [docker/](docker/) | Compose-Datei, dazu ein Beispiel mit Tailscale |
-| [docs/](docs/) | Installation, Verbindungen, Schnittstelle, Architektur, Oberfläche |
+Gebaut mit SvelteKit und PostgreSQL. Zum Entwickeln werden Datenbank und Home Assistant nachgespielt. Wie das geht, steht in [CLAUDE.md](CLAUDE.md#entwickeln).
 
 ## Lizenz
 
-[AGPL-3.0-or-later](LICENSE). Die Symbole in der App stammen aus
-[Framework7 Icons](https://github.com/framework7io/framework7-icons) (MIT),
-mehr in [docs/lizenzen.md](docs/lizenzen.md).
+[AGPL-3.0-or-later](LICENSE), dazu die [Lizenzen der Abhängigkeiten](docs/lizenzen.md).
