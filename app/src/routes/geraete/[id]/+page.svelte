@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
 	 * Ein Gerät (Plan, Vorschau „Gerät“): oben Art und Name, darunter die
-	 * Pflege mit Stand, dann Angaben (Kauf, Garantie, Handbuch) und der
-	 * Verlauf dieses Geräts. Ein Tipp auf eine Aufgabe öffnet „Erledigt“
+	 * Pflege mit Stand, das Material dafür, dann Angaben (Kauf, Garantie,
+	 * Handbuch) und der Verlauf dieses Geräts. Ein Tipp auf eine Aufgabe öffnet „Erledigt“
 	 * mit Datum, Kosten und Notiz; Wischen erledigt heute.
 	 */
 	import { page } from '$app/state';
@@ -10,6 +10,7 @@
 	import Symbol from '#lib/components/Symbol.svelte';
 	import ArtSymbol from '#lib/components/ArtSymbol.svelte';
 	import AufgabeZeile from '#lib/components/AufgabeZeile.svelte';
+	import MaterialListe from '#lib/components/MaterialListe.svelte';
 	import SpaeterBlatt from '#lib/components/SpaeterBlatt.svelte';
 	import AufgabeBlatt from '#lib/components/AufgabeBlatt.svelte';
 	import GeraetBlatt from '#lib/components/GeraetBlatt.svelte';
@@ -107,6 +108,13 @@
 			<p class="fuss">Tippen trägt ein und führt zum Bearbeiten. Nach links wischen: „Später“ oder „Erledigt“.</p>
 		{/if}
 	</section>
+
+	{#if data.material.length}
+		<section class="gruppe" aria-label="Material">
+			<h2>Material</h2>
+			<MaterialListe posten={data.material} geraet={data.geraet.name} />
+		</section>
+	{/if}
 
 	{#if angaben.length || data.geraet.handbuchUrl || data.paperless}
 		<section class="gruppe" aria-label="Angaben">

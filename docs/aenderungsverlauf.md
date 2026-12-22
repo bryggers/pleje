@@ -2,6 +2,12 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-22: **Material auch beim Gerät.** Unter der Pflege steht jetzt, was dafür
+  da ist: Filter bei der Lüftung, Spülmaschinentabs bei der Spülmaschine, mit
+  denselben Knöpfen wie im Tab „Material“. Zuordnen muss man nichts
+  ([architektur.md](architektur.md#material)). Dabei behoben: Hing eine Kauf-Aufgabe
+  an einem anderen Gerät als die Aufgabe, für die sie einkauft, nannte die
+  Geräteseite sie fällig, obwohl das Material schon da war.
 - 2026-12-22: **Spülmaschinentabs auf die Einkaufsliste.** Was je Lauf weniger wird,
   kommt wie Batterien per Knopf auf die Liste in Styr, mit Rückgängig und nie
   doppelt. Solange es dort offen steht, ruht die Erinnerung. Sie heißt jetzt „Geht

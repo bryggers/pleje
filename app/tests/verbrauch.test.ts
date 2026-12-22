@@ -16,7 +16,7 @@ import {
 	material_sichern_aktion,
 	verbrauch_nachziehen
 } from '#lib/server/material';
-import { material_mit_stand } from '#lib/server/pflege';
+import { geraet_lesen, material_mit_stand } from '#lib/server/pflege';
 import { morgenzeile } from '#lib/server/ueberblick';
 import { aufgabe_neu, geraet_neu, leeren } from './hilfe';
 import { HA, STYR, STYR_KEY, TOKEN, welt } from './falsche_welt';
@@ -234,6 +234,31 @@ describe('Erinnern und auffüllen', () => {
 		await expect(auffuellen(m.id, 0, null)).rejects.toThrow('Wie viel');
 		await expect(auffuellen(999, 5, null)).rejects.toMatchObject({ status: 404 });
 		expect(await db.select().from(bestellung)).toEqual([]);
+	});
+});
+
+describe('Beim Gerät', () => {
+	const am = async (id: number) => (await geraet_lesen(id))!.material.map((p) => [p.name, p.bestand]);
+	it('steht, was am selben Zähler hängt wie eine Aufgabe dort oder was eine braucht', async () => {
+		await db.insert(zugang).values({ dienst: 'styr', url: STYR, schluessel: STYR_KEY });
+		const [maschine, lueftung] = [await geraet_neu('Spülmaschine', 'Küche'), await geraet_neu()];
+		const [filter] = await db.insert(material).values([{ name: 'Filter G4', bestand: 1 }, { name: 'Ersatzlampe', bestand: 3 }]).returning();
+		await aufgabe_neu(maschine.id, { titel: 'Sieb reinigen', art: 'laeufe', entity: ZYKLEN, schwelle: 30 });
+		await aufgabe_neu(lueftung.id, { materialId: filter.id });
+		await tabs();
+		const gefragt = () => w.rufe.filter((r) => r.url.includes('/api/v1/liste')).length;
+		expect([await am(lueftung.id), gefragt()]).toEqual([[['Filter G4', 1]], 0]);
+		expect([await am(maschine.id), gefragt()]).toEqual([[['Spülmaschinentabs', 20]], 1]);
+	});
+	it('rechnet mit allen Geräten: ihr Bedarf zählt, und eine Kauf-Aufgabe kennt das Material von nebenan', async () => {
+		const [lueftung, reiniger] = [await geraet_neu(), await geraet_neu('Luftreiniger', 'Büro')];
+		const [filter] = await db.insert(material).values({ name: 'Filter G4', bestand: 1 }).returning();
+		const tauschen = await aufgabe_neu(lueftung.id, { startAm: '2020-01-01', materialId: filter.id });
+		await aufgabe_neu(reiniger.id, { startAm: '2020-01-01', materialId: filter.id });
+		await aufgabe_neu(reiniger.id, { titel: 'Filter kaufen', art: 'vorlauf', bezugAufgabeId: tauschen.id, vorlaufTage: 14 });
+		const g = (await geraet_lesen(reiniger.id))!;
+		expect(g.material).toMatchObject([{ name: 'Filter G4', fehlt: 1 }]);
+		expect(g.aufgaben.find((a) => a.art === 'vorlauf')!.faellig.rechts).toBe('liegt bereit');
 	});
 });
 

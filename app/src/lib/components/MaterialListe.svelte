@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * Material als Liste, auf „Fällig“ und auf der Materialseite. Rechts der
+	 * Material als Liste, auf „Fällig“, „Material“ und beim Gerät. Rechts der
 	 * nächste Schritt: „Bestellt“, dann „Angekommen“, beides mit
 	 * Rückgängig. Was je Lauf weniger wird, kauft man im Laden: erst „Auf die
 	 * Liste“ (Styr), dann „Auffüllen“, das fragt, wie viele. Ein Tipp auf die
@@ -14,7 +14,14 @@
 	import { bestand_text, type Posten } from '#lib/material';
 	import { datum_lesbar, heute } from '#lib/faellig';
 
-	let { posten }: { posten: Posten[] } = $props();
+	let {
+		posten,
+		geraet = null
+	}: {
+		posten: Posten[];
+		/** Auf der Geräteseite: Sein Name steht schon oben. */
+		geraet?: string | null;
+	} = $props();
 
 	let gewaehlt = $state<number | null>(null);
 	let offen = $state(false);
@@ -24,8 +31,8 @@
 	function wofuer(p: Posten): string {
 		if (p.zaehler?.schweigt) return `Zähler schweigt seit ${p.zaehler.schweigt} Tagen`;
 		if (p.zaehler) return p.knapp && p.auf_der_liste ? 'steht auf der Liste' : 'eins je Lauf';
-		const [a] = p.aufgaben;
-		return a ? `${a.titel} (${a.geraet})${p.aufgaben.length > 1 ? ` und ${p.aufgaben.length - 1} weitere` : ''}` : 'Keiner Aufgabe zugeordnet';
+		const a = p.aufgaben.find((x) => x.geraet === geraet) ?? p.aufgaben[0];
+		return a ? `${a.titel}${a.geraet === geraet ? '' : ` (${a.geraet})`}${p.aufgaben.length > 1 ? ` und ${p.aufgaben.length - 1} weitere` : ''}` : 'Keiner Aufgabe zugeordnet';
 	}
 
 	function unterzeile(p: Posten): string {

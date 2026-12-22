@@ -167,6 +167,14 @@ export function ohne_material(
 	return wahl;
 }
 
+/**
+ * Gehört es zu dem Gerät mit diesen Aufgaben? Eine davon braucht es, oder es
+ * hängt am selben Zähler wie eine: Spülmaschinentabs und „Sieb reinigen“
+ * zählen dieselben Läufe.
+ */
+export const am_geraet = (m: Lager, aufgaben: { material: { id: number } | null; felder: { entity: string | null } }[]) =>
+	aufgaben.some((a) => a.material?.id === m.id || (!!m.zaehler && a.felder.entity === m.zaehler.entity));
+
 /** Auf „Fällig“ nur, was zu tun ist. */
 export const zu_bestellen = (p: Posten) => p.fehlt > 0 || p.unterwegs.length > 0;
 

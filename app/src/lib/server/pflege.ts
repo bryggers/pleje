@@ -19,7 +19,7 @@ import { ha, ha_dienst, batterie_ziel } from './ha';
 import { vergessen } from './abruf';
 import { auf_die_liste, buchung_zuruecknehmen, einkaufsliste, entnehmen, styr, zellvorrat } from './styr';
 import { lager_lesen, material_lesen, material_verbuchen, material_zurueck, offene_bestellungen } from './material';
-import { materialliste, mit_material, type Material, type Posten } from '#lib/material';
+import { am_geraet, materialliste, mit_material, type Lager, type Material, type Posten } from '#lib/material';
 import { grund } from './log';
 
 export type AufgabeMitStand = {
@@ -75,20 +75,14 @@ export function stand_gilt_noch(a: Pick<Aufgabe, 'letzterWert' | 'letzterWertAm'
 }
 const letzte_je_aufgabe = async () => new Map([...(await letzte_mit_stand())].map(([id, l]) => [id, l.am]));
 
-/** Alle aktiven Aufgaben (oder die eines Geräts) mit Fälligkeit, dringend zuerst. */
-export async function aufgaben_mit_stand(geraet_id?: number): Promise<AufgabeMitStand[]> {
+/** Alle aktiven Aufgaben mit Fälligkeit, dringend zuerst. */
+export async function aufgaben_mit_stand(): Promise<AufgabeMitStand[]> {
 	const zeilen = await db
 		.select({ a: aufgabe, g: geraet, r: raum })
 		.from(aufgabe)
 		.innerJoin(geraet, eq(aufgabe.geraetId, geraet.id))
 		.leftJoin(raum, eq(geraet.raumId, raum.id))
-		.where(
-			and(
-				eq(aufgabe.aktiv, true),
-				eq(geraet.aktiv, true),
-				geraet_id === undefined ? undefined : eq(aufgabe.geraetId, geraet_id)
-			)
-		);
+		.where(and(eq(aufgabe.aktiv, true), eq(geraet.aktiv, true)));
 
 	const mit_stand = await letzte_mit_stand();
 	const letzte = new Map([...mit_stand].map(([id, l]) => [id, l.am]));
@@ -164,9 +158,10 @@ export async function aufgabe_lesen(id: number): Promise<AufgabeMitStand> {
 	return a;
 }
 
-/** Alles Material mit Bestand, Bestelltem, dem, was fehlt, und ob es schon auf der Einkaufsliste steht. */
-export async function material_mit_stand(aufgaben?: AufgabeMitStand[]): Promise<Posten[]> {
-	const [alle, offen] = await Promise.all([lager_lesen(), offene_bestellungen()]);
+/** Material mit Bestand, Bestelltem, dem, was fehlt, und ob es schon auf der Einkaufsliste steht; mit `nur` eine Auswahl. */
+export async function material_mit_stand(aufgaben?: AufgabeMitStand[], nur: (m: Lager) => boolean = () => true): Promise<Posten[]> {
+	const [lager, offen] = await Promise.all([lager_lesen(), offene_bestellungen()]);
+	const alle = lager.filter(nur);
 	if (!alle.length) return [];
 	const liste = alle.some((m) => m.zaehler) ? await einkaufsliste() : null;
 	return materialliste(alle, offen, aufgaben ?? (await aufgaben_mit_stand()), liste);
@@ -244,8 +239,11 @@ export async function geraete_nach_raum(): Promise<{ raum: string; geraete: Gera
 export async function geraet_lesen(id: number) {
 	const [z] = await db.select({ g: geraet, r: raum }).from(geraet).leftJoin(raum, eq(geraet.raumId, raum.id)).where(eq(geraet.id, id));
 	if (!z || !z.g.aktiv) return null;
-	const [aufgaben, verlauf] = await Promise.all([aufgaben_mit_stand(id), verlauf_lesen({ geraet_id: id, grenze: 50 })]);
-	return { geraet: z.g, raum: z.r?.name ?? null, aufgaben, verlauf };
+	// Alle Aufgaben, nicht nur seine: Was vom Material fehlt, hängt auch am Bedarf der anderen Geräte.
+	const [alle, verlauf] = await Promise.all([aufgaben_mit_stand(), verlauf_lesen({ geraet_id: id, grenze: 50 })]);
+	const aufgaben = alle.filter((a) => a.geraet.id === id);
+	const material = await material_mit_stand(alle, (m) => am_geraet(m, aufgaben));
+	return { geraet: z.g, raum: z.r?.name ?? null, aufgaben, material, verlauf };
 }
 
 /**

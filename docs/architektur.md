@@ -140,6 +140,10 @@ Läufe abgezogen sind, und schaut alle fünf Minuten nach.
 - „Auffüllen“ ist eine Bestellung, die am selben Tag ankam. Ihre Menge ist beim
   nächsten Mal der Vorschlag.
 
+**Beim Gerät** (`am_geraet()`) steht, was eine seiner Aufgaben braucht, und was am
+selben Zähler hängt wie eine davon: Spülmaschinentabs und „Sieb reinigen“ zählen
+dieselben Läufe. Eigens zuordnen muss man deshalb nichts.
+
 Gezählt wird bewusst nicht in Styr. Auch auf die Einkaufsliste kommt nur, was je
 Lauf weniger wird: Tabs kauft man im Laden. Filter bestellt man einzeln im Netz,
 dafür hat eine Einkaufsliste weder Link noch „unterwegs“, und beim Einkaufen

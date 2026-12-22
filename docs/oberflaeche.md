@@ -9,7 +9,7 @@ mit Seitenleiste. Rahmen, Blätter und Wischzeile kommen aus
 | Tab | Was |
 |---|---|
 | **Fällig** | drei Ansichten (`FaelligAnsicht`): **Fällig** mit Überfällig, Diese Woche, Demnächst (30 Tage), darunter „Bestellen“ (nur, wenn etwas fehlt oder unterwegs ist) und die Kachel Batterien mit dem Einkaufszettel; nichts fällig: „Alles gepflegt“ mit gezeichnetem Haken. **Jahr**: die nächsten zwölf Monate. **Verlauf** (`/faellig/verlauf`): nach Monat, Kosten des Jahres und je Monat, Batteriewechsel stehen mit drin |
-| **Geräte** | nach Raum, mit Suche (`/` springt hinein); je Gerät die nächste Aufgabe und eine Zahl, wenn etwas fällig ist |
+| **Geräte** | nach Raum, mit Suche (`/` springt hinein); je Gerät die nächste Aufgabe und eine Zahl, wenn etwas fällig ist. Auf der Geräteseite Pflege, das Material dafür (dieselben Zeilen wie im Tab „Material“), Angaben und Verlauf |
 | **Batterien** | Besorgen (Zettel), Ohne Lebenszeichen, Leer oder bald, Alle anderen; Balken mit Prozent |
 | **Material** | „Bestellen“ (Knopf „Bestellt“, dann „Angekommen“; was je Lauf weniger wird, erst „Auf die Liste“ in Styr, dann „Auffüllen“), darunter alles andere mit Bestand; ein Tipp öffnet Bestand, Nachschub und Verbrauch; ＋ legt neues an, auf Wunsch gleich mit Zähler oder an einer Aufgabe ohne Material |
 
