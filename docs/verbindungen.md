@@ -7,7 +7,7 @@ freiwillig: Aufgaben nach Kalender laufen immer.
 |---|---|---|
 | Home Assistant | Zählerstände, Batterien, Wetter, PV-Prognose | Aufgabenliste, Kalender, Sensoren, Ereignisse, Aktionen |
 | Styr | Vorrat an Batterien | fehlende Batterien auf der Einkaufsliste, eine Kachel „zu pflegen“ auf der Startseite |
-| Vink | | Alarme für wichtige überfällige Aufgaben und Batterien ohne Ersatz |
+| Vink | gewechselte Batterien und Erledigtes, am Alarm eingetragen | Alarme für wichtige überfällige Aufgaben und Batterien ohne Ersatz, dazu Zelltyp und Vorrat am Alarm |
 
 **Einmal genügt.** Bei Styr und Vink stellt Pleje der anderen App gleich einen
 eigenen Schlüssel aus und meldet sich dort an. Du musst drüben nichts mehr
@@ -102,6 +102,10 @@ Knopf schickt.
 Pleje meldet dann überfällige Aufgaben, die als **wichtig** markiert sind, und
 leere Batterien, für die weder Zellen im Vorrat liegen noch etwas auf der
 Einkaufsliste steht. Erledigst du sie, verschwindet der Alarm.
+
+Am Alarm zu einer schwachen Batterie zeigt Vink, welche Zelle hineingehört und
+ob noch eine da ist. Den Wechsel trägst du gleich dort ein, ebenso erledigte
+Aufgaben.
 
 Wer diese Alarme schon mit vmalert oder Alertmanager baut
 ([monitoring.md](monitoring.md)), schaltet **Überfälliges melden** aus. Sonst

@@ -70,7 +70,7 @@ sie auf einer Seite zu verbinden:
 |---|---|---|
 | [Home Assistant](https://github.com/bryggers/pleje-homeassistant) | Zählerstände, Batterien, Wetter | Aufgabenliste, Kalender, Sensoren, Ereignisse und Aktionen, Sprachbefehle |
 | [Styr](https://github.com/sty-re/styr), Einkaufsliste und Vorrat | wie viele Batterien da sind | fehlende auf die Einkaufsliste, was fällig ist auf die Startseite |
-| [Vink](https://github.com/bryggers/vink), Alarme aufs Handy | | wichtige überfällige Aufgaben und leere Batterien ohne Ersatz |
+| [Vink](https://github.com/bryggers/vink), Alarme aufs Handy | gewechselte Batterien und Erledigtes, gleich am Alarm eingetragen | wichtige überfällige Aufgaben und leere Batterien ohne Ersatz, dazu Zelltyp und Vorrat am Alarm |
 
 So geht es: [docs/verbindungen.md](docs/verbindungen.md).
 
