@@ -50,6 +50,8 @@ Bei uns läuft sie seit Dezember 2026. Ein fertiges Produkt ist sie nicht, und d
 - Für den Anfang gibt es Vorlagen für 38 Geräte, vom Kaffeevollautomaten bis zur Hecke.
 - Springt der Zähler der Kaffeemaschine zurück, hat jemand entkalkt. Pleje trägt das dann selbst ein.
 - Den Außenwasserhahn zieht Pleje vor den ersten Frost. Zum Ölen der Gartenmöbel nennt es den nächsten trockenen Tag.
+- Nach jedem Spülgang zieht Pleje einen Tab ab. Dazu unter **Material › Verbrauch** „mit jedem Lauf“ wählen und den [Zähler aus Home Assistant](docs/verbindungen.md#was-pleje-daraus-macht) angeben.
+- Den Bestand siehst du auch direkt beim Gerät. Mit „Erinnern ab“ legst du für jedes Material fest, wie viel noch da sein soll, wenn Pleje ans Nachkaufen erinnert.
 - Bei Batterien steht, welche Zelle hineingehört, wie voll sie ist und welches Gerät sich nicht mehr meldet.
 - Ein QR-Aufkleber am Gerät führt direkt zu seinen Aufgaben.
 - Der Verlauf weiß, wann zuletzt jemand dran war und was es gekostet hat.
@@ -60,7 +62,7 @@ Bei uns läuft sie seit Dezember 2026. Ein fertiges Produkt ist sie nicht, und d
 |---|---|
 | nur Docker | Aufgaben nach Kalender, Material, Verlauf und die Mitteilung am Samstag |
 | [Home Assistant](https://github.com/bryggers/pleje-homeassistant) | dazu Zählerstände, Wetter und mit [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) die Batterien. Die Aufgaben stehen auch dort, als To-do-Liste und im Kalender |
-| [Styr](https://github.com/sty-re/styr) | wie viele Batterien noch da sind. Fehlende kommen auf die Einkaufsliste |
+| [Styr](https://github.com/sty-re/styr) | zeigt, wie viele Batterien noch da sind. Fehlende Batterien und Material mit „Erinnern ab“ kommen per Tipp auf die Einkaufsliste |
 | [Vink](https://github.com/bryggers/vink) | wichtiges Überfälliges als Alarm aufs Handy, abhaken geht gleich dort |
 
 Wie die Apps zusammenarbeiten, steht bei [Bryggers](https://github.com/bryggers).
@@ -68,6 +70,8 @@ Wie die Apps zusammenarbeiten, steht bei [Bryggers](https://github.com/bryggers)
 ## Installieren
 
 **In Home Assistant OS** läuft Pleje als App mit eigener Datenbank und ist sofort mit Home Assistant verbunden. Wie das geht, steht in [pleje-homeassistant](https://github.com/bryggers/pleje-homeassistant).
+
+Die Home-Assistant-App 0.2.0 enthält noch keinen Verbrauch pro Lauf und kein „Erinnern ab“. Beides gibt es im aktuellen Docker-Image.
 
 **Mit Docker**, auf amd64 und arm64:
 
