@@ -112,7 +112,7 @@
 	{#if data.material.length}
 		<section class="gruppe" aria-label="Material">
 			<h2>Material</h2>
-			<MaterialListe posten={data.material} geraet={data.geraet.name} />
+			<MaterialListe posten={data.material} geraete={data.geraete} geraet={data.geraet.name} />
 		</section>
 	{/if}
 

@@ -8,6 +8,7 @@ import type { Batterie } from './quelle';
 /** Zählerstände je Entity. */
 export const PROBE_ZAEHLER: Record<string, number> = {
 	'sensor.kaffeemaschine_getraenke_bis_entkalken': 34,
+	'sensor.kaffeemaschine_tassen': 4120,
 	'sensor.maehroboter_klingen_verschleiss': 86,
 	'sensor.drucker_schwarz': 60,
 	'sensor.drucker_cyan': 22,

@@ -5,14 +5,16 @@
 	import VerbrauchFelder from './VerbrauchFelder.svelte';
 	import { aktion } from '#lib/aktion';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
-	import { erinnern_text, type AufgabenWahl } from '#lib/material';
+	import { erinnern_text, type AufgabenWahl, type GeraetWahl } from '#lib/material';
 
-	let { offen, aufgaben, onschliessen }: { offen: boolean; aufgaben: AufgabenWahl; onschliessen: () => void } = $props();
+	let { offen, aufgaben, geraete, onschliessen }: { offen: boolean; aufgaben: AufgabenWahl; geraete: GeraetWahl[]; onschliessen: () => void } = $props();
 
 	let name = $state('');
 	let bestand = $state('');
+	let einheit = $state('');
 	let wann = $state('');
 	let entity = $state('');
+	let geraet = $state('');
 	let erinnern_ab = $state('');
 	let menge = $state('1');
 	let fehler = $state<string | null>(null);
@@ -23,8 +25,10 @@
 		if (offen && !war_offen) {
 			name = '';
 			bestand = '';
+			einheit = '';
 			wann = '';
 			entity = '';
+			geraet = '';
 			erinnern_ab = '';
 			menge = '1';
 			fehler = null;
@@ -36,7 +40,7 @@
 		e.preventDefault();
 		if (sendet) return;
 		sendet = true;
-		const r = await aktion<{ name: string }>('/material?/neu', { name, bestand, wann, entity, erinnern_ab, menge });
+		const r = await aktion<{ name: string }>('/material?/neu', { name, bestand, einheit, wann, entity, geraet, erinnern_ab, menge });
 		sendet = false;
 		if (!r.ok) {
 			fehler = r.fehler;
@@ -68,12 +72,16 @@
 				<input class="blatt-feld" type="text" inputmode="numeric" bind:value={bestand} placeholder="nicht gezählt" autocomplete="off" />
 			</label>
 			<label class="blatt-zeile">
+				<span>Einheit</span>
+				<input class="blatt-feld" type="text" bind:value={einheit} maxlength="40" placeholder="Stück" autocomplete="off" />
+			</label>
+			<label class="blatt-zeile">
 				<span>Erinnern ab</span>
 				<input class="blatt-feld" type="text" inputmode="numeric" bind:value={erinnern_ab} placeholder={wann && wann !== 'lauf' ? 'bei Bedarf' : 'nie'} autocomplete="off" />
 			</label>
 		</div>
-		{#if erinnern_text(erinnern_ab)}<p class="blatt-fussnote">{erinnern_text(erinnern_ab)}</p>{/if}
+		{#if erinnern_text(erinnern_ab)}<p class="blatt-fussnote">{erinnern_text(erinnern_ab, einheit)}</p>{/if}
 
-		<VerbrauchFelder bind:wann bind:entity bind:erinnern_ab bind:menge {aufgaben} />
+		<VerbrauchFelder bind:wann bind:entity bind:geraet bind:erinnern_ab bind:menge {geraete} {aufgaben} />
 	</form>
 </Formblatt>

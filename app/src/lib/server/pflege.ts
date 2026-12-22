@@ -236,13 +236,16 @@ export async function geraete_nach_raum(): Promise<{ raum: string; geraete: Gera
 	return gruppen;
 }
 
+/** Aktive Geräte zum Auswählen. */
+export const geraete_wahl = () => db.select({ id: geraet.id, name: geraet.name }).from(geraet).where(eq(geraet.aktiv, true)).orderBy(asc(geraet.name));
+
 export async function geraet_lesen(id: number) {
 	const [z] = await db.select({ g: geraet, r: raum }).from(geraet).leftJoin(raum, eq(geraet.raumId, raum.id)).where(eq(geraet.id, id));
 	if (!z || !z.g.aktiv) return null;
 	// Alle Aufgaben, nicht nur seine: Was vom Material fehlt, hängt auch am Bedarf der anderen Geräte.
 	const [alle, verlauf] = await Promise.all([aufgaben_mit_stand(), verlauf_lesen({ geraet_id: id, grenze: 50 })]);
 	const aufgaben = alle.filter((a) => a.geraet.id === id);
-	const material = await material_mit_stand(alle, (m) => am_geraet(m, aufgaben));
+	const material = await material_mit_stand(alle, (m) => am_geraet(m, id, aufgaben));
 	return { geraet: z.g, raum: z.r?.name ?? null, aufgaben, material, verlauf };
 }
 

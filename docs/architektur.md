@@ -145,9 +145,16 @@ Tabs der Kaffeemaschine, die beim Erledigen von „Entkalken“ und „Reinigen�
 - „Auffüllen“ ist eine Bestellung, die am selben Tag ankam. Ihre Menge ist beim
   nächsten Mal der Vorschlag.
 
-**Beim Gerät** (`am_geraet()`) steht, was eine seiner Aufgaben braucht, und was am
-selben Zähler hängt wie eine davon: Spülmaschinentabs und „Sieb reinigen“ zählen
-dieselben Läufe. Eigens zuordnen muss man deshalb nichts.
+**Beim Gerät** (`am_geraet()`) steht, was eine seiner Aufgaben braucht und was dort
+eingetragen ist (`material.geraet_id`). Wählt man einen Zähler, schlägt das Blatt
+das Gerät vor: Home Assistant stellt dessen Namen voran, „Waschmaschine
+Zyklusanzahl“.
+
+**Einheit** (`material.einheit`): Gezählt wird immer in ganzen Schritten des
+Zählers, also bei Kaffee in Tassen und bei Waschmittel in Waschladungen, nicht in
+Gramm oder Litern. Die Einheit sagt das dazu. Pleje rechnet damit nicht. Wie viele
+Tassen eine Packung ergibt, trägt man beim Auffüllen ein, danach ist es der
+Vorschlag.
 
 Gezählt wird bewusst nicht in Styr. Auch auf die Einkaufsliste kommt nur, was man
 auf Vorrat hält: Tabs kauft man im Laden. Filter bestellt man einzeln im Netz,

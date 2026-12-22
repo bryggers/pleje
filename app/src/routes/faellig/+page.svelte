@@ -135,7 +135,7 @@
 	{#if data.bestellen.length}
 		<section class="gruppe" aria-label="Bestellen">
 			<h2 class="kopf">Bestellen <span class="anzahl">{data.bestellen.length}</span></h2>
-			<MaterialListe posten={data.bestellen} />
+			<MaterialListe posten={data.bestellen} geraete={data.geraete} />
 		</section>
 	{/if}
 

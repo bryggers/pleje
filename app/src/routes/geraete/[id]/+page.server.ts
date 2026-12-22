@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { PAPERLESS_URL } from '$app/env/private';
-import { geraet_lesen } from '#lib/server/pflege';
+import { geraet_lesen, geraete_wahl } from '#lib/server/pflege';
 import { material_lesen } from '#lib/server/material';
 import { erledigen_aktion, zuruecknehmen_aktion } from '#lib/server/aktionen';
 import {
@@ -20,6 +20,7 @@ export const load: PageServerLoad = async ({ params, depends }) => {
 	if (!g) error(404, 'Dieses Gerät gibt es nicht (mehr).');
 	return {
 		...g,
+		geraete: await geraete_wahl(),
 		raeume: await raeume_lesen(),
 		bezuege: await bezuege_lesen(),
 		material_namen: (await material_lesen()).map((m) => m.name),

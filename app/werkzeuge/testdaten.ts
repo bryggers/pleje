@@ -57,8 +57,6 @@ async function raum_id(name: string) {
 const [filter] = await db.insert(material).values({ name: 'Filterset G4 und F7', bestand: 0 }).returning();
 const [kaffee_entkalker] = await db.insert(material).values({ name: 'Entkalker', bestand: 2, erinnernAb: 1 }).returning();
 await db.insert(bestellung).values({ materialId: filter.id, menge: 1, bestelltAm: vor(2) });
-// Mit jedem Lauf der Spülmaschine eins weniger.
-await db.insert(material).values({ name: 'Spülmaschinentabs', bestand: 8, entity: 'sensor.spuelmaschine_zyklen', erinnernAb: 10 });
 
 const alle = VORLAGEN.flatMap((g) => g.geraete);
 let zahl = 0;
@@ -98,6 +96,13 @@ for (const [name, art, raumname, werte] of NACH_WERTEN) {
 	await db.insert(aufgabe).values({ ...werte, geraetId: id });
 	zahl++;
 }
+
+// Mit jedem Lauf der Spülmaschine und mit jeder Tasse Kaffee eins weniger.
+const kennung = async (name: string) => (await db.select().from(geraet)).find((g) => g.name === name)!.id;
+await db.insert(material).values([
+	{ name: 'Spülmaschinentabs', bestand: 8, geraetId: await kennung('Spülmaschine'), entity: 'sensor.spuelmaschine_zyklen', erinnernAb: 10 },
+	{ name: 'Kaffee', bestand: 70, einheit: 'Tassen', geraetId: await kennung('Kaffeevollautomat'), entity: 'sensor.kaffeemaschine_tassen', erinnernAb: 40 }
+]);
 
 // „Filter kaufen“ zwei Wochen vor „Filter tauschen“.
 const lueftung = (await db.select().from(geraet)).find((g) => g.name === 'Lüftungsanlage')!;

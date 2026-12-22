@@ -5,27 +5,37 @@
 	 * Aufgabe (nur beim Anlegen, danach steht das an der Aufgabe).
 	 */
 	import WertSuche from './WertSuche.svelte';
-	import type { AufgabenWahl } from '#lib/material';
+	import { geraet_zum_wert, type AufgabenWahl, type GeraetWahl } from '#lib/material';
 
 	let {
 		wann = $bindable(),
 		entity = $bindable(),
+		geraet = $bindable(),
 		erinnern_ab = $bindable(),
 		menge = $bindable('1'),
+		geraete,
 		aufgaben = []
 	}: {
 		/** Leer, `lauf` oder die Kennung einer Aufgabe. */
 		wann: string;
 		entity: string;
+		/** Kennung des Geräts, bei dem es steht, oder leer. Mit Aufgabe zählt deren Gerät. */
+		geraet: string;
 		/** Das Feld steht beim Bestand. Hier nur der Vorschlag, sobald es je Lauf weniger wird. */
 		erinnern_ab: string;
 		/** So viel braucht die gewählte Aufgabe je Mal. */
 		menge?: string;
+		geraete: GeraetWahl[];
 		aufgaben?: AufgabenWahl;
 	} = $props();
 
 	/** Bei einem Lauf am Tag gut eine Woche, um neue zu besorgen. */
 	const VORSCHLAG = '10';
+
+	function zaehler_gewaehlt(w: { entity: string; name: string }) {
+		entity = w.entity;
+		geraet = String(geraet_zum_wert(w.name, geraete)?.id ?? geraet);
+	}
 </script>
 
 <h3 class="blatt-kopf">Verbrauch</h3>
@@ -43,11 +53,20 @@
 		</select>
 	</label>
 	{#if wann === 'lauf'}
-		<WertSuche text="Zähler" {entity} platzhalter="etwa Spülmaschine" onwahl={(w) => (entity = w.entity)} />
+		<WertSuche text="Zähler" {entity} platzhalter="etwa Spülmaschine" onwahl={zaehler_gewaehlt} />
 	{:else if wann}
 		<label class="blatt-zeile">
 			<span>Je Mal</span>
 			<input class="blatt-feld" type="text" inputmode="numeric" bind:value={menge} autocomplete="off" />
+		</label>
+	{/if}
+	{#if !wann || wann === 'lauf'}
+		<label class="blatt-zeile">
+			<span>Gerät</span>
+			<select bind:value={geraet}>
+				<option value="">keins</option>
+				{#each geraete as g (g.id)}<option value={String(g.id)}>{g.name}</option>{/each}
+			</select>
 		</label>
 	{/if}
 </div>

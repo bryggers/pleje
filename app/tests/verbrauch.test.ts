@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '#lib/server/db';
-import { bestellung, material, zugang } from '#lib/server/db/schema';
+import { bestellung, geraet, material, zugang } from '#lib/server/db/schema';
 import { vergessen } from '#lib/server/abruf';
 import { zuhoeren, type Ereignis } from '#lib/server/ereignisse';
 import {
@@ -240,16 +240,29 @@ describe('Erinnern und auffüllen', () => {
 
 describe('Beim Gerät', () => {
 	const am = async (id: number) => (await geraet_lesen(id))!.material.map((p) => [p.name, p.bestand]);
-	it('steht, was am selben Zähler hängt wie eine Aufgabe dort oder was eine braucht', async () => {
+	it('steht, was dort eingetragen ist oder was eine Aufgabe dort braucht', async () => {
 		await db.insert(zugang).values({ dienst: 'styr', url: STYR, schluessel: STYR_KEY });
 		const [maschine, lueftung] = [await geraet_neu('Spülmaschine', 'Küche'), await geraet_neu()];
 		const [filter] = await db.insert(material).values([{ name: 'Filter G4', bestand: 1 }, { name: 'Ersatzlampe', bestand: 3 }]).returning();
 		await aufgabe_neu(maschine.id, { titel: 'Sieb reinigen', art: 'laeufe', entity: ZYKLEN, schwelle: 30 });
 		await aufgabe_neu(lueftung.id, { materialId: filter.id });
-		await tabs();
+		await tabs({ geraetId: maschine.id });
 		const gefragt = () => w.rufe.filter((r) => r.url.includes('/api/v1/liste')).length;
 		expect([await am(lueftung.id), gefragt()]).toEqual([[['Filter G4', 1]], 0]);
 		expect([await am(maschine.id), gefragt()]).toEqual([[['Spülmaschinentabs', 20]], 1]);
+	});
+	it('Einheit und Gerät im Blatt: sichern, einzeln ändern, wieder weg; ein entferntes Gerät geht nicht', async () => {
+		const g = await geraet_neu('Kaffeemaschine', 'Küche');
+		await senden(material_neu_aktion, { name: 'Kaffee', bestand: '45', einheit: ' Tassen ', wann: 'lauf', entity: ZYKLEN, geraet: String(g.id), erinnern_ab: '40', menge: '1' });
+		expect((await material_mit_stand())[0]).toMatchObject({ name: 'Kaffee', bestand: 45, einheit: 'Tassen', geraet: { id: g.id, name: 'Kaffeemaschine' }, erinnern_ab: 40 });
+		expect(await am(g.id)).toEqual([['Kaffee', 45]]);
+		const { id } = await zeile();
+		await senden(material_sichern_aktion, { id: String(id), name: 'Kaffee', erinnern_ab: '20' });
+		expect(await zeile()).toMatchObject({ einheit: 'Tassen', geraetId: g.id, entity: ZYKLEN, erinnernAb: 20, bestand: 45 });
+		await senden(material_sichern_aktion, { id: String(id), name: 'Kaffee', einheit: '', geraet: '' });
+		expect(await zeile()).toMatchObject({ einheit: null, geraetId: null, entity: ZYKLEN, erinnernAb: 20 });
+		await db.update(geraet).set({ aktiv: false });
+		expect(await senden(material_sichern_aktion, { id: String(id), name: 'Kaffee', geraet: String(g.id) })).toMatchObject({ status: 400 });
 	});
 	it('rechnet mit allen Geräten: ihr Bedarf zählt, und eine Kauf-Aufgabe kennt das Material von nebenan', async () => {
 		const [lueftung, reiniger] = [await geraet_neu(), await geraet_neu('Luftreiniger', 'Büro')];

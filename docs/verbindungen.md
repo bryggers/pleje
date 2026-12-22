@@ -69,7 +69,9 @@ Token einsetzen, **Verbinden**.
 - **Material je Lauf:** Spülmaschinentabs und Ähnliches zählt Pleje mit jedem Lauf
   herunter und erinnert, bevor sie ausgehen. Dafür im Tab **Material** bei
   **Verbrauch** „mit jedem Lauf“ wählen und den Zähler der Maschine suchen. Er
-  muss mit jedem Lauf um eins steigen.
+  muss mit jedem Lauf um eins steigen. Das geht auch mit Kaffee, wenn die Maschine
+  ihre Tassen zählt, und mit Waschmittel in Waschladungen. Was gezählt wird, trägst
+  du bei **Einheit** ein.
 - **Material je Aufgabe:** Zählt die Maschine herunter, etwa „noch 40 Getränke bis
   zum Entkalken“, erkennt Pleje am Sprung zurück, dass jemand entkalkt hat, und
   zieht den Tab selbst ab. Dafür bei **Verbrauch** die Aufgabe „Entkalken“ wählen.

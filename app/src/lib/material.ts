@@ -4,7 +4,7 @@
  * eines Geräts (Spülmaschinentabs). Rein und getestet; gespeichert wird in
  * lib/server/material.ts. Batterien laufen nicht hierüber, die zählt Styr.
  */
-import type { Faelligkeit } from './faellig.ts';
+import { einheit_text, type Faelligkeit } from './faellig.ts';
 
 export type Material = {
 	id: number;
@@ -32,7 +32,12 @@ export function mit_material(art: string, f: Faelligkeit, m: Material | null): F
 export const name_glatt = (t: string) => t.replace(/\s+/g, ' ').trim();
 export const gleicher_name = (a: string, b: string) => name_glatt(a).toLocaleLowerCase('de') === name_glatt(b).toLocaleLowerCase('de');
 
-export const bestand_text = (bestand: number | null) => (bestand === null ? 'Bestand nicht gezählt' : bestand === 0 ? 'keins da' : `${bestand} da`);
+/** „3 da“, mit Einheit „3 Tassen“. */
+export const bestand_text = (bestand: number | null, einheit: string | null = null) =>
+	bestand === null ? 'Bestand nicht gezählt' : einheit ? `${bestand} ${einheit_text(bestand, einheit)}` : bestand === 0 ? 'keins da' : `${bestand} da`;
+
+/** „3 × Filter G4“, mit Einheit „45 Tassen Kaffee“. */
+export const menge_text = (n: number, p: { name: string; einheit: string | null }) => (p.einheit ? `${n} ${einheit_text(n, p.einheit)} ${p.name}` : `${n} × ${p.name}`);
 
 /**
  * Läufe seit dem letzten Blick auf den Zähler. Fällt er, wurde er ersetzt
@@ -63,10 +68,16 @@ export function zaehler_von(m: { entity: string | null; letzterWertAm: Date | nu
 
 export type Bestellung = { id: number; menge: number; bestellt_am: string };
 
+export type GeraetWahl = { id: number; name: string };
+
 export type Posten = {
 	id: number;
 	name: string;
 	bestand: number | null;
+	/** Worin gezählt wird, etwa „Tassen“; null = Stück. */
+	einheit: string | null;
+	/** Zu diesem Gerät gehört es, so eingetragen. Bei Material einer Aufgabe zählt deren Gerät. */
+	geraet: GeraetWahl | null;
 	/** Mit jedem Lauf dieses Zählers wird es eins weniger; null = nur von Hand und über Aufgaben. */
 	zaehler: Zaehler | null;
 	erinnern_ab: number | null;
@@ -103,7 +114,7 @@ type Aufgabe = {
 const steht_an = (a: Aufgabe) =>
 	a.faellig.stand === 'ueberfaellig' || a.faellig.stand === 'woche' || (a.art !== 'vorlauf' && a.faellig.stand === 'bald');
 
-export type Lager = Pick<Posten, 'id' | 'name' | 'bestand'> & Partial<Pick<Posten, 'zaehler' | 'erinnern_ab' | 'zuletzt_dazu'>>;
+export type Lager = Pick<Posten, 'id' | 'name' | 'bestand'> & Partial<Pick<Posten, 'einheit' | 'geraet' | 'zaehler' | 'erinnern_ab' | 'zuletzt_dazu'>>;
 
 /**
  * Davon hält man einen Vorrat: Es wird je Lauf weniger oder hat ein „Erinnern
@@ -113,10 +124,11 @@ export type Lager = Pick<Posten, 'id' | 'name' | 'bestand'> & Partial<Pick<Poste
 export const auf_vorrat = (m: Pick<Lager, 'zaehler' | 'erinnern_ab'>) => !!m.zaehler || (m.erinnern_ab ?? null) !== null;
 
 /** Was „Erinnern ab“ heißt, für die Blätter. Leer, solange keine Zahl dasteht. */
-export function erinnern_text(ab: string): string {
+export function erinnern_text(ab: string, einheit = ''): string {
 	if (!/^\s*\d+\s*$/.test(ab)) return '';
 	const n = Number(ab);
-	return `${n === 0 ? 'Ist keins mehr' : n === 1 ? 'Ist nur noch 1' : `Sind nur noch ${n}`} da, erinnert Pleje ans Nachkaufen.`;
+	const e = einheit.trim() && ` ${einheit_text(n, einheit.trim())}`;
+	return `${n === 0 ? `Ist ${e ? 'nichts' : 'keins'} mehr` : n === 1 ? `Ist nur noch 1${e}` : `Sind nur noch ${n}${e}`} da, erinnert Pleje ans Nachkaufen.`;
 }
 
 /**
@@ -145,6 +157,8 @@ export function materialliste(alle: Lager[], offen: (Bestellung & { material_id:
 			id: m.id,
 			name: m.name,
 			bestand: m.bestand,
+			einheit: m.einheit ?? null,
+			geraet: m.geraet ?? null,
 			zaehler: m.zaehler ?? null,
 			erinnern_ab,
 			knapp,
@@ -180,18 +194,20 @@ export function ohne_material(
 	return wahl;
 }
 
-/**
- * Gehört es zu dem Gerät mit diesen Aufgaben? Eine davon braucht es, oder es
- * hängt am selben Zähler wie eine: Spülmaschinentabs und „Sieb reinigen“
- * zählen dieselben Läufe.
- */
-export const am_geraet = (m: Lager, aufgaben: { material: { id: number } | null; felder: { entity: string | null } }[]) =>
-	aufgaben.some((a) => a.material?.id === m.id || (!!m.zaehler && a.felder.entity === m.zaehler.entity));
+/** Gehört es zu diesem Gerät? So ist es eingetragen, oder eine seiner Aufgaben braucht es. */
+export const am_geraet = (m: Lager, geraet_id: number, aufgaben: { material: { id: number } | null }[]) =>
+	m.geraet?.id === geraet_id || aufgaben.some((a) => a.material?.id === m.id);
+
+/** Das Gerät zu einem Wert, als Vorschlag: Home Assistant stellt den Namen des Geräts voran, „Waschmaschine Zyklusanzahl“. */
+export function geraet_zum_wert(name: string, geraete: GeraetWahl[]): GeraetWahl | null {
+	const klein = (t: string) => name_glatt(t).toLocaleLowerCase('de');
+	return geraete.filter((g) => klein(name).startsWith(klein(g.name))).sort((x, y) => y.name.length - x.name.length)[0] ?? null;
+}
 
 /** Auf „Fällig“ nur, was zu tun ist. */
 export const zu_bestellen = (p: Posten) => p.fehlt > 0 || p.unterwegs.length > 0;
 
-export type Knapp = Pick<Posten, 'name' | 'bestand' | 'knapp' | 'auf_der_liste'>;
+export type Knapp = Pick<Posten, 'name' | 'bestand' | 'knapp' | 'auf_der_liste'> & Partial<Pick<Posten, 'einheit'>>;
 
 /**
  * Für die Mitteilungen: „Geht zur Neige: Spülmaschinentabs (noch 8)“, leer, wenn
@@ -199,6 +215,7 @@ export type Knapp = Pick<Posten, 'name' | 'bestand' | 'knapp' | 'auf_der_liste'>
  * es dort abgehakt, kommt der Satz wieder, bis der Bestand aufgefüllt ist.
  */
 export function geht_zur_neige(posten: Knapp[]): string {
-	const teile = posten.filter((p) => p.knapp && !p.auf_der_liste).map((p) => `${p.name} (${p.bestand ? `noch ${p.bestand}` : 'keine mehr'})`);
+	const rest = (p: Knapp) => (!p.bestand ? (p.einheit ? 'nichts mehr' : 'keine mehr') : `noch ${p.einheit ? bestand_text(p.bestand, p.einheit) : p.bestand}`);
+	const teile = posten.filter((p) => p.knapp && !p.auf_der_liste).map((p) => `${p.name} (${rest(p)})`);
 	return teile.length ? `Geht zur Neige: ${teile.join(', ')}` : '';
 }

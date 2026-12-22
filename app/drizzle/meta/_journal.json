@@ -134,6 +134,13 @@
       "when": 1797954756310,
       "tag": "0018_verbrauch_je_lauf",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797969556571,
+      "tag": "0019_einheit_und_geraet",
+      "breakpoints": true
     }
   ]
 }

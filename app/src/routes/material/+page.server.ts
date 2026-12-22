@@ -1,5 +1,5 @@
 import type { Actions, PageServerLoad } from './$types';
-import { aufgaben_mit_stand, material_mit_stand } from '#lib/server/pflege';
+import { aufgaben_mit_stand, geraete_wahl, material_mit_stand } from '#lib/server/pflege';
 import { ohne_material } from '#lib/material';
 import {
 	angekommen_aktion,
@@ -18,7 +18,7 @@ import {
 export const load: PageServerLoad = async ({ depends }) => {
 	depends('app:pflege');
 	const aufgaben = await aufgaben_mit_stand();
-	return { material: await material_mit_stand(aufgaben), aufgaben: ohne_material(aufgaben) };
+	return { material: await material_mit_stand(aufgaben), aufgaben: ohne_material(aufgaben), geraete: await geraete_wahl() };
 };
 
 export const actions: Actions = {

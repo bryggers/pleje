@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { erinnern_text, fehlmenge, genug, gleicher_name, geht_zur_neige, materialliste, mit_material, neue_laeufe, ohne_material, zaehler_von, zu_bestellen, type Lager, type Material } from '../src/lib/material';
+import { bestand_text, erinnern_text, fehlmenge, genug, geraet_zum_wert, gleicher_name, geht_zur_neige, menge_text, materialliste, mit_material, neue_laeufe, ohne_material, zaehler_von, zu_bestellen, type Lager, type Material } from '../src/lib/material';
 import type { Faelligkeit, Stand } from '../src/lib/faellig';
 
 const m = (bestand: number | null, unterwegs = 0, menge = 1): Material => ({ id: 1, name: 'Filter', menge, bestand, unterwegs });
@@ -59,8 +59,24 @@ describe('materialliste', () => {
 		expect([liste({}), liste({ erinnern_ab: 0 }), liste({ zaehler: { entity: 'sensor.a', schweigt: null } })]).toEqual([null, true, true]);
 		expect([liste({ erinnern_ab: 1 }, []), liste({ erinnern_ab: 1 }, null)]).toEqual([false, null]);
 	});
+	it('nennt die Einheit, wenn es eine hat', () => {
+		expect([null, 0, 1, 45].map((n) => bestand_text(n, 'Tassen'))).toEqual(['Bestand nicht gezählt', '0 Tassen', '1 Tasse', '45 Tassen']);
+		expect([null, 0, 1, 45].map((n) => bestand_text(n))).toEqual(['Bestand nicht gezählt', 'keins da', '1 da', '45 da']);
+		expect([menge_text(45, { name: 'Kaffee', einheit: 'Tassen' }), menge_text(2, { name: 'Filter G4', einheit: null })]).toEqual(['45 Tassen Kaffee', '2 × Filter G4']);
+		expect(['0', '1', '40'].map((n) => erinnern_text(n, 'Tassen'))).toEqual([
+			'Ist nichts mehr da, erinnert Pleje ans Nachkaufen.',
+			'Ist nur noch 1 Tasse da, erinnert Pleje ans Nachkaufen.',
+			'Sind nur noch 40 Tassen da, erinnert Pleje ans Nachkaufen.'
+		]);
+		const kaffee = (bestand: number) => geht_zur_neige([{ name: 'Kaffee', bestand, einheit: 'Tassen', knapp: true, auf_der_liste: false }]);
+		expect([kaffee(38), kaffee(1), kaffee(0)]).toEqual(['Geht zur Neige: Kaffee (noch 38 Tassen)', 'Geht zur Neige: Kaffee (noch 1 Tasse)', 'Geht zur Neige: Kaffee (nichts mehr)']);
+	});
+	it('schlägt zu einem Zähler das Gerät vor, das in Home Assistant vorn im Namen steht', () => {
+		const geraete = [{ id: 1, name: 'Kaffee' }, { id: 2, name: 'Kaffeemaschine' }, { id: 3, name: 'Waschmaschine' }];
+		expect(['Kaffeemaschine BeverageCounterCoffee', 'waschmaschine  Zyklusanzahl', 'Zyklen Waschmaschine', ''].map((n) => geraet_zum_wert(n, geraete)?.id ?? null)).toEqual([2, 3, null, null]);
+	});
 	it('sagt in den Blättern, was „Erinnern ab“ heißt', () => {
-		expect(['', 'bald', '0', '1', ' 10 '].map(erinnern_text)).toEqual([
+		expect(['', 'bald', '0', '1', ' 10 '].map((n) => erinnern_text(n))).toEqual([
 			'',
 			'',
 			'Ist keins mehr da, erinnert Pleje ans Nachkaufen.',

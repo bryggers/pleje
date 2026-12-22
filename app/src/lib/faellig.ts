@@ -197,7 +197,8 @@ function zahl(n: number): string {
  *   Entity fehlt).
  */
 /** Einzahl der Einheiten, die Zähler zeigen („noch 1 Getränk“). */
-const EINZAHL: Record<string, string> = { Getränke: 'Getränk', Updates: 'Update' };
+const EINZAHL: Record<string, string> = { Getränke: 'Getränk', Updates: 'Update', Tassen: 'Tasse', Waschladungen: 'Waschladung' };
+export const einheit_text = (n: number, einheit: string) => (n === 1 ? (EINZAHL[einheit] ?? einheit) : einheit);
 
 /** So lange überstimmt ein Erledigen von Hand einen Zählerstand, der noch nicht nachgezogen hat. */
 export const ERLEDIGT_GILT_TAGE = 2;
@@ -333,7 +334,7 @@ function nach_regel(
 		if (messung === null || a.schwelle == null) return unbekannt(rhythmus);
 		const ab = a.richtung !== 'auf';
 		const gezeigt = ab ? Math.max(messung - a.schwelle, 0) : messung;
-		const e = a.einheit ? ` ${gezeigt === 1 ? (EINZAHL[a.einheit] ?? a.einheit) : a.einheit}` : '';
+		const e = a.einheit ? ` ${einheit_text(gezeigt, a.einheit)}` : '';
 		const erreicht = ab ? messung <= a.schwelle : messung >= a.schwelle;
 		const vorab = a.vorwarnung != null && (ab ? messung <= a.vorwarnung : messung >= a.vorwarnung);
 		const rechts = ab ? `noch ${zahl(Math.max(messung - a.schwelle, 0))}${e}` : `${zahl(messung)}${e}`;

@@ -220,6 +220,10 @@ export const material = pgTable(
 		name: text('name').notNull(),
 		/** null = noch nicht gezählt. */
 		bestand: integer('bestand'),
+		/** Worin gezählt wird, etwa „Tassen“ oder „Waschladungen“. null = Stück. */
+		einheit: text('einheit'),
+		/** Zu diesem Gerät gehört es. Was eine Aufgabe braucht, steht ohnehin bei deren Gerät. */
+		geraetId: integer('geraet_id').references(() => geraet.id, { onDelete: 'set null' }),
 		/** Zähler in HA, der mit jedem Lauf um eins wächst; je Lauf geht eins vom Bestand ab. */
 		entity: text('entity'),
 		/** Bis zu diesem Zählerstand sind die Läufe abgezogen. null = ab dem nächsten, den HA meldet. */

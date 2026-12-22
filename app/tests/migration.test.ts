@@ -19,6 +19,20 @@ it('eine Sitzung von vorher gilt danach mit demselben Cookie', async () => {
 	expect((await pg.query(`select id, refresh_token from sitzung`)).rows).toEqual([{ id: sitzungs_hash(id), refresh_token: 'rt' }]);
 });
 
+it('0019: Material mit Zähler steht danach bei dem Gerät, bei dem es vorher auch stand', async () => {
+	const pg = new PGlite();
+	for (const e of entries.filter((e) => e.idx < 19)) await einspielen(pg, e.tag);
+	await pg.exec(`insert into geraet (name, aktiv) values ('Alte Spülmaschine', false), ('Spülmaschine', true), ('Lüftung', true)`);
+	await pg.exec(`insert into aufgabe (geraet_id, titel, art, entity) values (1, 'Sieb', 'laeufe', 'sensor.zyklen'), (2, 'Sieb', 'laeufe', 'sensor.zyklen'), (3, 'Filter', 'intervall', null)`);
+	await pg.exec(`insert into material (name, entity) values ('Tabs', 'sensor.zyklen'), ('Pods', 'sensor.andere'), ('Filter', null)`);
+	await einspielen(pg, entries[19].tag);
+	expect((await pg.query(`select name, geraet_id, einheit from material order by id`)).rows).toEqual([
+		{ name: 'Tabs', geraet_id: 2, einheit: null },
+		{ name: 'Pods', geraet_id: null, einheit: null },
+		{ name: 'Filter', geraet_id: null, einheit: null }
+	]);
+});
+
 /** Drizzle überspringt eine Migration, die älter ist als die letzte eingespielte. */
 it('Zeitstempel steigen, und jede Datei steht im Verzeichnis', () => {
 	for (let i = 1; i < entries.length; i++) expect(entries[i].when, entries[i].tag).toBeGreaterThan(entries[i - 1].when);

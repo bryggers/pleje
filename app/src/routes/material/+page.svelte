@@ -25,13 +25,13 @@
 	{#if dran.length}
 		<section class="gruppe" aria-label="Bestellen">
 			<h2 class="kopf">Bestellen <span class="anzahl">{dran.length}</span></h2>
-			<MaterialListe posten={dran} />
+			<MaterialListe posten={dran} geraete={data.geraete} />
 		</section>
 	{/if}
 	{#if rest.length}
 		<section class="gruppe" aria-label="Vorhanden">
 			<h2 class="kopf">{dran.length ? 'Alles andere' : 'Bestand'} <span class="anzahl">{rest.length}</span></h2>
-			<MaterialListe posten={rest} />
+			<MaterialListe posten={rest} geraete={data.geraete} />
 		</section>
 	{/if}
 	{#if data.material.length}
@@ -41,7 +41,7 @@
 	{/if}
 </Seite>
 
-<MaterialNeuBlatt offen={neu} aufgaben={data.aufgaben} onschliessen={() => (neu = false)} />
+<MaterialNeuBlatt offen={neu} aufgaben={data.aufgaben} geraete={data.geraete} onschliessen={() => (neu = false)} />
 
 <style>
 	.neu {

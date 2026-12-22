@@ -2,6 +2,13 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-22: **Kaffee und Waschmittel mitzählen.** Material hat jetzt eine Einheit,
+  etwa „Tassen“ oder „Waschladungen“, und ein Gerät, bei dem es steht. Bisher stand
+  es nur dort, wenn eine Aufgabe des Geräts am selben Zähler hing. Wer einen Zähler
+  wählt, bekommt das Gerät vorgeschlagen. Im Tab „Material“ steht hinter dem Bestand
+  das Gerät statt „eins je Lauf“. Migration 0019 trägt bei vorhandenem Material das
+  Gerät ein, bei dem es schon stand. Neu in der Schnittstelle: `einheit` und
+  `geraet`.
 - 2026-12-22: **„Erinnern ab“ für jedes Material.** Bisher ging das nur bei dem, was
   je Lauf weniger wird. Jetzt auch bei Tabs, die beim Entkalken oder Reinigen der
   Kaffeemaschine abgehen, und bei allem, was man selbst zählt. Das Feld steht beim

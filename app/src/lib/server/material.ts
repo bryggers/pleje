@@ -6,7 +6,7 @@
 import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { PROBEDATEN } from '$app/env/private';
 import { db } from './db';
-import { aufgabe, bestellung, erledigt, material, type Aufgabe, type MaterialZeile } from './db/schema';
+import { aufgabe, bestellung, erledigt, geraet, material, type Aufgabe, type MaterialZeile } from './db/schema';
 import { vergessen } from './abruf';
 import { text_feld, zahl_feld } from './formular';
 import { EingabeFehler, als_aktion } from './fehler';
@@ -25,14 +25,27 @@ export const HOECHSTENS = 999;
 export const material_lesen = () =>
 	db.select({ id: material.id, name: material.name, bestand: material.bestand }).from(material).orderBy(asc(material.name));
 
-/** Für die Liste: dazu der Zähler und wie viele zuletzt dazukamen. */
+/** Für die Liste: dazu Gerät und Zähler und wie viele zuletzt dazukamen. */
 export async function lager_lesen(): Promise<Lager[]> {
 	const [alle, dazu] = await Promise.all([
-		db.select().from(material).orderBy(asc(material.name)),
+		db
+			.select({ m: material, g: { id: geraet.id, name: geraet.name } })
+			.from(material)
+			.leftJoin(geraet, and(eq(material.geraetId, geraet.id), eq(geraet.aktiv, true)))
+			.orderBy(asc(material.name)),
 		db.selectDistinctOn([bestellung.materialId], { id: bestellung.materialId, menge: bestellung.menge }).from(bestellung).orderBy(bestellung.materialId, desc(bestellung.id))
 	]);
 	const mengen = new Map(dazu.map((z) => [z.id, z.menge]));
-	return alle.map((m) => ({ id: m.id, name: m.name, bestand: m.bestand, zaehler: zaehler_von(m), erinnern_ab: m.erinnernAb, zuletzt_dazu: mengen.get(m.id) ?? null }));
+	return alle.map(({ m, g }) => ({
+		id: m.id,
+		name: m.name,
+		bestand: m.bestand,
+		einheit: m.einheit,
+		geraet: g,
+		zaehler: zaehler_von(m),
+		erinnern_ab: m.erinnernAb,
+		zuletzt_dazu: mengen.get(m.id) ?? null
+	}));
 }
 
 export const offene_bestellungen = () =>
@@ -216,6 +229,15 @@ function anzahl_feld(form: FormData, name: string, fehler: string): number | nul
 	return n;
 }
 
+/** Das gewählte Gerät, leer = keins. */
+async function geraet_feld(form: FormData): Promise<number | null> {
+	const id = zahl_feld(form, 'geraet');
+	if (id === null) return null;
+	const [g] = await db.select({ id: geraet.id }).from(geraet).where(and(eq(geraet.id, id), eq(geraet.aktiv, true)));
+	if (!g) throw new EingabeFehler('Dieses Gerät gibt es nicht (mehr).');
+	return g.id;
+}
+
 /**
  * Was ein Blatt sichert. Was fehlt, hat niemand angefasst: Der Bestand im
  * Blatt kann inzwischen einen Lauf alt sein. Leer heißt beim Bestand „nicht
@@ -232,10 +254,12 @@ async function aus_blatt(form: FormData, alt: MaterialZeile | null) {
 		entity = lauf ? text_feld(form, 'entity', 200) : null;
 		if (lauf && (!entity || !entity_gueltig(entity))) throw new EingabeFehler('Welcher Zähler? Bitte einen Wert aus Home Assistant wählen.');
 	}
+	const einheit = form.has('einheit') ? text_feld(form, 'einheit', 40) : (alt?.einheit ?? null);
+	const geraetId = form.has('geraet') ? await geraet_feld(form) : (alt?.geraetId ?? null);
 	const erinnernAb = form.has('erinnern_ab') ? anzahl_feld(form, 'erinnern_ab', '„Erinnern ab“ bitte als ganze Zahl.') : (alt?.erinnernAb ?? null);
 	if ((await material_lesen()).some((m) => m.id !== alt?.id && gleicher_name(m.name, name))) throw new EingabeFehler('Diesen Namen gibt es schon.');
 	const zaehler = !entity ? { letzterWert: null, letzterWertAm: null } : gezaehlt || entity !== alt?.entity ? await ab_jetzt(entity) : {};
-	return { name, ...(gezaehlt ? { bestand } : {}), entity, erinnernAb, ...zaehler };
+	return { name, ...(gezaehlt ? { bestand } : {}), einheit, geraetId, entity, erinnernAb, ...zaehler };
 }
 
 /* --- Aktionen -------------------------------------------------------------- */

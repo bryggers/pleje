@@ -5,12 +5,13 @@
 	import VerbrauchFelder from './VerbrauchFelder.svelte';
 	import { aktion } from '#lib/aktion';
 	import { zuletzt } from '#lib/zuletzt.svelte';
-	import { datum_lesbar, heute } from '#lib/faellig';
-	import { auf_vorrat, erinnern_text, type Bestellung, type Posten } from '#lib/material';
+	import { datum_lesbar, einheit_text, heute } from '#lib/faellig';
+	import { auf_vorrat, erinnern_text, type Bestellung, type GeraetWahl, type Posten } from '#lib/material';
 
 	let {
 		offen,
 		posten,
+		geraete,
 		onschliessen,
 		onliste,
 		onaufgefuellt,
@@ -19,6 +20,7 @@
 	}: {
 		offen: boolean;
 		posten: Posten | null;
+		geraete: GeraetWahl[];
 		onschliessen: () => void;
 		onliste: (p: Posten) => void;
 		onaufgefuellt: (p: Posten, menge: number) => void;
@@ -35,14 +37,16 @@
 
 	let name = $state('');
 	let bestand = $state('');
+	let einheit = $state('');
 	let menge = $state('1');
 	let wann = $state('');
 	let entity = $state('');
+	let geraet = $state('');
 	let erinnern_ab = $state('');
 	/** Was beim Öffnen dastand. */
-	let anfang = { name: '', bestand: '', erinnern_ab: '', verbrauch: '' };
+	let anfang = { name: '', bestand: '', einheit: '', erinnern_ab: '', geraet: '', verbrauch: '' };
 	const verbrauch = $derived([wann, wann && entity].join('|'));
-	const hinweis = $derived([p?.aufgaben.length ? `Für ${p.aufgaben.map((a) => `${a.titel} (${a.geraet})`).join(', ')}.` : '', erinnern_text(erinnern_ab)].filter(Boolean).join(' '));
+	const hinweis = $derived([p?.aufgaben.length ? `Für ${p.aufgaben.map((a) => `${a.titel} (${a.geraet})`).join(', ')}.` : '', erinnern_text(erinnern_ab, einheit)].filter(Boolean).join(' '));
 	let fehler = $state<string | null>(null);
 	let sendet = $state(false);
 	let sicher = $state<string | null>(null);
@@ -52,11 +56,13 @@
 		if (offen && !war_offen && posten) {
 			name = posten.name;
 			bestand = String(posten.bestand ?? '');
+			einheit = posten.einheit ?? '';
+			geraet = String(posten.geraet?.id ?? '');
 			menge = auf_vorrat(posten) ? String(posten.zuletzt_dazu ?? '') : String(Math.max(1, posten.fehlt));
 			wann = posten.zaehler ? 'lauf' : '';
 			entity = posten.zaehler?.entity ?? '';
 			erinnern_ab = String(posten.erinnern_ab ?? '');
-			anfang = { name, bestand, erinnern_ab, verbrauch: [wann, entity].join('|') };
+			anfang = { name, bestand, einheit, erinnern_ab, geraet, verbrauch: [wann, entity].join('|') };
 			fehler = null;
 			sicher = null;
 		}
@@ -80,7 +86,9 @@
 		return {
 			...(name !== anfang.name ? { name } : {}),
 			...(bestand.trim() !== anfang.bestand ? { bestand } : {}),
+			...(einheit.trim() !== anfang.einheit ? { einheit } : {}),
 			...(erinnern_ab.trim() !== anfang.erinnern_ab ? { erinnern_ab } : {}),
+			...(geraet !== anfang.geraet ? { geraet } : {}),
 			...(verbrauch !== anfang.verbrauch ? { wann, entity } : {})
 		};
 	}
@@ -134,6 +142,10 @@
 					<input class="blatt-feld" type="text" inputmode="numeric" bind:value={bestand} placeholder="nicht gezählt" autocomplete="off" />
 				</label>
 				<label class="blatt-zeile">
+					<span>Einheit</span>
+					<input class="blatt-feld" type="text" bind:value={einheit} maxlength="40" placeholder="Stück" autocomplete="off" />
+				</label>
+				<label class="blatt-zeile">
 					<span>Erinnern ab</span>
 					<input class="blatt-feld" type="text" inputmode="numeric" bind:value={erinnern_ab} placeholder={p.aufgaben.length ? 'bei Bedarf' : 'nie'} autocomplete="off" />
 				</label>
@@ -172,7 +184,7 @@
 				<h3 class="blatt-kopf">Unterwegs</h3>
 				{#each p.unterwegs as b (b.id)}
 					<div class="blatt-karte">
-						<div class="blatt-zeile"><span>{b.menge} Stück</span><span class="wert">bestellt am {datum_lesbar(b.bestellt_am, heute())}</span></div>
+						<div class="blatt-zeile"><span>{b.menge} {p.einheit ? einheit_text(b.menge, p.einheit) : 'Stück'}</span><span class="wert">bestellt am {datum_lesbar(b.bestellt_am, heute())}</span></div>
 						<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => onangekommen(p, b)}>Angekommen</button>
 						<button
 							type="button"
@@ -187,7 +199,7 @@
 			{/if}
 
 			{#if !p.aufgaben.length || p.zaehler}
-				<VerbrauchFelder bind:wann bind:entity bind:erinnern_ab />
+				<VerbrauchFelder bind:wann bind:entity bind:geraet bind:erinnern_ab {geraete} />
 			{/if}
 
 			{#if !p.aufgaben.length}

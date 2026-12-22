@@ -11,14 +11,17 @@
 	import MaterialBlatt from './MaterialBlatt.svelte';
 	import { aktion } from '#lib/aktion';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
-	import { auf_vorrat, bestand_text, type Posten } from '#lib/material';
+	import { auf_vorrat, bestand_text, menge_text, type GeraetWahl, type Posten } from '#lib/material';
 	import { datum_lesbar, heute } from '#lib/faellig';
 
 	let {
 		posten,
+		geraete,
 		geraet = null
 	}: {
 		posten: Posten[];
+		/** Zur Wahl im Blatt. */
+		geraete: GeraetWahl[];
 		/** Auf der Geräteseite: Sein Name steht schon oben. */
 		geraet?: string | null;
 	} = $props();
@@ -31,15 +34,16 @@
 	function wofuer(p: Posten): string {
 		if (p.zaehler?.schweigt) return `Zähler schweigt seit ${p.zaehler.schweigt} Tagen`;
 		if (p.fehlt > 0 && p.auf_der_liste) return 'steht auf der Liste';
-		if (p.zaehler) return 'eins je Lauf';
 		const a = p.aufgaben.find((x) => x.geraet === geraet) ?? p.aufgaben[0];
-		return a ? `${a.titel}${a.geraet === geraet ? '' : ` (${a.geraet})`}${p.aufgaben.length > 1 ? ` und ${p.aufgaben.length - 1} weitere` : ''}` : 'Keiner Aufgabe zugeordnet';
+		if (a) return `${a.titel}${a.geraet === geraet ? '' : ` (${a.geraet})`}${p.aufgaben.length > 1 ? ` und ${p.aufgaben.length - 1} weitere` : ''}`;
+		if (p.geraet && p.geraet.name !== geraet) return p.geraet.name;
+		return p.zaehler ? 'zählt mit' : p.geraet ? 'von Hand gezählt' : 'Keiner Aufgabe zugeordnet';
 	}
 
 	function unterzeile(p: Posten): string {
 		const b = p.unterwegs[0];
 		if (p.fehlt === 0 && b) return `${p.unterwegs.reduce((s, x) => s + x.menge, 0)} bestellt am ${datum_lesbar(b.bestellt_am, heute())} · ${wofuer(p)}`;
-		return `${p.knapp && p.bestand ? 'noch ' : ''}${bestand_text(p.bestand)} · ${wofuer(p)}`;
+		return `${p.knapp && p.bestand ? 'noch ' : ''}${bestand_text(p.bestand, p.einheit)} · ${wofuer(p)}`;
 	}
 
 	const oeffnen = (p: Posten) => ((gewaehlt = p.id), (offen = true));
@@ -80,16 +84,16 @@
 		tun<{ bestellung_id: number; bestand: number }>(
 			'auffuellen',
 			{ material: String(p.id), menge: String(menge) },
-			(d) => `${menge} × ${p.name} dazu, jetzt ${d.bestand} da.`,
+			(d) => `${menge_text(menge, p)} dazu, jetzt ${bestand_text(d.bestand, p.einheit)}.`,
 			(d) => ['auffuellen_zurueck', { bestellung: String(d.bestellung_id), ungezaehlt: p.bestand === null ? '1' : '' }]
 		);
 	const bestellt = (p: Posten, menge: number) =>
-		tun<{ bestellung_id: number }>('bestellen', { material: String(p.id), menge: String(menge) }, `${menge} × ${p.name} bestellt.`, (d) => [
+		tun<{ bestellung_id: number }>('bestellen', { material: String(p.id), menge: String(menge) }, `${menge_text(menge, p)} bestellt.`, (d) => [
 			'stornieren',
 			{ bestellung: String(d.bestellung_id) }
 		]);
 	const angekommen = (p: Posten, b: Posten['unterwegs'][number]) =>
-		tun('angekommen', { bestellung: String(b.id) }, `${b.menge} × ${p.name} angekommen.`, () => ['angekommen_zurueck', { bestellung: String(b.id) }]);
+		tun('angekommen', { bestellung: String(b.id) }, `${menge_text(b.menge, p)} angekommen.`, () => ['angekommen_zurueck', { bestellung: String(b.id) }]);
 </script>
 
 <ul class="liste">
@@ -121,6 +125,7 @@
 <MaterialBlatt
 	{offen}
 	posten={blatt}
+	{geraete}
 	onschliessen={() => (offen = false)}
 	onliste={(p) => ((offen = false), void auf_liste(p))}
 	onaufgefuellt={(p, n) => ((offen = false), void aufgefuellt(p, n))}
