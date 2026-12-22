@@ -2,6 +2,13 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-22: **„Erinnern ab“ für jedes Material.** Bisher ging das nur bei dem, was
+  je Lauf weniger wird. Jetzt auch bei Tabs, die beim Entkalken oder Reinigen der
+  Kaffeemaschine abgehen, und bei allem, was man selbst zählt. Das Feld steht beim
+  Bestand. Was es hat, kommt auch per Knopf auf die Einkaufsliste in Styr. Ohne
+  bleibt es wie bisher: Filter stehen unter „Bestellen“, wenn eine Aufgabe sie
+  braucht. Wer ein Material von „mit jedem Lauf“ wieder auf „trage ich selbst ein“
+  stellt, behält die Erinnerung.
 - 2026-12-22: **Material auch beim Gerät.** Unter der Pflege steht jetzt, was dafür
   da ist: Filter bei der Lüftung, Spülmaschinentabs bei der Spülmaschine, mit
   denselben Knöpfen wie im Tab „Material“. Zuordnen muss man nichts

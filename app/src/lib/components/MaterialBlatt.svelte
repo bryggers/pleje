@@ -6,7 +6,7 @@
 	import { aktion } from '#lib/aktion';
 	import { zuletzt } from '#lib/zuletzt.svelte';
 	import { datum_lesbar, heute } from '#lib/faellig';
-	import type { Bestellung, Posten } from '#lib/material';
+	import { auf_vorrat, erinnern_text, type Bestellung, type Posten } from '#lib/material';
 
 	let {
 		offen,
@@ -40,8 +40,9 @@
 	let entity = $state('');
 	let erinnern_ab = $state('');
 	/** Was beim Öffnen dastand. */
-	let anfang = { name: '', bestand: '', verbrauch: '' };
-	const verbrauch = $derived([wann, wann && entity, wann && erinnern_ab.trim()].join('|'));
+	let anfang = { name: '', bestand: '', erinnern_ab: '', verbrauch: '' };
+	const verbrauch = $derived([wann, wann && entity].join('|'));
+	const hinweis = $derived([p?.aufgaben.length ? `Für ${p.aufgaben.map((a) => `${a.titel} (${a.geraet})`).join(', ')}.` : '', erinnern_text(erinnern_ab)].filter(Boolean).join(' '));
 	let fehler = $state<string | null>(null);
 	let sendet = $state(false);
 	let sicher = $state<string | null>(null);
@@ -51,11 +52,11 @@
 		if (offen && !war_offen && posten) {
 			name = posten.name;
 			bestand = String(posten.bestand ?? '');
-			menge = posten.zaehler ? String(posten.zuletzt_dazu ?? '') : String(Math.max(1, posten.fehlt));
+			menge = auf_vorrat(posten) ? String(posten.zuletzt_dazu ?? '') : String(Math.max(1, posten.fehlt));
 			wann = posten.zaehler ? 'lauf' : '';
 			entity = posten.zaehler?.entity ?? '';
 			erinnern_ab = String(posten.erinnern_ab ?? '');
-			anfang = { name, bestand, verbrauch: [wann, entity, erinnern_ab].join('|') };
+			anfang = { name, bestand, erinnern_ab, verbrauch: [wann, entity].join('|') };
 			fehler = null;
 			sicher = null;
 		}
@@ -79,7 +80,8 @@
 		return {
 			...(name !== anfang.name ? { name } : {}),
 			...(bestand.trim() !== anfang.bestand ? { bestand } : {}),
-			...(verbrauch !== anfang.verbrauch ? { wann, entity, erinnern_ab } : {})
+			...(erinnern_ab.trim() !== anfang.erinnern_ab ? { erinnern_ab } : {}),
+			...(verbrauch !== anfang.verbrauch ? { wann, entity } : {})
 		};
 	}
 
@@ -131,10 +133,12 @@
 					<span>Bestand</span>
 					<input class="blatt-feld" type="text" inputmode="numeric" bind:value={bestand} placeholder="nicht gezählt" autocomplete="off" />
 				</label>
+				<label class="blatt-zeile">
+					<span>Erinnern ab</span>
+					<input class="blatt-feld" type="text" inputmode="numeric" bind:value={erinnern_ab} placeholder={p.aufgaben.length ? 'bei Bedarf' : 'nie'} autocomplete="off" />
+				</label>
 			</div>
-			{#if p.aufgaben.length}
-				<p class="blatt-fussnote">Für {p.aufgaben.map((a) => `${a.titel} (${a.geraet})`).join(', ')}.</p>
-			{/if}
+			{#if hinweis}<p class="blatt-fussnote">{hinweis}</p>{/if}
 
 			<h3 class="blatt-kopf">Nachschub</h3>
 			{#if p.auf_der_liste !== null}
@@ -155,7 +159,7 @@
 				{/if}
 				<label class="blatt-zeile">
 					<span>Menge</span>
-					<input class="blatt-feld" type="text" inputmode="numeric" bind:value={menge} placeholder="etwa 60" autocomplete="off" />
+					<input class="blatt-feld" type="text" inputmode="numeric" bind:value={menge} placeholder="etwa 10" autocomplete="off" />
 				</label>
 				<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => mit_menge(onaufgefuellt)}>Bestand auffüllen</button>
 				<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => mit_menge(onbestellt)}>Als bestellt eintragen</button>

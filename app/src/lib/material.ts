@@ -76,7 +76,7 @@ export type Posten = {
 	fehlt: number;
 	/** So viele kamen zuletzt dazu, als Vorschlag für das nächste Mal. */
 	zuletzt_dazu: number | null;
-	/** Steht es auf der Einkaufsliste in Styr? null: Styr fehlt, oder es ist nichts für den Laden. */
+	/** Steht es auf der Einkaufsliste in Styr? null: Styr fehlt, oder es wird nicht auf Vorrat gehalten. */
 	auf_der_liste: boolean | null;
 	unterwegs: Bestellung[];
 	/** Wofür, Anstehendes zuerst. */
@@ -106,9 +106,22 @@ const steht_an = (a: Aufgabe) =>
 export type Lager = Pick<Posten, 'id' | 'name' | 'bestand'> & Partial<Pick<Posten, 'zaehler' | 'erinnern_ab' | 'zuletzt_dazu'>>;
 
 /**
+ * Davon hält man einen Vorrat: Es wird je Lauf weniger oder hat ein „Erinnern
+ * ab“. Tabs kauft man im Laden nach, sie kommen per Knopf auf die Einkaufsliste.
+ * Alles andere, etwa Filter, bestellt man, wenn eine Aufgabe es braucht.
+ */
+export const auf_vorrat = (m: Pick<Lager, 'zaehler' | 'erinnern_ab'>) => !!m.zaehler || (m.erinnern_ab ?? null) !== null;
+
+/** Was „Erinnern ab“ heißt, für die Blätter. Leer, solange keine Zahl dasteht. */
+export function erinnern_text(ab: string): string {
+	if (!/^\s*\d+\s*$/.test(ab)) return '';
+	const n = Number(ab);
+	return `${n === 0 ? 'Ist keins mehr' : n === 1 ? 'Ist nur noch 1' : `Sind nur noch ${n}`} da, erinnert Pleje ans Nachkaufen.`;
+}
+
+/**
  * Alles Material mit Stand; was fehlt zuerst, dann was unterwegs ist.
- * `einkaufsliste` sind die Namen darauf (null ohne Styr). Gefragt ist sie nur
- * bei dem, was je Lauf weniger wird: Tabs kauft man im Laden, Filter bestellt man.
+ * `einkaufsliste` sind die Namen darauf (null ohne Styr).
  */
 export function materialliste(alle: Lager[], offen: (Bestellung & { material_id: number })[], aufgaben: Aufgabe[], einkaufsliste: string[] | null = null): Posten[] {
 	const posten = alle.map((m) => {
@@ -137,7 +150,7 @@ export function materialliste(alle: Lager[], offen: (Bestellung & { material_id:
 			knapp,
 			fehlt: Math.max(0, summe - da, knapp ? erinnern_ab + 1 - da : 0),
 			zuletzt_dazu: m.zuletzt_dazu ?? null,
-			auf_der_liste: m.zaehler && einkaufsliste ? einkaufsliste.some((n) => gleicher_name(n, m.name)) : null,
+			auf_der_liste: auf_vorrat(m) && einkaufsliste ? einkaufsliste.some((n) => gleicher_name(n, m.name)) : null,
 			unterwegs,
 			aufgaben: wofuer.map((a) => ({ titel: a.titel, geraet: a.geraet.name })),
 			teilenummer: dazu.find((a) => a.anleitung.teilenummer)?.anleitung.teilenummer ?? null,

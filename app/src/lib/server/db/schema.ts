@@ -226,7 +226,7 @@ export const material = pgTable(
 		letzterWert: doublePrecision('letzter_wert'),
 		/** Wann der Zähler zuletzt antwortete, ohne Antwort: seit wann gezählt werden soll. */
 		letzterWertAm: timestamp('letzter_wert_am', { withTimezone: true }),
-		/** Mit Zähler: ans Nachkaufen erinnern, wenn nur noch so viele da sind. null = nie. */
+		/** Ans Nachkaufen erinnern, wenn nur noch so viele da sind. null = nur, wenn eine Aufgabe es braucht. */
 		erinnernAb: smallint('erinnern_ab'),
 		angelegtAm: timestamp('angelegt_am', { withTimezone: true }).notNull().defaultNow()
 	},

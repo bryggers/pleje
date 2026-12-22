@@ -6,7 +6,7 @@ freiwillig: Aufgaben nach Kalender laufen immer.
 | Verbindung | Pleje bekommt | Die andere Seite bekommt |
 |---|---|---|
 | Home Assistant | Zählerstände, Batterien, Wetter, PV-Prognose | Aufgabenliste, Kalender, Sensoren, Ereignisse, Aktionen |
-| Styr | Vorrat an Batterien, was auf der Einkaufsliste steht | per Knopf fehlende Batterien und Spülmaschinentabs auf der Einkaufsliste, eine Kachel „zu pflegen“ auf der Startseite |
+| Styr | Vorrat an Batterien, was auf der Einkaufsliste steht | per Knopf fehlende Batterien und Tabs auf der Einkaufsliste, eine Kachel „zu pflegen“ auf der Startseite |
 | Vink | gewechselte Batterien und Erledigtes, am Alarm eingetragen | Alarme für wichtige überfällige Aufgaben und Batterien ohne Ersatz, dazu Zelltyp und Vorrat am Alarm |
 
 **Einmal genügt.** Bei Styr und Vink stellt Pleje der anderen App gleich einen
@@ -70,6 +70,9 @@ Token einsetzen, **Verbinden**.
   herunter und erinnert, bevor sie ausgehen. Dafür im Tab **Material** bei
   **Verbrauch** „mit jedem Lauf“ wählen und den Zähler der Maschine suchen. Er
   muss mit jedem Lauf um eins steigen.
+- **Material je Aufgabe:** Zählt die Maschine herunter, etwa „noch 40 Getränke bis
+  zum Entkalken“, erkennt Pleje am Sprung zurück, dass jemand entkalkt hat, und
+  zieht den Tab selbst ab. Dafür bei **Verbrauch** die Aufgabe „Entkalken“ wählen.
 - **Batterien** kommen aus der Integration
   [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes). Ohne sie
   ist der Tab leer. Mit **Batteriewechsel zurückmelden** setzt Pleje dort auch

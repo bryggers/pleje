@@ -5,7 +5,7 @@
 	import VerbrauchFelder from './VerbrauchFelder.svelte';
 	import { aktion } from '#lib/aktion';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
-	import type { AufgabenWahl } from '#lib/material';
+	import { erinnern_text, type AufgabenWahl } from '#lib/material';
 
 	let { offen, aufgaben, onschliessen }: { offen: boolean; aufgaben: AufgabenWahl; onschliessen: () => void } = $props();
 
@@ -67,7 +67,12 @@
 				<span>Bestand</span>
 				<input class="blatt-feld" type="text" inputmode="numeric" bind:value={bestand} placeholder="nicht gezählt" autocomplete="off" />
 			</label>
+			<label class="blatt-zeile">
+				<span>Erinnern ab</span>
+				<input class="blatt-feld" type="text" inputmode="numeric" bind:value={erinnern_ab} placeholder={wann && wann !== 'lauf' ? 'bei Bedarf' : 'nie'} autocomplete="off" />
+			</label>
 		</div>
+		{#if erinnern_text(erinnern_ab)}<p class="blatt-fussnote">{erinnern_text(erinnern_ab)}</p>{/if}
 
 		<VerbrauchFelder bind:wann bind:entity bind:erinnern_ab bind:menge {aufgaben} />
 	</form>

@@ -18,6 +18,7 @@ import {
 } from '#lib/server/material';
 import { geraet_lesen, material_mit_stand } from '#lib/server/pflege';
 import { morgenzeile } from '#lib/server/ueberblick';
+import { heute } from '#lib/faellig';
 import { aufgabe_neu, geraet_neu, leeren } from './hilfe';
 import { HA, STYR, STYR_KEY, TOKEN, welt } from './falsche_welt';
 
@@ -182,11 +183,11 @@ describe('Blatt', () => {
 		}
 		expect(await db.select().from(material)).toEqual([]);
 	});
-	it('wieder von Hand: Zähler und Erinnerung sind weg, der Bestand bleibt', async () => {
+	it('wieder von Hand: Der Zähler ist weg, Bestand und Erinnerung bleiben', async () => {
 		const m = await tabs();
 		await blick();
-		await senden(material_sichern_aktion, { id: String(m.id), name: m.name, wann: '', entity: ZYKLEN, erinnern_ab: '10' });
-		expect(await zeile()).toMatchObject({ bestand: 20, entity: null, letzterWert: null, letzterWertAm: null, erinnernAb: null });
+		await senden(material_sichern_aktion, { id: String(m.id), name: m.name, wann: '', entity: ZYKLEN });
+		expect(await zeile()).toMatchObject({ bestand: 20, entity: null, letzterWert: null, letzterWertAm: null, erinnernAb: 10 });
 	});
 	it('neu an einer Aufgabe geht wie vorher', async () => {
 		const a = await aufgabe_neu((await geraet_neu()).id, { startAm: '2020-01-01' });
@@ -280,6 +281,21 @@ describe('Einkaufsliste in Styr', () => {
 		expect([(await eins()).auf_der_liste, await satz()]).toEqual([false, 'Geht zur Neige: Spülmaschinentabs (noch 8)']);
 		await auffuellen(m.id, 57, null);
 		expect(await satz()).toBe('keine');
+	});
+	it('auch ohne Zähler: Tabs, die eine Aufgabe verbraucht, sobald „Erinnern ab“ gesetzt ist', async () => {
+		const a = await aufgabe_neu((await geraet_neu('Kaffeemaschine', 'Küche')).id, { titel: 'Entkalken', startAm: heute() });
+		await senden(material_neu_aktion, { name: 'Entkalkungstabs', bestand: '1', wann: String(a.id), menge: '1', entity: '', erinnern_ab: '' });
+		expect(await eins()).toMatchObject({ bestand: 1, erinnern_ab: null, knapp: false, fehlt: 0, auf_der_liste: null });
+		const { id } = await zeile();
+		await senden(material_sichern_aktion, { id: String(id), name: 'Entkalkungstabs', erinnern_ab: '1' });
+		expect([await eins(), await satz()]).toEqual([
+			expect.objectContaining({ bestand: 1, erinnern_ab: 1, knapp: true, fehlt: 1, auf_der_liste: false, aufgaben: [{ titel: 'Entkalken', geraet: 'Kaffeemaschine' }] }),
+			'Geht zur Neige: Entkalkungstabs (noch 1)'
+		]);
+		await senden(liste_aktion, { material: String(id) });
+		expect([(await eins()).auf_der_liste, await satz()]).toEqual([true, 'keine']);
+		await auffuellen(id, 3, null);
+		expect(await eins()).toMatchObject({ bestand: 4, knapp: false, fehlt: 0, zuletzt_dazu: 3 });
 	});
 	it('steht es schon drauf, kommt es nicht doppelt; Rückgängig nimmt das eigene wieder weg', async () => {
 		const m = await tabs({ bestand: 8 });

@@ -17,6 +17,7 @@
 		/** Leer, `lauf` oder die Kennung einer Aufgabe. */
 		wann: string;
 		entity: string;
+		/** Das Feld steht beim Bestand. Hier nur der Vorschlag, sobald es je Lauf weniger wird. */
 		erinnern_ab: string;
 		/** So viel braucht die gewählte Aufgabe je Mal. */
 		menge?: string;
@@ -43,10 +44,6 @@
 	</label>
 	{#if wann === 'lauf'}
 		<WertSuche text="Zähler" {entity} platzhalter="etwa Spülmaschine" onwahl={(w) => (entity = w.entity)} />
-		<label class="blatt-zeile">
-			<span>Erinnern ab</span>
-			<input class="blatt-feld" type="text" inputmode="numeric" bind:value={erinnern_ab} placeholder="nie" autocomplete="off" />
-		</label>
 	{:else if wann}
 		<label class="blatt-zeile">
 			<span>Je Mal</span>
@@ -57,11 +54,10 @@
 <p class="blatt-fussnote">
 	{#if wann === 'lauf'}
 		Steigt der Zähler um eins, zieht Pleje eins vom Bestand ab.
-		{erinnern_ab.trim() ? `Sind nur noch ${erinnern_ab.trim()} da, erinnert es ans Nachkaufen.` : 'Ohne Zahl erinnert es nicht ans Nachkaufen.'}
 	{:else if wann}
 		Beim Erledigen zieht Pleje die Menge vom Bestand ab. Fehlt etwas, steht es rechtzeitig unter „Bestellen“.
 	{:else}
-		Pleje merkt sich den Bestand, erinnert aber nicht ans Bestellen.{aufgaben.length ? ' Zur Wahl stehen Aufgaben, die noch kein Material haben.' : ''}
+		Pleje zieht nichts ab, den Bestand änderst du selbst.{aufgaben.length ? ' Zur Wahl stehen Aufgaben, die noch kein Material haben.' : ''}
 	{/if}
 </p>
 

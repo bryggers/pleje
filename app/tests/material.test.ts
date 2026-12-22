@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fehlmenge, genug, gleicher_name, geht_zur_neige, materialliste, mit_material, neue_laeufe, ohne_material, zaehler_von, zu_bestellen, type Material } from '../src/lib/material';
+import { erinnern_text, fehlmenge, genug, gleicher_name, geht_zur_neige, materialliste, mit_material, neue_laeufe, ohne_material, zaehler_von, zu_bestellen, type Lager, type Material } from '../src/lib/material';
 import type { Faelligkeit, Stand } from '../src/lib/faellig';
 
 const m = (bestand: number | null, unterwegs = 0, menge = 1): Material => ({ id: 1, name: 'Filter', menge, bestand, unterwegs });
@@ -53,6 +53,20 @@ describe('materialliste', () => {
 	it('Kauf- und Bezugsaufgabe brauchen dasselbe Stück', () => {
 		const [p] = materialliste(lager(0), [], [a(1, 'bald', m(0)), a(2, 'woche', m(0), { art: 'vorlauf', bezugId: 1, url: 'https://x.test' })]);
 		expect([p.fehlt, p.url, p.aufgaben.map((x) => x.titel)]).toEqual([1, 'https://x.test', ['A1']]);
+	});
+	it('auf die Einkaufsliste kommt, was man auf Vorrat hält, nicht, was nur eine Aufgabe braucht', () => {
+		const liste = (mehr: Partial<Lager>, einkauf: string[] | null = ['filter']) => materialliste([{ ...lager(1)[0], ...mehr }], [], [], einkauf)[0].auf_der_liste;
+		expect([liste({}), liste({ erinnern_ab: 0 }), liste({ zaehler: { entity: 'sensor.a', schweigt: null } })]).toEqual([null, true, true]);
+		expect([liste({ erinnern_ab: 1 }, []), liste({ erinnern_ab: 1 }, null)]).toEqual([false, null]);
+	});
+	it('sagt in den Blättern, was „Erinnern ab“ heißt', () => {
+		expect(['', 'bald', '0', '1', ' 10 '].map(erinnern_text)).toEqual([
+			'',
+			'',
+			'Ist keins mehr da, erinnert Pleje ans Nachkaufen.',
+			'Ist nur noch 1 da, erinnert Pleje ans Nachkaufen.',
+			'Sind nur noch 10 da, erinnert Pleje ans Nachkaufen.'
+		]);
 	});
 	it('die Kauf-Aufgabe zählt auch, wenn die andere noch weit weg ist, aber erst, wenn sie dran ist', () => {
 		const mit = (stand: Stand) => materialliste(lager(0), [], [a(1, 'spaeter', m(0)), a(2, stand, m(0), { art: 'vorlauf', bezugId: 1 })])[0].fehlt;

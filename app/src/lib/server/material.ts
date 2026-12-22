@@ -217,9 +217,9 @@ function anzahl_feld(form: FormData, name: string, fehler: string): number | nul
 }
 
 /**
- * Was ein Blatt sichert. Ein leerer Bestand heißt „nicht gezählt“, ein
- * fehlender „nicht angefasst“: Der im Blatt kann inzwischen einen Lauf alt
- * sein. `wann` ist `lauf` (dann mit Zähler), sonst gibt es keinen.
+ * Was ein Blatt sichert. Was fehlt, hat niemand angefasst: Der Bestand im
+ * Blatt kann inzwischen einen Lauf alt sein. Leer heißt beim Bestand „nicht
+ * gezählt“. `wann` ist `lauf` (dann mit Zähler), sonst gibt es keinen.
  */
 async function aus_blatt(form: FormData, alt: MaterialZeile | null) {
 	const name = name_glatt(text_feld(form, 'name', 120) ?? '');
@@ -227,13 +227,12 @@ async function aus_blatt(form: FormData, alt: MaterialZeile | null) {
 	const gezaehlt = form.has('bestand');
 	const bestand = anzahl_feld(form, 'bestand', 'Den Bestand bitte als ganze Zahl.');
 	let entity = alt?.entity ?? null;
-	let erinnernAb = alt?.erinnernAb ?? null;
 	if (form.has('wann')) {
 		const lauf = form.get('wann') === 'lauf';
 		entity = lauf ? text_feld(form, 'entity', 200) : null;
 		if (lauf && (!entity || !entity_gueltig(entity))) throw new EingabeFehler('Welcher Zähler? Bitte einen Wert aus Home Assistant wählen.');
-		erinnernAb = lauf ? anzahl_feld(form, 'erinnern_ab', '„Erinnern ab“ bitte als ganze Zahl.') : null;
 	}
+	const erinnernAb = form.has('erinnern_ab') ? anzahl_feld(form, 'erinnern_ab', '„Erinnern ab“ bitte als ganze Zahl.') : (alt?.erinnernAb ?? null);
 	if ((await material_lesen()).some((m) => m.id !== alt?.id && gleicher_name(m.name, name))) throw new EingabeFehler('Diesen Namen gibt es schon.');
 	const zaehler = !entity ? { letzterWert: null, letzterWertAm: null } : gezaehlt || entity !== alt?.entity ? await ab_jetzt(entity) : {};
 	return { name, ...(gezaehlt ? { bestand } : {}), entity, erinnernAb, ...zaehler };

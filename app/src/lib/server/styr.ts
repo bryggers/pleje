@@ -2,7 +2,7 @@
  * Styr: Batterien im Vorrat, Einkaufsliste, Ausbuchen beim Wechsel
  * (Plan „Batterien mit Styr und Vink“). Im Vorrat nur Batterien, anderes
  * Material zählt Pleje selbst (material.ts). Auf die Einkaufsliste darf auch,
- * was je Lauf weniger wird und man im Laden kauft. Adresse und Schlüssel stehen in den
+ * was man auf Vorrat hält und im Laden kauft. Adresse und Schlüssel stehen in den
  * Einstellungen (zugang.ts), sonst gelten STYR_*. Schlüssel mit Bereich `haushalt`,
  * API-Doku in Styr `docs/api.md`.
  *

@@ -74,6 +74,6 @@ läuft über `pfad()` aus `lib/pfad.ts`, sonst zeigt sie dort ins Leere.
   hängen daran.
 - Styr zählt nur Batterien, anderes Material zählt Pleje selbst
   (`lib/server/material.ts`). Auf die Einkaufsliste kommt nur, was jemand per Knopf
-  schickt: Batterien und was je Lauf weniger wird.
+  schickt: Batterien und was man auf Vorrat hält (`auf_vorrat()`).
 - Pleje schickt selbst nur die Wochenmitteilung. Alarme gehen über Vink.
 - Lokal nie gegen eine echte Einkaufsliste und nie mit `HA_SCHREIBEN=1`.

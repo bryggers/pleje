@@ -2,7 +2,7 @@
 	/**
 	 * Material als Liste, auf „Fällig“, „Material“ und beim Gerät. Rechts der
 	 * nächste Schritt: „Bestellt“, dann „Angekommen“, beides mit
-	 * Rückgängig. Was je Lauf weniger wird, kauft man im Laden: erst „Auf die
+	 * Rückgängig. Was man auf Vorrat hält, kauft man im Laden: erst „Auf die
 	 * Liste“ (Styr), dann „Auffüllen“, das fragt, wie viele. Ein Tipp auf die
 	 * Zeile öffnet das Blatt mit Bestand, Link und Menge.
 	 */
@@ -11,7 +11,7 @@
 	import MaterialBlatt from './MaterialBlatt.svelte';
 	import { aktion } from '#lib/aktion';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
-	import { bestand_text, type Posten } from '#lib/material';
+	import { auf_vorrat, bestand_text, type Posten } from '#lib/material';
 	import { datum_lesbar, heute } from '#lib/faellig';
 
 	let {
@@ -30,7 +30,8 @@
 
 	function wofuer(p: Posten): string {
 		if (p.zaehler?.schweigt) return `Zähler schweigt seit ${p.zaehler.schweigt} Tagen`;
-		if (p.zaehler) return p.knapp && p.auf_der_liste ? 'steht auf der Liste' : 'eins je Lauf';
+		if (p.fehlt > 0 && p.auf_der_liste) return 'steht auf der Liste';
+		if (p.zaehler) return 'eins je Lauf';
 		const a = p.aufgaben.find((x) => x.geraet === geraet) ?? p.aufgaben[0];
 		return a ? `${a.titel}${a.geraet === geraet ? '' : ` (${a.geraet})`}${p.aufgaben.length > 1 ? ` und ${p.aufgaben.length - 1} weitere` : ''}` : 'Keiner Aufgabe zugeordnet';
 	}
@@ -99,9 +100,9 @@
 					<span class="haupt">{p.name}{p.fehlt > 1 && !p.knapp ? ` × ${p.fehlt}` : ''}</span>
 					<span class="neben">{unterzeile(p)}</span>
 				</button>
-				{#if p.knapp && p.auf_der_liste === false}
+				{#if p.fehlt > 0 && p.auf_der_liste === false}
 					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name} auf die Liste" onclick={() => void auf_liste(p)}>Auf die Liste</button>
-				{:else if p.knapp}
+				{:else if p.fehlt > 0 && auf_vorrat(p)}
 					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name} auffüllen" onclick={() => oeffnen(p)}>Auffüllen</button>
 				{:else if p.fehlt > 0}
 					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name}: bestellt" onclick={() => void bestellt(p, p.fehlt)}>Bestellt</button>

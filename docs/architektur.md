@@ -130,6 +130,11 @@ Läufe abgezogen sind, und schaut alle fünf Minuten nach.
 - Wer den Bestand zählt, setzt damit auch den Anfang: Läufe bis dahin stecken
   schon darin. Gezählt wird am Ende eines Laufs. Läuft die Maschine gerade, gehört
   der Tab darin also noch mitgezählt.
+
+**Auf Vorrat** (`auf_vorrat()`) hält man, was je Lauf weniger wird oder ein
+„Erinnern ab“ (`erinnern_ab`) hat, egal, was es verbraucht. So geht es auch für die
+Tabs der Kaffeemaschine, die beim Erledigen von „Entkalken“ und „Reinigen“ abgehen.
+
 - Ab `erinnern_ab` gilt es als knapp: Es steht unter „Bestellen“, in der
   Wochenmitteilung und in der Zeile für die Morgenmeldung, bis genug da oder
   bestellt ist. Einen Alarm in Vink gibt es dafür nicht, der käme auch nachts.
@@ -144,8 +149,8 @@ Läufe abgezogen sind, und schaut alle fünf Minuten nach.
 selben Zähler hängt wie eine davon: Spülmaschinentabs und „Sieb reinigen“ zählen
 dieselben Läufe. Eigens zuordnen muss man deshalb nichts.
 
-Gezählt wird bewusst nicht in Styr. Auch auf die Einkaufsliste kommt nur, was je
-Lauf weniger wird: Tabs kauft man im Laden. Filter bestellt man einzeln im Netz,
+Gezählt wird bewusst nicht in Styr. Auch auf die Einkaufsliste kommt nur, was man
+auf Vorrat hält: Tabs kauft man im Laden. Filter bestellt man einzeln im Netz,
 dafür hat eine Einkaufsliste weder Link noch „unterwegs“, und beim Einkaufen
 stünden sie im Weg.
 

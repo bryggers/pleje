@@ -169,6 +169,31 @@ describe('Zähler springt zurück', () => {
 		expect(await db.select({ am: erledigt.am, quelle: erledigt.quelle }).from(erledigt)).toEqual([{ am: heute(), quelle: 'ha' }]);
 		expect((await lies(a.id)).stand).toBe('spaeter');
 	});
+	// Der dritte Zähler ist immer der größere der beiden anderen und springt deshalb auch bei einem einzelnen
+	// Programm. Die Tabs hängen nur an „Reinigen“ und „Entkalken“, Calc’n’Clean stellt beide zurück.
+	it.each([
+		['Entkalken', [18, 0], [18, 400], [10, 2]],
+		['Reinigen', [9, 390], [200, 390], [9, 3]],
+		['Calc’n’Clean', [9, 0], [199, 400], [9, 2]]
+	])('Kaffeemaschine, Programm %s: je Sorte höchstens ein Tab', async (_, vorher, nachher, da) => {
+		const [REINIGEN, BEIDES] = ['sensor.kaffee_reinigen', 'sensor.kaffee_calcnclean'];
+		const stand = ([r, e]: number[]) => {
+			setzen(REINIGEN, String(r));
+			setzen(KAFFEE, String(e));
+			setzen(BEIDES, String(Math.max(r, e)));
+		};
+		w = welt();
+		const g = await geraet_neu('Kaffeemaschine', 'Küche');
+		const [reinigung, entkalkung] = await db.insert(material).values([{ name: 'Reinigungstabs', bestand: 10 }, { name: 'Entkalkungstabs', bestand: 3 }]).returning();
+		await aufgabe_neu(g.id, { ...countdown, titel: 'Reinigen', entity: REINIGEN, materialId: reinigung.id, materialMenge: 1 });
+		await aufgabe_neu(g.id, { ...countdown, titel: 'Entkalken', materialId: entkalkung.id, materialMenge: 1 });
+		await aufgabe_neu(g.id, { ...countdown, titel: 'Calc’n’Clean', entity: BEIDES });
+		for (const s of [vorher, nachher, nachher]) {
+			stand(s);
+			await staende_nachziehen();
+		}
+		expect((await db.select().from(material).orderBy(material.id)).map((m) => m.bestand)).toEqual(da);
+	});
 	it('von Hand schon abgehakt oder nur geschwankt: nichts', async () => {
 		w = welt({ states: { [KAFFEE]: '3' } });
 		const a = await aufgabe_neu((await geraet_neu()).id, countdown);

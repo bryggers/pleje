@@ -19,7 +19,7 @@ import { ha, ha_dienst, batterie_ziel } from './ha';
 import { vergessen } from './abruf';
 import { auf_die_liste, buchung_zuruecknehmen, einkaufsliste, entnehmen, styr, zellvorrat } from './styr';
 import { lager_lesen, material_lesen, material_verbuchen, material_zurueck, offene_bestellungen } from './material';
-import { am_geraet, materialliste, mit_material, type Lager, type Material, type Posten } from '#lib/material';
+import { am_geraet, auf_vorrat, materialliste, mit_material, type Lager, type Material, type Posten } from '#lib/material';
 import { grund } from './log';
 
 export type AufgabeMitStand = {
@@ -163,7 +163,7 @@ export async function material_mit_stand(aufgaben?: AufgabeMitStand[], nur: (m: 
 	const [lager, offen] = await Promise.all([lager_lesen(), offene_bestellungen()]);
 	const alle = lager.filter(nur);
 	if (!alle.length) return [];
-	const liste = alle.some((m) => m.zaehler) ? await einkaufsliste() : null;
+	const liste = alle.some(auf_vorrat) ? await einkaufsliste() : null;
 	return materialliste(alle, offen, aufgaben ?? (await aufgaben_mit_stand()), liste);
 }
 
