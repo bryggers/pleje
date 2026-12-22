@@ -1,12 +1,14 @@
 /**
  * Die Zeile für den Morgen-Überblick in HA: Frost-Aufgaben und
- * Sonnen-Aufgaben, die heute drankommen. `keine`, wenn es nichts gibt. Rein, getestet.
+ * Sonnen-Aufgaben, die heute drankommen, und Material, das zur Neige geht.
+ * `keine`, wenn es nichts gibt. Rein, getestet.
  */
+import { nachkaufen, type Posten } from '#lib/material';
 import type { AufgabeMitStand } from './pflege';
 
-export function morgenzeile(aufgaben: AufgabeMitStand[]): string {
+export function morgenzeile(aufgaben: AufgabeMitStand[], material: Pick<Posten, 'name' | 'bestand' | 'knapp'>[] = []): string {
 	// HA nimmt als Zustand höchstens 255 Zeichen.
-	const zeile = [frost(aufgaben), sonne(aufgaben)].filter(Boolean).join(' · ');
+	const zeile = [frost(aufgaben), sonne(aufgaben), nachkaufen(material)].filter(Boolean).join(' · ');
 	return !zeile ? 'keine' : zeile.length > 250 ? `${zeile.slice(0, 249)}…` : zeile;
 }
 

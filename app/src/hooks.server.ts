@@ -20,6 +20,7 @@ import {
 	pfad_mit_basis
 } from '#lib/server/ingress';
 import { fuers_log, grund } from '#lib/server/log';
+import { verbrauch_nachziehen } from '#lib/server/material';
 import { batterien_uebernehmen } from '#lib/server/pflege';
 import { metriken_starten } from '#lib/server/metriken';
 import { staende_nachziehen } from '#lib/server/staende';
@@ -50,6 +51,7 @@ export const init: ServerInit = () => {
 	}
 	regelmaessig('Erkennen', erkennen, 60 * MINUTE);
 	regelmaessig('Zählerstände lesen', staende_nachziehen, 5 * MINUTE);
+	regelmaessig('Verbrauch abziehen', () => verbrauch_nachziehen(), 5 * MINUTE);
 	regelmaessig('Batteriewechsel übernehmen', batterien_uebernehmen, 5 * MINUTE);
 	regelmaessig('Fälliges melden', () => faellige_melden(), 5 * MINUTE, 30_000);
 	regelmaessig('Alarme an Vink melden', () => alarme_melden(), 5 * MINUTE, 35_000);

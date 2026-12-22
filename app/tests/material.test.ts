@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fehlmenge, genug, gleicher_name, materialliste, mit_material, ohne_material, zu_bestellen, type Material } from '../src/lib/material';
+import { fehlmenge, genug, gleicher_name, materialliste, mit_material, nachkaufen, neue_laeufe, ohne_material, zaehler_von, zu_bestellen, type Material } from '../src/lib/material';
 import type { Faelligkeit, Stand } from '../src/lib/faellig';
 
 const m = (bestand: number | null, unterwegs = 0, menge = 1): Material => ({ id: 1, name: 'Filter', menge, bestand, unterwegs });
@@ -65,5 +65,45 @@ describe('materialliste', () => {
 	it('ungezählt fehlt ganz, Fehlendes steht vor Vorhandenem', () => {
 		const alle = [{ id: 2, name: 'Aaa', bestand: 3 }, ...lager(null)];
 		expect(materialliste(alle, [], [a(1, 'woche', m(null))]).map((p) => [p.name, p.fehlt])).toEqual([['Filter', 1], ['Aaa', 0]]);
+	});
+	it('knapp ist es ab der Schwelle, Bestelltes zählt mit, Ungezähltes nie', () => {
+		const lies = (bestand: number | null, unterwegs = 0, erinnern_ab: number | null = 10) => {
+			const offen = unterwegs ? [{ id: 7, material_id: 1, menge: unterwegs, bestellt_am: '2026-12-22' }] : [];
+			const [p] = materialliste([{ id: 1, name: 'Tabs', bestand, erinnern_ab }], offen, []);
+			return [p.knapp, p.fehlt, zu_bestellen(p)];
+		};
+		expect([lies(11), lies(10), lies(0)]).toEqual([[false, 0, false], [true, 1, true], [true, 11, true]]);
+		expect([lies(8, 60), lies(8, 1), lies(null), lies(0, 0, null)]).toEqual([[false, 0, true], [true, 2, true], [false, 0, false], [false, 0, false]]);
+	});
+	it('eine Aufgabe, die mehr braucht, geht vor', () => {
+		const [p] = materialliste([{ id: 1, name: 'Tabs', bestand: 2, erinnern_ab: 2 }], [], [a(1, 'woche', m(2, 0, 8))]);
+		expect([p.knapp, p.fehlt]).toEqual([true, 6]);
+	});
+});
+
+describe('Verbrauch je Lauf', () => {
+	const am = new Date('2026-12-22T10:00:00Z');
+	const nach = (minuten: number) => new Date(am.getTime() + minuten * 60_000);
+	it('zählt ganze Schritte, auch bei Zählern mit Nachkommastellen', () => {
+		expect(neue_laeufe({ wert: 487, am }, 488, nach(5))).toBe(1);
+		expect(neue_laeufe({ wert: 487, am }, 487, nach(5))).toBe(0);
+		expect([neue_laeufe({ wert: 212.4, am }, 212.9, nach(5)), neue_laeufe({ wert: 212.9, am }, 213.1, nach(5))]).toEqual([0, 1]);
+	});
+	it('kurz nach dem vorigen Blick, etwa nach einem Neustart, geht kein Lauf verloren', () => {
+		expect([neue_laeufe({ wert: 487, am }, 488, nach(0.2)), neue_laeufe({ wert: 487, am }, 489, nach(1))]).toEqual([1, 2]);
+	});
+	it('mehr als einer je Minute ist ein Sprung, nach langer Pause sind es Läufe', () => {
+		expect([neue_laeufe({ wert: 0, am }, 487, nach(5)), neue_laeufe({ wert: 487, am }, 5, nach(5)), neue_laeufe({ wert: 487, am }, 494, nach(5))]).toEqual([0, 0, 0]);
+		expect(neue_laeufe({ wert: 487, am }, 501, nach(7 * 24 * 60))).toBe(14);
+	});
+	it('schweigt der Zähler drei Tage, steht es da', () => {
+		const z = (minuten: number) => zaehler_von({ entity: 'sensor.zyklen', letzterWertAm: am }, nach(minuten))?.schweigt;
+		expect([z(5), z(71 * 60), z(73 * 60)]).toEqual([null, null, 3]);
+		expect(zaehler_von({ entity: null, letzterWertAm: null })).toBeNull();
+	});
+	it('Text für die Mitteilungen', () => {
+		const p = (name: string, bestand: number, knapp = true) => ({ name, bestand, knapp });
+		expect(nachkaufen([p('Spülmaschinentabs', 8), p('Filter', 1, false), p('Waschmittel', 0)])).toBe('Nachkaufen: Spülmaschinentabs (noch 8), Waschmittel (keine mehr)');
+		expect(nachkaufen([p('Filter', 1, false)])).toBe('');
 	});
 });

@@ -446,10 +446,6 @@
 		margin-top: var(--raum-5);
 	}
 
-	.blatt :global(.blatt-karte > * + *) {
-		border-top: 0.5px solid var(--linie);
-	}
-
 	.blatt :global(.blatt-zeile) {
 		display: flex;
 		align-items: center;
@@ -504,6 +500,11 @@
 
 	.blatt :global(.blatt-knopfzeile:active) {
 		background: var(--flaeche-gedrueckt);
+	}
+
+	/* Nach der Knopfzeile, sonst löscht deren `border: none` die Trennlinie darüber. */
+	.blatt :global(.blatt-karte > * + *) {
+		border-top: 0.5px solid var(--linie);
 	}
 
 	.blatt :global(.blatt-rot) {

@@ -1,15 +1,20 @@
 /**
- * Verbrauchsmaterial: Bestand, Bestellungen und die Aktionen der Seite
- * „Material“ (routes/material). Die Regeln stehen in lib/material.ts.
+ * Verbrauchsmaterial: Bestand, Bestellungen, der Verbrauch je Lauf und die
+ * Aktionen der Seite „Material“ (routes/material). Die Regeln stehen in
+ * lib/material.ts.
  */
-import { and, asc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { PROBEDATEN } from '$app/env/private';
 import { db } from './db';
-import { aufgabe, bestellung, erledigt, material, type Aufgabe } from './db/schema';
+import { aufgabe, bestellung, erledigt, material, type Aufgabe, type MaterialZeile } from './db/schema';
+import { vergessen } from './abruf';
 import { text_feld, zahl_feld } from './formular';
 import { EingabeFehler, als_aktion } from './fehler';
 import { geaendert } from './ereignisse';
+import { entity_gueltig } from './ha';
+import { zaehlerstaende, zaehlerstand_am } from './quelle';
 import { heute } from '#lib/faellig';
-import { fehlmenge, gleicher_name, name_glatt } from '#lib/material';
+import { fehlmenge, gleicher_name, name_glatt, neue_laeufe, zaehler_von, type Lager } from '#lib/material';
 
 type Zugriff = Pick<typeof db, 'select' | 'insert' | 'update' | 'delete'>;
 
@@ -17,6 +22,16 @@ export const HOECHSTENS = 999;
 
 export const material_lesen = () =>
 	db.select({ id: material.id, name: material.name, bestand: material.bestand }).from(material).orderBy(asc(material.name));
+
+/** Für die Liste: dazu der Zähler und wie viele zuletzt dazukamen. */
+export async function lager_lesen(): Promise<Lager[]> {
+	const [alle, dazu] = await Promise.all([
+		db.select().from(material).orderBy(asc(material.name)),
+		db.selectDistinctOn([bestellung.materialId], { id: bestellung.materialId, menge: bestellung.menge }).from(bestellung).orderBy(bestellung.materialId, desc(bestellung.id))
+	]);
+	const mengen = new Map(dazu.map((z) => [z.id, z.menge]));
+	return alle.map((m) => ({ id: m.id, name: m.name, bestand: m.bestand, zaehler: zaehler_von(m), erinnern_ab: m.erinnernAb, zuletzt_dazu: mengen.get(m.id) ?? null }));
+}
 
 export const offene_bestellungen = () =>
 	db
@@ -34,7 +49,11 @@ export async function material_finden(name: string): Promise<number> {
 }
 
 const dazu = (id: number, menge: number, tx: Zugriff) =>
-	tx.update(material).set({ bestand: sql`greatest(0, coalesce(${material.bestand}, 0) + ${menge}::int)` }).where(eq(material.id, id));
+	tx
+		.update(material)
+		.set({ bestand: sql`greatest(0, coalesce(${material.bestand}, 0) + ${menge}::int)` })
+		.where(eq(material.id, id))
+		.returning({ id: material.id, bestand: material.bestand });
 
 /**
  * Nach dem Erledigen: Das Material vom Bestand abziehen. Eine Kauf-Aufgabe
@@ -84,6 +103,44 @@ export async function material_zurueck(e: { id: number; materialId: number | nul
 	await tx.delete(bestellung).where(and(eq(bestellung.erledigtId, e.id), isNull(bestellung.angekommenAm)));
 }
 
+/* --- Verbrauch je Lauf ------------------------------------------------------ */
+
+/**
+ * Alle fünf Minuten (hooks.server.ts): Was mit jedem Lauf weniger wird, um
+ * die neuen Läufe herunterzählen. Was passierte, während Pleje oder Home
+ * Assistant aus war, holt der nächste Blick nach.
+ */
+export async function verbrauch_nachziehen(jetzt = new Date()): Promise<number> {
+	if (PROBEDATEN) return 0;
+	const alle = await db.select().from(material).where(isNotNull(material.entity));
+	if (!alle.length) return 0;
+	const werte = await zaehlerstaende(alle.map((m) => ({ entity: m.entity!, richtung: null })));
+	let weniger = 0;
+	for (const [i, m] of alle.entries()) {
+		const { wert } = werte[i];
+		if (wert === null) continue;
+		const n = m.bestand && m.letzterWert !== null && m.letzterWertAm ? neue_laeufe({ wert: m.letzterWert, am: m.letzterWertAm }, wert, jetzt) : 0;
+		const [neu] = await db
+			.update(material)
+			.set({ letzterWert: wert, letzterWertAm: jetzt, ...(n ? { bestand: sql`greatest(0, ${material.bestand} - ${n}::int)` } : {}) })
+			// Hat inzwischen jemand neu gezählt oder den Zähler gewechselt, gilt das.
+			.where(and(eq(material.id, m.id), eq(material.entity, m.entity!), m.letzterWert === null ? isNull(material.letzterWert) : eq(material.letzterWert, m.letzterWert)))
+			.returning({ bestand: material.bestand });
+		if (!neu || !n) continue;
+		weniger++;
+		console.log(`Pleje: ${m.name}: ${n === 1 ? 'ein Lauf' : `${n} Läufe`}, noch ${neu.bestand} da.`);
+	}
+	if (weniger) geaendert('material', 'pflege');
+	return weniger;
+}
+
+/** Gerade gezählt: Alle Läufe bis jetzt stecken schon im Bestand. Schweigt der Zähler, fängt es mit seinem nächsten Wert an. */
+async function ab_jetzt(entity: string) {
+	// Frisch lesen: Was die Maschine in der letzten halben Minute fertig hatte, ginge sonst noch einmal ab.
+	vergessen('ha:');
+	return { letzterWert: await zaehlerstand_am(entity, heute()), letzterWertAm: new Date() };
+}
+
 /* --- Regeln ---------------------------------------------------------------- */
 
 const WEG = 'Dieses Material gibt es nicht mehr.';
@@ -98,6 +155,23 @@ export async function bestellen(material_id: number | null, menge: number | null
 		.returning({ id: bestellung.id });
 	geaendert('material', 'pflege');
 	return b.id;
+}
+
+/** Gekauft und schon da. Bleibt als Bestellung stehen, die heute ankam. */
+export async function auffuellen(material_id: number | null, menge: number | null, benutzer_id: string | null): Promise<{ bestellung_id: number; bestand: number }> {
+	if (!menge || menge > HOECHSTENS) throw new EingabeFehler('Wie viel ist dazugekommen?');
+	const r = await db.transaction(async (tx) => {
+		const [m] = material_id === null ? [] : await dazu(material_id, menge, tx);
+		if (!m) return null;
+		const [b] = await tx
+			.insert(bestellung)
+			.values({ materialId: m.id, menge, bestelltAm: heute(), angekommenAm: heute(), benutzerId: benutzer_id })
+			.returning({ id: bestellung.id });
+		return { bestellung_id: b.id, bestand: m.bestand! };
+	});
+	if (!r) throw new EingabeFehler(WEG, 404);
+	geaendert('material', 'pflege');
+	return r;
 }
 
 /** Angekommen: einmal, auch wenn zwei Geräte gleichzeitig tippen. */
@@ -122,20 +196,45 @@ export async function angekommen(id: number | null) {
 /** Gezählter Bestand; null = nicht gezählt. */
 export async function bestand_setzen(id: number, bestand: number | null) {
 	if (bestand !== null && (!Number.isInteger(bestand) || bestand < 0 || bestand > HOECHSTENS)) throw new EingabeFehler('Den Bestand bitte als ganze Zahl.');
-	const [m] = await db.update(material).set({ bestand }).where(eq(material.id, id)).returning({ id: material.id, name: material.name, bestand: material.bestand });
+	const [alt] = await db.select({ entity: material.entity }).from(material).where(eq(material.id, id));
+	const [m] = await db
+		.update(material)
+		.set({ bestand, ...(alt?.entity ? await ab_jetzt(alt.entity) : {}) })
+		.where(eq(material.id, id))
+		.returning({ id: material.id, name: material.name, bestand: material.bestand });
 	if (!m) throw new EingabeFehler(WEG, 404);
 	geaendert('material', 'pflege');
 	return m;
 }
 
-/** Name und gezählter Bestand (leer heißt „nicht gezählt“) aus einem Blatt. */
-async function name_und_bestand(form: FormData, id: number | null) {
+/** Eine ganze Zahl oder leer (null). */
+function anzahl_feld(form: FormData, name: string, fehler: string): number | null {
+	const n = zahl_feld(form, name);
+	if ((n === null && String(form.get(name) ?? '').trim()) || (n ?? 0) > HOECHSTENS) throw new EingabeFehler(fehler);
+	return n;
+}
+
+/**
+ * Was ein Blatt sichert. Ein leerer Bestand heißt „nicht gezählt“, ein
+ * fehlender „nicht angefasst“: Der im Blatt kann inzwischen einen Lauf alt
+ * sein. `wann` ist `lauf` (dann mit Zähler), sonst gibt es keinen.
+ */
+async function aus_blatt(form: FormData, alt: MaterialZeile | null) {
 	const name = name_glatt(text_feld(form, 'name', 120) ?? '');
 	if (!name) throw new EingabeFehler('Wie heißt das Material?');
-	const bestand = zahl_feld(form, 'bestand');
-	if ((bestand === null && String(form.get('bestand') ?? '').trim()) || (bestand ?? 0) > HOECHSTENS) throw new EingabeFehler('Den Bestand bitte als ganze Zahl.');
-	if ((await material_lesen()).some((m) => m.id !== id && gleicher_name(m.name, name))) throw new EingabeFehler('Diesen Namen gibt es schon.');
-	return { name, bestand };
+	const gezaehlt = form.has('bestand');
+	const bestand = anzahl_feld(form, 'bestand', 'Den Bestand bitte als ganze Zahl.');
+	let entity = alt?.entity ?? null;
+	let erinnernAb = alt?.erinnernAb ?? null;
+	if (form.has('wann')) {
+		const lauf = form.get('wann') === 'lauf';
+		entity = lauf ? text_feld(form, 'entity', 200) : null;
+		if (lauf && (!entity || !entity_gueltig(entity))) throw new EingabeFehler('Welcher Zähler? Bitte einen Wert aus Home Assistant wählen.');
+		erinnernAb = lauf ? anzahl_feld(form, 'erinnern_ab', '„Erinnern ab“ bitte als ganze Zahl.') : null;
+	}
+	if ((await material_lesen()).some((m) => m.id !== alt?.id && gleicher_name(m.name, name))) throw new EingabeFehler('Diesen Namen gibt es schon.');
+	const zaehler = !entity ? { letzterWert: null, letzterWertAm: null } : gezaehlt || entity !== alt?.entity ? await ab_jetzt(entity) : {};
+	return { name, ...(gezaehlt ? { bestand } : {}), entity, erinnernAb, ...zaehler };
 }
 
 /* --- Aktionen -------------------------------------------------------------- */
@@ -143,6 +242,27 @@ async function name_und_bestand(form: FormData, id: number | null) {
 export const bestellen_aktion = als_aktion(async ({ request, locals }) => {
 	const form = await request.formData();
 	return { bestellung_id: await bestellen(zahl_feld(form, 'material'), zahl_feld(form, 'menge'), locals.benutzer?.id ?? null) };
+});
+
+export const auffuellen_aktion = als_aktion(async ({ request, locals }) => {
+	const form = await request.formData();
+	return await auffuellen(zahl_feld(form, 'material'), zahl_feld(form, 'menge'), locals.benutzer?.id ?? null);
+});
+
+export const auffuellen_zurueck_aktion = als_aktion(async ({ request }) => {
+	const form = await request.formData();
+	const id = zahl_feld(form, 'bestellung');
+	if (id === null) throw new EingabeFehler('Was war dazugekommen?');
+	const ok = await db.transaction(async (tx) => {
+		const [b] = await tx.delete(bestellung).where(and(eq(bestellung.id, id), isNotNull(bestellung.angekommenAm))).returning();
+		// Vorher „nicht gezählt“: Das ist es dann wieder, nicht „keins da“.
+		if (b && form.get('ungezaehlt')) await tx.update(material).set({ bestand: null }).where(eq(material.id, b.materialId));
+		else if (b) await dazu(b.materialId, -b.menge, tx);
+		return !!b;
+	});
+	if (!ok) throw new EingabeFehler('Das war schon zurückgenommen.', 409);
+	geaendert('material', 'pflege');
+	return { ok };
 });
 
 export const angekommen_aktion = als_aktion(async ({ request }) => {
@@ -175,11 +295,11 @@ export const stornieren_aktion = als_aktion(async ({ request }) => {
 	return { ok: true };
 });
 
-/** Neues Material, auf Wunsch gleich an einer Aufgabe, die noch keins hat. */
+/** Neues Material, auf Wunsch gleich mit Zähler (`wann` = `lauf`) oder an einer Aufgabe, die noch keins hat (`wann` = ihre Kennung). */
 export const material_neu_aktion = als_aktion(async ({ request }) => {
 	const form = await request.formData();
-	const werte = await name_und_bestand(form, null);
-	const aufgabe_id = zahl_feld(form, 'aufgabe');
+	const werte = await aus_blatt(form, null);
+	const aufgabe_id = zahl_feld(form, 'wann');
 	const menge = zahl_feld(form, 'menge');
 	if (aufgabe_id !== null && (!menge || menge > 99)) throw new EingabeFehler('Wie viel braucht die Aufgabe je Mal?');
 	const ok = await db.transaction(async (tx) => {
@@ -205,9 +325,9 @@ export const material_neu_aktion = als_aktion(async ({ request }) => {
 export const material_sichern_aktion = als_aktion(async ({ request }) => {
 	const form = await request.formData();
 	const id = zahl_feld(form, 'id');
-	const werte = await name_und_bestand(form, id);
-	const [m] = id === null ? [] : await db.update(material).set(werte).where(eq(material.id, id)).returning({ id: material.id });
-	if (!m) throw new EingabeFehler(WEG, 404);
+	const [alt] = id === null ? [] : await db.select().from(material).where(eq(material.id, id));
+	if (!alt) throw new EingabeFehler(WEG, 404);
+	await db.update(material).set(await aus_blatt(form, alt)).where(eq(material.id, alt.id));
 	geaendert('material', 'pflege');
 	return { ok: true };
 });

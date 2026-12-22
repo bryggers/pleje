@@ -66,6 +66,10 @@ Token einsetzen, **Verbinden**.
 - **Zähler und Stände:** Beim Anlegen einer Aufgabe „nach Läufen oder Stunden“
   oder „bei einem bestimmten Stand“ sucht das Blatt in allen Zahlen aus Home
   Assistant.
+- **Material je Lauf:** Spülmaschinentabs und Ähnliches zählt Pleje mit jedem Lauf
+  herunter und erinnert, bevor sie ausgehen. Dafür im Tab **Material** bei
+  **Verbrauch** „mit jedem Lauf“ wählen und den Zähler der Maschine suchen. Er
+  muss mit jedem Lauf um eins steigen.
 - **Batterien** kommen aus der Integration
   [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes). Ohne sie
   ist der Tab leer. Mit **Batteriewechsel zurückmelden** setzt Pleje dort auch

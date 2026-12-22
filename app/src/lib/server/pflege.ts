@@ -18,7 +18,7 @@ import { geaendert, melden } from './ereignisse';
 import { ha, ha_dienst, batterie_ziel } from './ha';
 import { vergessen } from './abruf';
 import { auf_die_liste, buchung_zuruecknehmen, entnehmen, styr, zellvorrat } from './styr';
-import { material_lesen, material_verbuchen, material_zurueck, offene_bestellungen } from './material';
+import { lager_lesen, material_lesen, material_verbuchen, material_zurueck, offene_bestellungen } from './material';
 import { materialliste, mit_material, type Material, type Posten } from '#lib/material';
 import { grund } from './log';
 
@@ -166,7 +166,7 @@ export async function aufgabe_lesen(id: number): Promise<AufgabeMitStand> {
 
 /** Alles Material mit Bestand, Bestelltem und dem, was fehlt. */
 export async function material_mit_stand(aufgaben?: AufgabeMitStand[]): Promise<Posten[]> {
-	const [alle, offen] = await Promise.all([material_lesen(), offene_bestellungen()]);
+	const [alle, offen] = await Promise.all([lager_lesen(), offene_bestellungen()]);
 	return alle.length ? materialliste(alle, offen, aufgaben ?? (await aufgaben_mit_stand())) : [];
 }
 

@@ -1,6 +1,7 @@
 /**
- * Verbrauchsmaterial zu Aufgaben: was da ist, was unterwegs ist und was
- * zu bestellen ist. Rein und getestet; gespeichert wird in
+ * Verbrauchsmaterial: was da ist, was unterwegs ist und was zu bestellen
+ * ist. Es wird beim Erledigen einer Aufgabe weniger oder mit jedem Lauf
+ * eines Geräts (Spülmaschinentabs). Rein und getestet; gespeichert wird in
  * lib/server/material.ts. Batterien laufen nicht hierüber, die zählt Styr.
  */
 import type { Faelligkeit } from './faellig.ts';
@@ -33,14 +34,48 @@ export const gleicher_name = (a: string, b: string) => name_glatt(a).toLocaleLow
 
 export const bestand_text = (bestand: number | null) => (bestand === null ? 'Bestand nicht gezählt' : bestand === 0 ? 'keins da' : `${bestand} da`);
 
+/**
+ * Läufe seit dem letzten Blick auf den Zähler. Fällt er, wurde er ersetzt
+ * oder zurückgesetzt, und es zählt ab dem neuen Stand. Mehr als einer je
+ * Minute (fünf gehen immer) kann nicht sein: Dann ist der Zähler gesprungen,
+ * etwa von 0 zurück auf den alten Stand, und verbraucht hat niemand etwas.
+ */
+export function neue_laeufe(vorher: { wert: number; am: Date }, wert: number, jetzt: Date): number {
+	const n = Math.floor(wert) - Math.floor(vorher.wert);
+	return n > 0 && n <= Math.max(5, (jetzt.getTime() - vorher.am.getTime()) / 60_000) ? n : 0;
+}
+
+/** So lange darf ein Zähler schweigen (Gerät aus, HA weg), bis die Liste es sagt. */
+const SCHWEIGT_NACH_TAGEN = 3;
+
+/** Der Zähler, der ein Material herunterzählt. */
+export type Zaehler = {
+	entity: string;
+	/** Seit so vielen Tagen meldet er nichts mehr; null = alles gut. */
+	schweigt: number | null;
+};
+
+export function zaehler_von(m: { entity: string | null; letzterWertAm: Date | null }, jetzt = new Date()): Zaehler | null {
+	if (!m.entity) return null;
+	const tage = m.letzterWertAm ? Math.floor((jetzt.getTime() - m.letzterWertAm.getTime()) / 86_400_000) : 0;
+	return { entity: m.entity, schweigt: tage >= SCHWEIGT_NACH_TAGEN ? tage : null };
+}
+
 export type Bestellung = { id: number; menge: number; bestellt_am: string };
 
 export type Posten = {
 	id: number;
 	name: string;
 	bestand: number | null;
-	/** Zu bestellen: Bedarf anstehender Aufgaben minus Bestand minus Unterwegs. */
+	/** Mit jedem Lauf dieses Zählers wird es eins weniger; null = nur von Hand und über Aufgaben. */
+	zaehler: Zaehler | null;
+	erinnern_ab: number | null;
+	/** Es sind höchstens noch `erinnern_ab` da, Bestelltes mitgezählt. */
+	knapp: boolean;
+	/** Zu bestellen: Bedarf anstehender Aufgaben minus Bestand minus Unterwegs; wenn es knapp ist, was bis über `erinnern_ab` fehlt. */
 	fehlt: number;
+	/** So viele kamen zuletzt dazu, als Vorschlag für das nächste Mal. */
+	zuletzt_dazu: number | null;
 	unterwegs: Bestellung[];
 	/** Wofür, Anstehendes zuerst. */
 	aufgaben: { titel: string; geraet: string }[];
@@ -66,12 +101,10 @@ type Aufgabe = {
 const steht_an = (a: Aufgabe) =>
 	a.faellig.stand === 'ueberfaellig' || a.faellig.stand === 'woche' || (a.art !== 'vorlauf' && a.faellig.stand === 'bald');
 
+export type Lager = Pick<Posten, 'id' | 'name' | 'bestand'> & Partial<Pick<Posten, 'zaehler' | 'erinnern_ab' | 'zuletzt_dazu'>>;
+
 /** Alles Material mit Stand; was fehlt zuerst, dann was unterwegs ist. */
-export function materialliste(
-	alle: { id: number; name: string; bestand: number | null }[],
-	offen: (Bestellung & { material_id: number })[],
-	aufgaben: Aufgabe[]
-): Posten[] {
+export function materialliste(alle: Lager[], offen: (Bestellung & { material_id: number })[], aufgaben: Aufgabe[]): Posten[] {
 	const posten = alle.map((m) => {
 		const dazu = aufgaben
 			.filter((a) => a.material?.id === m.id)
@@ -83,13 +116,21 @@ export function materialliste(
 		const bedarf = new Map<number, number>();
 		for (const a of dazu) if (steht_an(a)) bedarf.set(a.art === 'vorlauf' ? (a.felder.bezugId ?? a.id) : a.id, a.material!.menge);
 		const summe = [...bedarf.values()].reduce((s, n) => s + n, 0);
+		const da = (m.bestand ?? 0) + unterwegs.reduce((s, b) => s + b.menge, 0);
+		const erinnern_ab = m.erinnern_ab ?? null;
+		// Ungezählt weiß niemand, ob es knapp ist.
+		const knapp = erinnern_ab !== null && m.bestand !== null && da <= erinnern_ab;
 		// Die Kauf-Aufgabe sagt nichts Neues, wenn die eigentliche dabeisteht.
 		const wofuer = dazu.filter((a) => a.art !== 'vorlauf' || !dazu.some((b) => b.id === a.felder.bezugId));
 		return {
 			id: m.id,
 			name: m.name,
 			bestand: m.bestand,
-			fehlt: Math.max(0, summe - (m.bestand ?? 0) - unterwegs.reduce((s, b) => s + b.menge, 0)),
+			zaehler: m.zaehler ?? null,
+			erinnern_ab,
+			knapp,
+			fehlt: Math.max(0, summe - da, knapp ? erinnern_ab + 1 - da : 0),
+			zuletzt_dazu: m.zuletzt_dazu ?? null,
 			unterwegs,
 			aufgaben: wofuer.map((a) => ({ titel: a.titel, geraet: a.geraet.name })),
 			teilenummer: dazu.find((a) => a.anleitung.teilenummer)?.anleitung.teilenummer ?? null,
@@ -121,3 +162,9 @@ export function ohne_material(
 
 /** Auf „Fällig“ nur, was zu tun ist. */
 export const zu_bestellen = (p: Posten) => p.fehlt > 0 || p.unterwegs.length > 0;
+
+/** Was zur Neige geht, für die Mitteilungen: „Nachkaufen: Spülmaschinentabs (noch 8)“. Leer, wenn nichts. */
+export function nachkaufen(posten: Pick<Posten, 'name' | 'bestand' | 'knapp'>[]): string {
+	const teile = posten.filter((p) => p.knapp).map((p) => `${p.name} (${p.bestand ? `noch ${p.bestand}` : 'keine mehr'})`);
+	return teile.length ? `Nachkaufen: ${teile.join(', ')}` : '';
+}

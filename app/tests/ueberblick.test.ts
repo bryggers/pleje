@@ -14,4 +14,9 @@ describe('morgenzeile', () => {
 	it('ohne Sonne oder ohne Sonnen-Aufgabe nichts', () => {
 		expect(morgenzeile([a('Backofen', 'bald', 8), a('Filter', 'woche', null)])).toBe('keine');
 	});
+	it('was zur Neige geht, kommt dazu', () => {
+		const tabs = [{ name: 'Spülmaschinentabs', bestand: 8, knapp: true }];
+		expect(morgenzeile([], tabs)).toBe('Nachkaufen: Spülmaschinentabs (noch 8)');
+		expect(morgenzeile([a('Backofen', 'woche', 24.4)], tabs)).toBe('Genug Sonne (24 kWh): heute Pyrolyse (Backofen) · Nachkaufen: Spülmaschinentabs (noch 8)');
+	});
 });

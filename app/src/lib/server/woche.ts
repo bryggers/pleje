@@ -8,9 +8,10 @@ import { VAPID_PUBLIC_KEY } from '$app/env/public';
 import { db } from './db';
 import { versand } from './db/schema';
 import { ohne_ersatz } from './metriken';
-import { aufgaben_mit_stand, batterien_mit_stand, type AufgabeMitStand } from './pflege';
+import { aufgaben_mit_stand, batterien_mit_stand, material_mit_stand, type AufgabeMitStand } from './pflege';
 import { an_alle, type Mitteilung } from './push';
 import { fuers_log } from './log';
+import { nachkaufen, type Posten } from '#lib/material';
 
 const HOECHSTENS = 4;
 
@@ -22,7 +23,11 @@ function aufzaehlen(teile: string[]): string {
 }
 
 /** Was rausginge, oder null, wenn nichts ansteht. Rein, getestet. */
-export function wochentext(aufgaben: AufgabeMitStand[], b: Pick<Batterien, 'ok' | 'styr' | 'liste' | 'zettel'>): Mitteilung | null {
+export function wochentext(
+	aufgaben: AufgabeMitStand[],
+	b: Pick<Batterien, 'ok' | 'styr' | 'liste' | 'zettel'>,
+	material: Pick<Posten, 'name' | 'bestand' | 'knapp'>[] = []
+): Mitteilung | null {
 	const reihe = { ueberfaellig: 0, woche: 1 } as Record<string, number>;
 	const dran = aufgaben
 		.filter((a) => a.faellig.stand in reihe)
@@ -33,6 +38,8 @@ export function wochentext(aufgaben: AufgabeMitStand[], b: Pick<Batterien, 'ok' 
 		if (dran.length > HOECHSTENS) namen.push(`${dran.length - HOECHSTENS} weitere`);
 		saetze.push(`${aufzaehlen(namen)}.`);
 	}
+	const knapp = nachkaufen(material);
+	if (knapp) saetze.push(`${knapp}.`);
 
 	const leer = b.ok ? b.liste.filter((x) => x.leer) : [];
 	// Eine leere, die verstummt ist, steht schon im Satz davor.
@@ -52,7 +59,7 @@ export function wochentext(aufgaben: AufgabeMitStand[], b: Pick<Batterien, 'ok' 
 	if (still) saetze.push(still === 1 ? '1 Batterie ohne Lebenszeichen.' : `${still} Batterien ohne Lebenszeichen.`);
 
 	if (!saetze.length) return null;
-	return { titel: 'Diese Woche in Pleje', text: saetze.join(' '), pfad: dran.length ? '/faellig' : '/batterien', marke: 'woche' };
+	return { titel: 'Diese Woche in Pleje', text: saetze.join(' '), pfad: dran.length || knapp ? '/faellig' : '/batterien', marke: 'woche' };
 }
 
 /** Samstag 9–12 Uhr in Berlin? Dann der Kalendertag als Schlüssel. */
@@ -78,7 +85,7 @@ export function versandfenster(jetzt: Date): string | null {
 /** Die Mitteilung, wie sie jetzt aussähe (Probe in den Einstellungen). */
 export async function wochentext_jetzt(): Promise<Mitteilung | null> {
 	const [aufgaben, b] = await Promise.all([aufgaben_mit_stand(), batterien_mit_stand()]);
-	return wochentext(aufgaben, b);
+	return wochentext(aufgaben, b, await material_mit_stand(aufgaben));
 }
 
 export async function woche_pruefen(jetzt = new Date()) {

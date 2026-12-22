@@ -1,7 +1,8 @@
 <script lang="ts">
-	/** Ein Material: Bezugsquelle, Bestellen mit Menge, Offenes, Bestand und Name. */
+	/** Ein Material: Name und Bestand, Nachschub (auffüllen oder bestellen), Unterwegs, Verbrauch. */
 	import { invalidate } from '$app/navigation';
 	import Formblatt from './Formblatt.svelte';
+	import VerbrauchFelder from './VerbrauchFelder.svelte';
 	import { aktion } from '#lib/aktion';
 	import { zuletzt } from '#lib/zuletzt.svelte';
 	import { datum_lesbar, heute } from '#lib/faellig';
@@ -11,15 +12,20 @@
 		offen,
 		posten,
 		onschliessen,
+		onaufgefuellt,
 		onbestellt,
 		onangekommen
 	}: {
 		offen: boolean;
 		posten: Posten | null;
 		onschliessen: () => void;
+		onaufgefuellt: (p: Posten, menge: number) => void;
 		onbestellt: (p: Posten, menge: number) => void;
 		onangekommen: (p: Posten, b: Bestellung) => void;
 	} = $props();
+
+	// Die Seite „Material“ hat zwei Listen mit je einem Blatt: Mit fester Kennung schickte „Sichern“ das falsche ab.
+	const formular = $props.id();
 
 	// Bestellt oder gezählt kann die Zeile aus der Liste fallen, während das Blatt hinausfährt.
 	const letzter = zuletzt(() => posten);
@@ -28,6 +34,12 @@
 	let name = $state('');
 	let bestand = $state('');
 	let menge = $state('1');
+	let wann = $state('');
+	let entity = $state('');
+	let erinnern_ab = $state('');
+	/** Was beim Öffnen dastand. */
+	let anfang = { name: '', bestand: '', verbrauch: '' };
+	const verbrauch = $derived([wann, wann && entity, wann && erinnern_ab.trim()].join('|'));
 	let fehler = $state<string | null>(null);
 	let sendet = $state(false);
 	let sicher = $state<string | null>(null);
@@ -36,8 +48,12 @@
 	$effect(() => {
 		if (offen && !war_offen && posten) {
 			name = posten.name;
-			bestand = posten.bestand === null ? '' : String(posten.bestand);
-			menge = String(Math.max(1, posten.fehlt));
+			bestand = String(posten.bestand ?? '');
+			menge = posten.zaehler ? String(posten.zuletzt_dazu ?? '') : String(Math.max(1, posten.fehlt));
+			wann = posten.zaehler ? 'lauf' : '';
+			entity = posten.zaehler?.entity ?? '';
+			erinnern_ab = String(posten.erinnern_ab ?? '');
+			anfang = { name, bestand, verbrauch: [wann, entity, erinnern_ab].join('|') };
 			fehler = null;
 			sicher = null;
 		}
@@ -56,20 +72,27 @@
 		sendet = false;
 	}
 
-	function sichern(e: SubmitEvent) {
-		e.preventDefault();
-		if (p) void senden('sichern', { id: String(p.id), name, bestand });
+	/** Nur, was jemand angefasst hat: Der Bestand kann inzwischen einen Lauf weiter sein als das Blatt. */
+	function angefasst(): Record<string, string> {
+		return {
+			...(name !== anfang.name ? { name } : {}),
+			...(bestand.trim() !== anfang.bestand ? { bestand } : {}),
+			...(verbrauch !== anfang.verbrauch ? { wann, entity, erinnern_ab } : {})
+		};
 	}
 
-	async function bestellen() {
+	function sichern(e: SubmitEvent) {
+		e.preventDefault();
+		if (p) void senden('sichern', { id: String(p.id), name, ...angefasst() });
+	}
+
+	/** Auffüllen und Bestellen schließen das Blatt. Was darin geändert wurde, vorher sichern. */
+	async function mit_menge(tun: (p: Posten, menge: number) => void) {
 		if (!p || sendet) return;
-		if (!/^[1-9]\d{0,2}$/.test(menge.trim())) {
-			fehler = 'Wie viel hast du bestellt?';
-			return;
-		}
-		// Gerade Gezähltes nicht verlieren: Bestellen schließt das Blatt.
-		if (name !== p.name || bestand.trim() !== String(p.bestand ?? '')) await senden('sichern', { id: String(p.id), name, bestand }, false);
-		if (!fehler) onbestellt(p, Number(menge));
+		fehler = /^[1-9]\d{0,2}$/.test(menge.trim()) ? null : 'Bitte die Menge angeben.';
+		const neu = angefasst();
+		if (!fehler && Object.keys(neu).length) await senden('sichern', { id: String(p.id), name, ...neu }, false);
+		if (!fehler) tun(p, Number(menge));
 	}
 
 	/** Erst nachfragen, beim zweiten Tipp tun. */
@@ -86,11 +109,11 @@
 		<button type="button" class="kopfknopf" onclick={onschliessen}>Abbrechen</button>
 	{/snippet}
 	{#snippet rechts()}
-		<button type="submit" form="material" class="kopfknopf fett" disabled={sendet}>Sichern</button>
+		<button type="submit" form={formular} class="kopfknopf fett" disabled={sendet}>Sichern</button>
 	{/snippet}
 
 	{#if p}
-		<form id="material" onsubmit={sichern} novalidate>
+		<form id={formular} onsubmit={sichern} novalidate>
 			{#if fehler}<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>{/if}
 			<div class="blatt-karte">
 				<label class="blatt-zeile">
@@ -102,11 +125,11 @@
 					<input class="blatt-feld" type="text" inputmode="numeric" bind:value={bestand} placeholder="nicht gezählt" autocomplete="off" />
 				</label>
 			</div>
-			<p class="blatt-fussnote">
-				{p.aufgaben.length ? `Für ${p.aufgaben.map((a) => `${a.titel} (${a.geraet})`).join(', ')}.` : 'Keine Aufgabe braucht das noch.'}
-			</p>
+			{#if p.aufgaben.length}
+				<p class="blatt-fussnote">Für {p.aufgaben.map((a) => `${a.titel} (${a.geraet})`).join(', ')}.</p>
+			{/if}
 
-			<h3 class="blatt-kopf">Bestellen</h3>
+			<h3 class="blatt-kopf">Nachschub</h3>
 			<div class="blatt-karte">
 				{#if p.teilenummer}
 					<div class="blatt-zeile"><span>Teilenummer</span><span class="wert">{p.teilenummer}</span></div>
@@ -116,9 +139,10 @@
 				{/if}
 				<label class="blatt-zeile">
 					<span>Menge</span>
-					<input class="blatt-feld" type="text" inputmode="numeric" bind:value={menge} autocomplete="off" />
+					<input class="blatt-feld" type="text" inputmode="numeric" bind:value={menge} placeholder="etwa 60" autocomplete="off" />
 				</label>
-				<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => void bestellen()}>Als bestellt eintragen</button>
+				<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => void mit_menge(onaufgefuellt)}>Bestand auffüllen</button>
+				<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => void mit_menge(onbestellt)}>Als bestellt eintragen</button>
 			</div>
 			{#if !p.url && !p.teilenummer && p.aufgaben.length}
 				<p class="blatt-fussnote">Teilenummer und Link stehen in der Anleitung der Aufgabe und erscheinen dann hier.</p>
@@ -140,6 +164,10 @@
 						</button>
 					</div>
 				{/each}
+			{/if}
+
+			{#if !p.aufgaben.length || p.zaehler}
+				<VerbrauchFelder bind:wann bind:entity bind:erinnern_ab />
 			{/if}
 
 			{#if !p.aufgaben.length}

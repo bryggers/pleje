@@ -210,7 +210,8 @@ export type Geraet = typeof geraet.$inferSelect;
 /**
  * Verbrauchsmaterial zu Aufgaben (Filter, Entkalker), seit 2026-12-22 mit
  * eigenem Bestand hier statt in Styr. Teilenummer und Link stehen an der
- * Aufgabe (Anleitung).
+ * Aufgabe (Anleitung). Was bei jedem Lauf eines Geräts weniger wird
+ * (Spülmaschinentabs), hängt statt an einer Aufgabe an dessen Zähler.
  */
 export const material = pgTable(
 	'material',
@@ -219,6 +220,14 @@ export const material = pgTable(
 		name: text('name').notNull(),
 		/** null = noch nicht gezählt. */
 		bestand: integer('bestand'),
+		/** Zähler in HA, der mit jedem Lauf um eins wächst; je Lauf geht eins vom Bestand ab. */
+		entity: text('entity'),
+		/** Bis zu diesem Zählerstand sind die Läufe abgezogen. null = ab dem nächsten, den HA meldet. */
+		letzterWert: doublePrecision('letzter_wert'),
+		/** Wann der Zähler zuletzt antwortete, ohne Antwort: seit wann gezählt werden soll. */
+		letzterWertAm: timestamp('letzter_wert_am', { withTimezone: true }),
+		/** Mit Zähler: ans Nachkaufen erinnern, wenn nur noch so viele da sind. null = nie. */
+		erinnernAb: smallint('erinnern_ab'),
 		angelegtAm: timestamp('angelegt_am', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [uniqueIndex('material_name_idx').on(sql`lower(${t.name})`)]

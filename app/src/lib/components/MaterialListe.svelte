@@ -2,8 +2,9 @@
 	/**
 	 * Material als Liste, auf „Fällig“ und auf der Materialseite. Rechts der
 	 * nächste Schritt: „Bestellt“, dann „Angekommen“, beides mit
-	 * Rückgängig. Ein Tipp auf die Zeile öffnet das Blatt mit Link,
-	 * Bestand und Menge.
+	 * Rückgängig. Was je Lauf weniger wird, kauft man in Packungen: „Auffüllen“
+	 * fragt erst, wie viele. Ein Tipp auf die Zeile öffnet das Blatt mit
+	 * Bestand, Link und Menge.
 	 */
 	import { invalidate } from '$app/navigation';
 	import Symbol from './Symbol.svelte';
@@ -20,16 +21,22 @@
 	let sendet = $state(false);
 	const blatt = $derived(posten.find((p) => p.id === gewaehlt) ?? null);
 
-	function unterzeile(p: Posten): string {
+	function wofuer(p: Posten): string {
+		if (p.zaehler) return p.zaehler.schweigt ? `Zähler schweigt seit ${p.zaehler.schweigt} Tagen` : 'eins je Lauf';
 		const [a] = p.aufgaben;
-		const wofuer = a ? `${a.titel} (${a.geraet})${p.aufgaben.length > 1 ? ` und ${p.aufgaben.length - 1} weitere` : ''}` : 'Keiner Aufgabe zugeordnet';
-		const b = p.unterwegs[0];
-		if (p.fehlt === 0 && b) return `${p.unterwegs.reduce((s, x) => s + x.menge, 0)} bestellt am ${datum_lesbar(b.bestellt_am, heute())} · ${wofuer}`;
-		return `${bestand_text(p.bestand)} · ${wofuer}`;
+		return a ? `${a.titel} (${a.geraet})${p.aufgaben.length > 1 ? ` und ${p.aufgaben.length - 1} weitere` : ''}` : 'Keiner Aufgabe zugeordnet';
 	}
 
+	function unterzeile(p: Posten): string {
+		const b = p.unterwegs[0];
+		if (p.fehlt === 0 && b) return `${p.unterwegs.reduce((s, x) => s + x.menge, 0)} bestellt am ${datum_lesbar(b.bestellt_am, heute())} · ${wofuer(p)}`;
+		return `${p.knapp && p.bestand ? 'noch ' : ''}${bestand_text(p.bestand)} · ${wofuer(p)}`;
+	}
+
+	const oeffnen = (p: Posten) => ((gewaehlt = p.id), (offen = true));
+
 	/** Eine Aktion mit Hinweis; `zurueck` ist ihr Rückgängig. */
-	async function tun<T>(ziel: string, felder: Record<string, string>, text: string, zurueck: (d: T) => [string, Record<string, string>]) {
+	async function tun<T>(ziel: string, felder: Record<string, string>, text: string | ((d: T) => string), zurueck: (d: T) => [string, Record<string, string>]) {
 		if (sendet) return;
 		sendet = true;
 		const r = await aktion<T>(`/material?/${ziel}`, felder);
@@ -40,7 +47,7 @@
 			return;
 		}
 		hinweis_zeigen({
-			text,
+			text: typeof text === 'string' ? text : text(r.daten),
 			rueckgaengig: async () => {
 				const [z, f] = zurueck(r.daten);
 				const u = await aktion(`/material?/${z}`, f);
@@ -50,6 +57,13 @@
 		});
 	}
 
+	const aufgefuellt = (p: Posten, menge: number) =>
+		tun<{ bestellung_id: number; bestand: number }>(
+			'auffuellen',
+			{ material: String(p.id), menge: String(menge) },
+			(d) => `${menge} × ${p.name} dazu, jetzt ${d.bestand} da.`,
+			(d) => ['auffuellen_zurueck', { bestellung: String(d.bestellung_id), ungezaehlt: p.bestand === null ? '1' : '' }]
+		);
 	const bestellt = (p: Posten, menge: number) =>
 		tun<{ bestellung_id: number }>('bestellen', { material: String(p.id), menge: String(menge) }, `${menge} × ${p.name} bestellt.`, (d) => [
 			'stornieren',
@@ -63,11 +77,13 @@
 	{#each posten as p (p.id)}
 		<li>
 			<div class="zeile">
-				<button type="button" class="inhalt" onclick={() => ((gewaehlt = p.id), (offen = true))}>
-					<span class="haupt">{p.name}{p.fehlt > 1 ? ` × ${p.fehlt}` : ''}</span>
+				<button type="button" class="inhalt" onclick={() => oeffnen(p)}>
+					<span class="haupt">{p.name}{p.fehlt > 1 && !p.knapp ? ` × ${p.fehlt}` : ''}</span>
 					<span class="neben">{unterzeile(p)}</span>
 				</button>
-				{#if p.fehlt > 0}
+				{#if p.knapp}
+					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name} auffüllen" onclick={() => oeffnen(p)}>Auffüllen</button>
+				{:else if p.fehlt > 0}
 					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name}: bestellt" onclick={() => void bestellt(p, p.fehlt)}>Bestellt</button>
 				{:else if p.unterwegs.length}
 					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name}: angekommen" onclick={() => void angekommen(p, p.unterwegs[0])}>
@@ -85,6 +101,7 @@
 	{offen}
 	posten={blatt}
 	onschliessen={() => (offen = false)}
+	onaufgefuellt={(p, n) => ((offen = false), void aufgefuellt(p, n))}
 	onbestellt={(p, n) => ((offen = false), void bestellt(p, n))}
 	onangekommen={(p, b) => ((offen = false), void angekommen(p, b))}
 />

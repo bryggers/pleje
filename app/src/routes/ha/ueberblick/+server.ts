@@ -1,7 +1,7 @@
 import type { RequestHandler } from './$types';
 import { timingSafeEqual } from 'node:crypto';
 import { UEBERBLICK_SCHLUESSEL } from '$app/env/private';
-import { aufgaben_mit_stand } from '#lib/server/pflege';
+import { aufgaben_mit_stand, material_mit_stand } from '#lib/server/pflege';
 import { morgenzeile } from '#lib/server/ueberblick';
 
 /**
@@ -14,5 +14,6 @@ export const GET: RequestHandler = async ({ request }) => {
 	if (!UEBERBLICK_SCHLUESSEL || ist.length !== soll.length || !timingSafeEqual(ist, soll)) {
 		return new Response('nicht erlaubt\n', { status: 401 });
 	}
-	return Response.json({ morgen: morgenzeile(await aufgaben_mit_stand()) });
+	const aufgaben = await aufgaben_mit_stand();
+	return Response.json({ morgen: morgenzeile(aufgaben, await material_mit_stand(aufgaben)) });
 };

@@ -124,6 +124,8 @@ export const material_json = (p: Posten) => ({
 	id: p.id,
 	name: p.name,
 	bestand: p.bestand,
+	zaehler: p.zaehler?.entity ?? null,
+	erinnern_ab: p.erinnern_ab,
 	fehlt: p.fehlt,
 	unterwegs: p.unterwegs,
 	aufgaben: p.aufgaben,

@@ -1,10 +1,8 @@
 <script lang="ts">
-	/**
-	 * Neues Material mit Bestand, auf Wunsch gleich an einer Aufgabe. Ohne
-	 * Aufgabe weiß Pleje nicht, wann es fehlt; das sagt die Fußnote.
-	 */
+	/** Neues Material mit Bestand, auf Wunsch gleich mit dem Zähler eines Geräts oder an einer Aufgabe. */
 	import { invalidate } from '$app/navigation';
 	import Formblatt from './Formblatt.svelte';
+	import VerbrauchFelder from './VerbrauchFelder.svelte';
 	import { aktion } from '#lib/aktion';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import type { AufgabenWahl } from '#lib/material';
@@ -13,7 +11,9 @@
 
 	let name = $state('');
 	let bestand = $state('');
-	let aufgabe = $state('');
+	let wann = $state('');
+	let entity = $state('');
+	let erinnern_ab = $state('');
 	let menge = $state('1');
 	let fehler = $state<string | null>(null);
 	let sendet = $state(false);
@@ -23,7 +23,9 @@
 		if (offen && !war_offen) {
 			name = '';
 			bestand = '';
-			aufgabe = '';
+			wann = '';
+			entity = '';
+			erinnern_ab = '';
 			menge = '1';
 			fehler = null;
 		}
@@ -34,7 +36,7 @@
 		e.preventDefault();
 		if (sendet) return;
 		sendet = true;
-		const r = await aktion<{ name: string }>('/material?/neu', { name, bestand, aufgabe, menge });
+		const r = await aktion<{ name: string }>('/material?/neu', { name, bestand, wann, entity, erinnern_ab, menge });
 		sendet = false;
 		if (!r.ok) {
 			fehler = r.fehler;
@@ -67,38 +69,6 @@
 			</label>
 		</div>
 
-		<h3 class="blatt-kopf">Wofür</h3>
-		<div class="blatt-karte">
-			<label class="blatt-zeile">
-				<span>Aufgabe</span>
-				<select bind:value={aufgabe}>
-					<option value="">Keine</option>
-					{#each aufgaben as g (g.id)}
-						<optgroup label={g.geraet}>
-							{#each g.aufgaben as a (a.id)}<option value={String(a.id)}>{a.titel}</option>{/each}
-						</optgroup>
-					{/each}
-				</select>
-			</label>
-			{#if aufgabe}
-				<label class="blatt-zeile">
-					<span>Je Mal</span>
-					<input class="blatt-feld" type="text" inputmode="numeric" bind:value={menge} autocomplete="off" />
-				</label>
-			{/if}
-		</div>
-		<p class="blatt-fussnote">
-			{aufgabe
-				? 'Beim Erledigen zieht Pleje die Menge vom Bestand ab. Fehlt etwas, steht es rechtzeitig unter „Bestellen“.'
-				: 'Ohne Aufgabe zählt Pleje nur den Bestand und erinnert nicht ans Bestellen. Zur Wahl stehen Aufgaben, die noch kein Material haben.'}
-		</p>
+		<VerbrauchFelder bind:wann bind:entity bind:erinnern_ab bind:menge {aufgaben} />
 	</form>
 </Formblatt>
-
-<style>
-	select {
-		min-width: 0;
-		max-width: 70%;
-		text-overflow: ellipsis;
-	}
-</style>

@@ -127,6 +127,13 @@
       "when": 1797909879387,
       "tag": "0017_nach_gegenlesen",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797954756310,
+      "tag": "0018_verbrauch_je_lauf",
+      "breakpoints": true
     }
   ]
 }

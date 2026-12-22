@@ -43,6 +43,13 @@ describe('Wochentext', () => {
 		expect(m!.text).toBe('Entkalken (Kaffeemaschine). 1 Batterie leer (Flur), Ersatz liegt bereit. 1 Batterie ohne Lebenszeichen.');
 		expect(m!.pfad).toBe('/faellig');
 	});
+	it('was zur Neige geht, steht zwischen Aufgaben und Batterien', () => {
+		const tabs = [{ name: 'Spülmaschinentabs', bestand: 8, knapp: true }];
+		expect(wochentext([], ohne, tabs)).toMatchObject({ text: 'Nachkaufen: Spülmaschinentabs (noch 8).', pfad: '/faellig' });
+		expect(wochentext([aufgabe('Entkalken', 'woche', 'Kaffeemaschine')], { ...ohne, liste: [batt('Keller', 'AA', { still: true })] }, tabs)!.text).toBe(
+			'Entkalken (Kaffeemaschine). Nachkaufen: Spülmaschinentabs (noch 8). 1 Batterie ohne Lebenszeichen.'
+		);
+	});
 	it('ohne Styr keine Aussage zum Ersatz', () => {
 		expect(wochentext([], { ...ohne, styr: false, liste: [batt('Flur', 'AAA', { leer: true })] })!.text).toBe('1 Batterie leer (Flur).');
 	});

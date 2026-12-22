@@ -199,6 +199,13 @@ describe('Material', () => {
 		expect((await rufen('PATCH', `/api/v1/material/${m.id}`, { token, body: { bestand: 1.5 } })).status).toBe(400);
 		expect((await rufen('PATCH', '/api/v1/material/999', { token, body: { bestand: 1 } })).status).toBe(404);
 	});
+	it('mit Zähler: knapp heißt zu bestellen, auch in „heute“', async () => {
+		const [m] = await db.insert(material).values({ name: 'Spülmaschinentabs', bestand: 20, entity: 'sensor.zyklen', erinnernAb: 10 }).returning();
+		const lies = async () => [(await rufen('GET', '/api/v1/material', { token })).daten.material[0], (await rufen('GET', '/api/v1/heute', { token })).daten.material.bestellen];
+		expect(await lies()).toEqual([expect.objectContaining({ zaehler: 'sensor.zyklen', erinnern_ab: 10, bestand: 20, fehlt: 0 }), 0]);
+		await rufen('PATCH', `/api/v1/material/${m.id}`, { token, body: { bestand: 9 } });
+		expect(await lies()).toEqual([expect.objectContaining({ bestand: 9, fehlt: 2 }), 1]);
+	});
 });
 
 describe('Batterien', () => {

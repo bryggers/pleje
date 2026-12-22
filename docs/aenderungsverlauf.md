@@ -2,6 +2,17 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-22: **Spülmaschinentabs mitzählen.** Material kann jetzt mit jedem Lauf
+  eines Geräts weniger werden: Bestand eingeben, den Zähler aus Home Assistant
+  wählen, fertig ([architektur.md](architektur.md#material)). Sind nur noch so viele
+  da wie bei „Erinnern ab“, steht es unter „Bestellen“, in der Wochenmitteilung und
+  in der Zeile für die Morgenmeldung. „Bestand auffüllen“ rechnet eine neue Packung
+  dazu, auch bei allem anderen Material. Dabei behoben:
+  - „Sichern“ traf auf der Seite „Material“ manchmal das falsche Blatt: Es sicherte
+    das zuletzt oben geöffnete statt des sichtbaren.
+  - Nach „Wie viel hast du bestellt?“ ging der Knopf nicht mehr, auch mit richtiger
+    Menge.
+  - In den Blättern fehlte die Linie über Knöpfen in einer Karte.
 - 2026-12-22: **`/metrics` für Prometheus.** Dieselben Zahlen, die Pleje an
   `METRIK_URL` schickt, holt sich Prometheus jetzt auch selbst ab, mit einem
   Schlüssel, der nur lesen darf ([monitoring.md](monitoring.md)). Pleje rechnet

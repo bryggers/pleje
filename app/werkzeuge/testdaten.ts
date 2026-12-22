@@ -57,6 +57,8 @@ async function raum_id(name: string) {
 const [filter] = await db.insert(material).values({ name: 'Filterset G4 und F7', bestand: 0 }).returning();
 const [kaffee_entkalker] = await db.insert(material).values({ name: 'Entkalker', bestand: 2 }).returning();
 await db.insert(bestellung).values({ materialId: filter.id, menge: 1, bestelltAm: vor(2) });
+// Mit jedem Lauf der Spülmaschine eins weniger.
+await db.insert(material).values({ name: 'Spülmaschinentabs', bestand: 8, entity: 'sensor.spuelmaschine_zyklen', erinnernAb: 10 });
 
 const alle = VORLAGEN.flatMap((g) => g.geraete);
 let zahl = 0;

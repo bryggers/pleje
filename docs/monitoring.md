@@ -89,6 +89,6 @@ ein Alarm `ZigbeeGeraetStumm` oder `HomematicGeraetStumm` läuft (Label `device`
 ## Zeile für eine Morgenmeldung
 
 `GET /ha/ueberblick` mit `Authorization: Bearer <UEBERBLICK_SCHLUESSEL>` liefert
-einen fertigen Satz zu Aufgaben, die heute wegen Frost oder Sonne dran sind,
-sonst `keine`. Gedacht für einen REST-Sensor; mit der Integration für Home
+einen fertigen Satz zu Aufgaben, die heute wegen Frost oder Sonne dran sind, und
+zu Material, das zur Neige geht, sonst `keine`. Gedacht für einen REST-Sensor; mit der Integration für Home
 Assistant geht dasselbe über ihre Entitäten.

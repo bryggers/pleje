@@ -24,7 +24,7 @@ für Vink.
 | `aufgabe` | je Gerät: Titel, Art der Fälligkeit und ihre Felder, `wichtig`, `aktiv`, Anleitung, Material |
 | `aufgabe_foto` | Fotos zur Anleitung, höchstens drei, vom Gerät auf JPEG verkleinert. In der Datenbank, damit sie in der Sicherung stecken |
 | `erledigt`, `sprung_verworfen` | je Aufgabe: Tag, Notiz, Kosten in Cent, Quelle, wer, Zählerstand; und welche erkannten Sprünge jemand zurückgenommen hat |
-| `material`, `bestellung` | Verbrauchsmaterial mit Bestand (leer = nicht gezählt) und was unterwegs ist |
+| `material`, `bestellung` | Verbrauchsmaterial mit Bestand (leer = nicht gezählt), auf Wunsch mit dem Zähler eines Geräts; was unterwegs ist oder schon ankam |
 | `batteriewechsel`, `batterie_stand` | eigene Wechsel je Gerät aus Home Assistant; was jedes zuletzt gemeldet hat |
 | `zugang` | Adresse und Schlüssel von Home Assistant, Styr, Vink, und wer verbunden hat. Eine Zeile je Dienst |
 | `api_schluessel` | Schlüssel für `/api/v1/`, nur als Hash. `fuer` = vom Verbund ausgestellt; `angelegt_von`, `ueber_id` = Herkunft |
@@ -116,6 +116,25 @@ Erledigen zieht die Menge vom Bestand ab. Reicht er nicht, wird trotzdem
 erledigt, nur nichts abgezogen. „Bestellen“ zeigt den Bedarf der nächsten 30
 Tage minus Bestand minus Unterwegs. Eine Aufgabe „Filter kaufen“ ruht, solange
 genug da oder bestellt ist.
+
+**Je Lauf eins weniger** (`verbrauch_nachziehen()`): Spülmaschinentabs hängen an
+keiner Aufgabe, sondern an einem Zähler aus Home Assistant, der mit jedem Lauf
+steigt. Pleje merkt sich, bis zu welchem Stand (`material.letzter_wert`) die
+Läufe abgezogen sind, und schaut alle fünf Minuten nach.
+
+- Was lief, während Pleje oder Home Assistant aus war, kommt beim nächsten Blick
+  nach. Schweigt der Zähler drei Tage, steht das in der Liste.
+- Fällt der Zähler, zählt es ab dem neuen Stand. Steigt er um mehr als einen Lauf
+  je Minute (fünf gehen immer), ist er gesprungen, und nichts wird abgezogen.
+  Sonst leerte ein Zähler, der kurz auf 0 steht, den ganzen Bestand.
+- Wer den Bestand zählt, setzt damit auch den Anfang: Läufe bis dahin stecken
+  schon darin. Gezählt wird am Ende eines Laufs. Läuft die Maschine gerade, gehört
+  der Tab darin also noch mitgezählt.
+- Ab `erinnern_ab` gilt es als knapp: Es steht unter „Bestellen“, in der
+  Wochenmitteilung und in der Zeile für die Morgenmeldung, bis genug da oder
+  bestellt ist. Einen Alarm in Vink gibt es dafür nicht, der käme auch nachts.
+- „Auffüllen“ ist eine Bestellung, die am selben Tag ankam. Ihre Menge ist beim
+  nächsten Mal der Vorschlag.
 
 Material liegt bewusst nicht in Styr: Filter bestellt man einzeln im Netz, dafür
 hat eine Einkaufsliste weder Link noch „unterwegs“, und beim Einkaufen stünde es

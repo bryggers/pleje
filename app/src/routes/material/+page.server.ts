@@ -4,6 +4,8 @@ import { ohne_material } from '#lib/material';
 import {
 	angekommen_aktion,
 	angekommen_zurueck_aktion,
+	auffuellen_aktion,
+	auffuellen_zurueck_aktion,
 	bestellen_aktion,
 	material_entfernen_aktion,
 	material_neu_aktion,
@@ -22,6 +24,8 @@ export const actions: Actions = {
 	bestellen: bestellen_aktion,
 	angekommen: angekommen_aktion,
 	angekommen_zurueck: angekommen_zurueck_aktion,
+	auffuellen: auffuellen_aktion,
+	auffuellen_zurueck: auffuellen_zurueck_aktion,
 	stornieren: stornieren_aktion,
 	sichern: material_sichern_aktion,
 	entfernen: material_entfernen_aktion
