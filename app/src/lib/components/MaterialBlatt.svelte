@@ -1,5 +1,5 @@
 <script lang="ts">
-	/** Ein Material: Name und Bestand, Nachschub (auffüllen oder bestellen), Unterwegs, Verbrauch. */
+	/** Ein Material: Name und Bestand, Nachschub (Einkaufsliste, auffüllen, bestellen), Unterwegs, Verbrauch. */
 	import { invalidate } from '$app/navigation';
 	import Formblatt from './Formblatt.svelte';
 	import VerbrauchFelder from './VerbrauchFelder.svelte';
@@ -12,6 +12,7 @@
 		offen,
 		posten,
 		onschliessen,
+		onliste,
 		onaufgefuellt,
 		onbestellt,
 		onangekommen
@@ -19,6 +20,7 @@
 		offen: boolean;
 		posten: Posten | null;
 		onschliessen: () => void;
+		onliste: (p: Posten) => void;
 		onaufgefuellt: (p: Posten, menge: number) => void;
 		onbestellt: (p: Posten, menge: number) => void;
 		onangekommen: (p: Posten, b: Bestellung) => void;
@@ -86,13 +88,18 @@
 		if (p) void senden('sichern', { id: String(p.id), name, ...angefasst() });
 	}
 
-	/** Auffüllen und Bestellen schließen das Blatt. Was darin geändert wurde, vorher sichern. */
-	async function mit_menge(tun: (p: Posten, menge: number) => void) {
+	/** Danach schließt das Blatt. Was darin geändert wurde, vorher sichern. */
+	async function erst_sichern(tun: (p: Posten) => void) {
 		if (!p || sendet) return;
-		fehler = /^[1-9]\d{0,2}$/.test(menge.trim()) ? null : 'Bitte die Menge angeben.';
+		fehler = null;
 		const neu = angefasst();
-		if (!fehler && Object.keys(neu).length) await senden('sichern', { id: String(p.id), name, ...neu }, false);
-		if (!fehler) tun(p, Number(menge));
+		if (Object.keys(neu).length) await senden('sichern', { id: String(p.id), name, ...neu }, false);
+		if (!fehler) tun(p);
+	}
+
+	function mit_menge(tun: (p: Posten, menge: number) => void) {
+		if (/^[1-9]\d{0,2}$/.test(menge.trim())) void erst_sichern((p) => tun(p, Number(menge)));
+		else fehler = 'Bitte die Menge angeben.';
 	}
 
 	/** Erst nachfragen, beim zweiten Tipp tun. */
@@ -130,6 +137,15 @@
 			{/if}
 
 			<h3 class="blatt-kopf">Nachschub</h3>
+			{#if p.auf_der_liste !== null}
+				<div class="blatt-karte">
+					{#if p.auf_der_liste}
+						<div class="blatt-zeile"><span>Einkaufsliste</span><span class="wert">steht drauf</span></div>
+					{:else}
+						<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => void erst_sichern(onliste)}>Auf die Einkaufsliste</button>
+					{/if}
+				</div>
+			{/if}
 			<div class="blatt-karte">
 				{#if p.teilenummer}
 					<div class="blatt-zeile"><span>Teilenummer</span><span class="wert">{p.teilenummer}</span></div>
@@ -141,8 +157,8 @@
 					<span>Menge</span>
 					<input class="blatt-feld" type="text" inputmode="numeric" bind:value={menge} placeholder="etwa 60" autocomplete="off" />
 				</label>
-				<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => void mit_menge(onaufgefuellt)}>Bestand auffüllen</button>
-				<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => void mit_menge(onbestellt)}>Als bestellt eintragen</button>
+				<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => mit_menge(onaufgefuellt)}>Bestand auffüllen</button>
+				<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => mit_menge(onbestellt)}>Als bestellt eintragen</button>
 			</div>
 			{#if !p.url && !p.teilenummer && p.aufgaben.length}
 				<p class="blatt-fussnote">Teilenummer und Link stehen in der Anleitung der Aufgabe und erscheinen dann hier.</p>

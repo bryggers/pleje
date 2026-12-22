@@ -2,9 +2,9 @@
 	/**
 	 * Material als Liste, auf „Fällig“ und auf der Materialseite. Rechts der
 	 * nächste Schritt: „Bestellt“, dann „Angekommen“, beides mit
-	 * Rückgängig. Was je Lauf weniger wird, kauft man in Packungen: „Auffüllen“
-	 * fragt erst, wie viele. Ein Tipp auf die Zeile öffnet das Blatt mit
-	 * Bestand, Link und Menge.
+	 * Rückgängig. Was je Lauf weniger wird, kauft man im Laden: erst „Auf die
+	 * Liste“ (Styr), dann „Auffüllen“, das fragt, wie viele. Ein Tipp auf die
+	 * Zeile öffnet das Blatt mit Bestand, Link und Menge.
 	 */
 	import { invalidate } from '$app/navigation';
 	import Symbol from './Symbol.svelte';
@@ -22,7 +22,8 @@
 	const blatt = $derived(posten.find((p) => p.id === gewaehlt) ?? null);
 
 	function wofuer(p: Posten): string {
-		if (p.zaehler) return p.zaehler.schweigt ? `Zähler schweigt seit ${p.zaehler.schweigt} Tagen` : 'eins je Lauf';
+		if (p.zaehler?.schweigt) return `Zähler schweigt seit ${p.zaehler.schweigt} Tagen`;
+		if (p.zaehler) return p.knapp && p.auf_der_liste ? 'steht auf der Liste' : 'eins je Lauf';
 		const [a] = p.aufgaben;
 		return a ? `${a.titel} (${a.geraet})${p.aufgaben.length > 1 ? ` und ${p.aufgaben.length - 1} weitere` : ''}` : 'Keiner Aufgabe zugeordnet';
 	}
@@ -35,8 +36,8 @@
 
 	const oeffnen = (p: Posten) => ((gewaehlt = p.id), (offen = true));
 
-	/** Eine Aktion mit Hinweis; `zurueck` ist ihr Rückgängig. */
-	async function tun<T>(ziel: string, felder: Record<string, string>, text: string | ((d: T) => string), zurueck: (d: T) => [string, Record<string, string>]) {
+	/** Eine Aktion mit Hinweis; `zurueck` ist ihr Rückgängig, null, wenn es keins gibt. */
+	async function tun<T>(ziel: string, felder: Record<string, string>, text: string | ((d: T) => string), zurueck: (d: T) => [string, Record<string, string>] | null) {
 		if (sendet) return;
 		sendet = true;
 		const r = await aktion<T>(`/material?/${ziel}`, felder);
@@ -46,16 +47,26 @@
 			hinweis_zeigen({ text: r.fehler });
 			return;
 		}
+		const weg = zurueck(r.daten);
 		hinweis_zeigen({
 			text: typeof text === 'string' ? text : text(r.daten),
-			rueckgaengig: async () => {
-				const [z, f] = zurueck(r.daten);
-				const u = await aktion(`/material?/${z}`, f);
-				if (!u.ok) hinweis_zeigen({ text: u.fehler });
-				await invalidate('app:pflege');
-			}
+			rueckgaengig: weg
+				? async () => {
+						const u = await aktion(`/material?/${weg[0]}`, weg[1]);
+						if (!u.ok) hinweis_zeigen({ text: u.fehler });
+						await invalidate('app:pflege');
+					}
+				: undefined
 		});
 	}
+
+	const auf_liste = (p: Posten) =>
+		tun<{ posten_id: string | null; schon_drauf: boolean }>(
+			'liste',
+			{ material: String(p.id) },
+			(d) => `${d.schon_drauf ? 'Stand schon' : 'Jetzt'} auf der Einkaufsliste: ${p.name}.`,
+			(d) => (d.posten_id && !d.schon_drauf ? ['liste_zurueck', { posten: d.posten_id }] : null)
+		);
 
 	const aufgefuellt = (p: Posten, menge: number) =>
 		tun<{ bestellung_id: number; bestand: number }>(
@@ -81,7 +92,9 @@
 					<span class="haupt">{p.name}{p.fehlt > 1 && !p.knapp ? ` × ${p.fehlt}` : ''}</span>
 					<span class="neben">{unterzeile(p)}</span>
 				</button>
-				{#if p.knapp}
+				{#if p.knapp && p.auf_der_liste === false}
+					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name} auf die Liste" onclick={() => void auf_liste(p)}>Auf die Liste</button>
+				{:else if p.knapp}
 					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name} auffüllen" onclick={() => oeffnen(p)}>Auffüllen</button>
 				{:else if p.fehlt > 0}
 					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name}: bestellt" onclick={() => void bestellt(p, p.fehlt)}>Bestellt</button>
@@ -101,6 +114,7 @@
 	{offen}
 	posten={blatt}
 	onschliessen={() => (offen = false)}
+	onliste={(p) => ((offen = false), void auf_liste(p))}
 	onaufgefuellt={(p, n) => ((offen = false), void aufgefuellt(p, n))}
 	onbestellt={(p, n) => ((offen = false), void bestellt(p, n))}
 	onangekommen={(p, b) => ((offen = false), void angekommen(p, b))}

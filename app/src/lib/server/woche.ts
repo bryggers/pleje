@@ -11,7 +11,7 @@ import { ohne_ersatz } from './metriken';
 import { aufgaben_mit_stand, batterien_mit_stand, material_mit_stand, type AufgabeMitStand } from './pflege';
 import { an_alle, type Mitteilung } from './push';
 import { fuers_log } from './log';
-import { nachkaufen, type Posten } from '#lib/material';
+import { geht_zur_neige, type Knapp } from '#lib/material';
 
 const HOECHSTENS = 4;
 
@@ -26,7 +26,7 @@ function aufzaehlen(teile: string[]): string {
 export function wochentext(
 	aufgaben: AufgabeMitStand[],
 	b: Pick<Batterien, 'ok' | 'styr' | 'liste' | 'zettel'>,
-	material: Pick<Posten, 'name' | 'bestand' | 'knapp'>[] = []
+	material: Knapp[] = []
 ): Mitteilung | null {
 	const reihe = { ueberfaellig: 0, woche: 1 } as Record<string, number>;
 	const dran = aufgaben
@@ -38,7 +38,7 @@ export function wochentext(
 		if (dran.length > HOECHSTENS) namen.push(`${dran.length - HOECHSTENS} weitere`);
 		saetze.push(`${aufzaehlen(namen)}.`);
 	}
-	const knapp = nachkaufen(material);
+	const knapp = geht_zur_neige(material);
 	if (knapp) saetze.push(`${knapp}.`);
 
 	const leer = b.ok ? b.liste.filter((x) => x.leer) : [];

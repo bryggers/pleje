@@ -100,8 +100,8 @@ Eine Aufgabe:
 
 ## Material
 
-- **`GET /api/v1/material`** → `{ "material": [ { "id", "name", "bestand", "zaehler": "sensor.…", "erinnern_ab": 10, "fehlt": 1, "unterwegs": [ { "id", "menge", "bestellt_am" } ], "aufgaben": [ { "titel", "geraet" } ], "teilenummer", "url" } ] }`, Fehlendes zuerst. `bestand: null` = noch nicht gezählt.
-  `zaehler` ist die Entity, mit deren Läufen der Bestand sinkt, sonst `null`. Sind dann höchstens noch `erinnern_ab` da und nicht genug unterwegs, ist `fehlt` größer als 0 (so viele, bis es wieder darüber liegt).
+- **`GET /api/v1/material`** → `{ "material": [ { "id", "name", "bestand", "zaehler": "sensor.…", "erinnern_ab": 10, "auf_der_liste": false, "fehlt": 1, "unterwegs": [ { "id", "menge", "bestellt_am" } ], "aufgaben": [ { "titel", "geraet" } ], "teilenummer", "url" } ] }`, Fehlendes zuerst. `bestand: null` = noch nicht gezählt.
+  `zaehler` ist die Entity, mit deren Läufen der Bestand sinkt, sonst `null`. Sind dann höchstens noch `erinnern_ab` da und nicht genug unterwegs, ist `fehlt` größer als 0 (so viele, bis es wieder darüber liegt). `auf_der_liste` sagt, ob es in Styr offen auf der Einkaufsliste steht, `null` ohne Zähler oder ohne Styr.
 - **`PATCH /api/v1/material/{id}`** mit `{ "bestand": 3 }` → `{ "id", "name", "bestand" }`. Läufe bis dahin gelten als abgezogen.
 - **`POST /api/v1/material/{id}/bestellen`** mit `{ "menge": 1 }` → `{ "bestellung_id": 4 }`
 - **`POST /api/v1/bestellungen/{id}/angekommen`** → `{ "id": 4, "angekommen": true }`

@@ -15,11 +15,13 @@ export type Ruf = { method: string; url: string; auth: string | null; body: any 
  * `styr.verbund` entscheidet, was Styr auf `POST /api/v1/verbund` antwortet;
  * ohne ist es eine alte Fassung (404).
  */
-export function welt(o: { states?: Record<string, string>; mehr?: object[]; verlauf?: string | null; styr?: { verbund?: (b: any) => [number, object]; vorrat?: object[]; instanz?: string }; vink?: { stoerung?: number } } = {}) {
+export function welt(o: { states?: Record<string, string>; mehr?: object[]; verlauf?: string | null; styr?: { verbund?: (b: any) => [number, object]; vorrat?: object[]; instanz?: string; liste?: { id: string; name: string }[] }; vink?: { stoerung?: number } } = {}) {
 	const rufe: Ruf[] = [];
 	const j = (status: number, d: unknown) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } });
 	const states = { ...o.states };
 	const styr_keys = new Set([STYR_KEY]);
+	/** Was in Styr offen auf der Einkaufsliste steht. */
+	const liste = o.styr?.liste ?? [];
 	const vink_keys = new Set([VINK_KEY]);
 	/** Wer hier drinsteht, antwortet gerade nicht. */
 	const aus = new Set<string>();
@@ -47,7 +49,17 @@ export function welt(o: { states?: Record<string, string>; mehr?: object[]; verl
 			if (url.pathname === '/api/v1/info') return j(200, { app: 'styr', version: '0.2.0', instanz_id: o.styr?.instanz ?? 'styr-1', haushalt_name: 'Test', link: STYR });
 			if (url.pathname === '/api/v1/vorrat/buchen') return j(200, { buchung_id: 'b-1' });
 			if (url.pathname === '/api/v1/vorrat') return j(200, { bestand: o.styr?.vorrat ?? [] });
-			if (url.pathname === '/api/v1/liste') return method === 'POST' ? j(200, { schon_drauf: false }) : j(200, { offen: [] });
+			if (url.pathname === '/api/v1/liste' && method === 'POST') {
+				const da = body.doppelt === false ? liste.find((p) => p.name.toLowerCase() === body.name.toLowerCase()) : undefined;
+				const posten = da ?? { id: `p-${liste.length + 1}`, name: body.name };
+				if (!da) liste.push(posten);
+				return j(da ? 200 : 201, { posten, schon_drauf: !!da });
+			}
+			if (url.pathname === '/api/v1/liste') return j(200, { offen: liste });
+			if (url.pathname.startsWith('/api/v1/liste/') && method === 'DELETE') {
+				const i = liste.findIndex((p) => p.id === url.pathname.split('/').at(-1));
+				return i < 0 ? j(404, { fehler: 'gibt es nicht' }) : (liste.splice(i, 1), j(200, { geloescht: true }));
+			}
 			if (url.pathname === '/api/v1/verbund' && method === 'POST' && o.styr?.verbund) {
 				const [status, d] = o.styr.verbund(body);
 				if ('schluessel' in d) styr_keys.add((d as { schluessel: string }).schluessel);
@@ -71,5 +83,5 @@ export function welt(o: { states?: Record<string, string>; mehr?: object[]; verl
 		}
 		throw new TypeError('fetch failed');
 	});
-	return { rufe, states, aus, ha };
+	return { rufe, states, aus, ha, liste };
 }

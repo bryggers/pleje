@@ -6,7 +6,7 @@ freiwillig: Aufgaben nach Kalender laufen immer.
 | Verbindung | Pleje bekommt | Die andere Seite bekommt |
 |---|---|---|
 | Home Assistant | Zählerstände, Batterien, Wetter, PV-Prognose | Aufgabenliste, Kalender, Sensoren, Ereignisse, Aktionen |
-| Styr | Vorrat an Batterien | fehlende Batterien auf der Einkaufsliste, eine Kachel „zu pflegen“ auf der Startseite |
+| Styr | Vorrat an Batterien, was auf der Einkaufsliste steht | per Knopf fehlende Batterien und Spülmaschinentabs auf der Einkaufsliste, eine Kachel „zu pflegen“ auf der Startseite |
 | Vink | gewechselte Batterien und Erledigtes, am Alarm eingetragen | Alarme für wichtige überfällige Aufgaben und Batterien ohne Ersatz, dazu Zelltyp und Vorrat am Alarm |
 
 **Einmal genügt.** Bei Styr und Vink stellt Pleje der anderen App gleich einen

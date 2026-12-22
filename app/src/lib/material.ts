@@ -76,6 +76,8 @@ export type Posten = {
 	fehlt: number;
 	/** So viele kamen zuletzt dazu, als Vorschlag für das nächste Mal. */
 	zuletzt_dazu: number | null;
+	/** Steht es auf der Einkaufsliste in Styr? null: Styr fehlt, oder es ist nichts für den Laden. */
+	auf_der_liste: boolean | null;
 	unterwegs: Bestellung[];
 	/** Wofür, Anstehendes zuerst. */
 	aufgaben: { titel: string; geraet: string }[];
@@ -103,8 +105,12 @@ const steht_an = (a: Aufgabe) =>
 
 export type Lager = Pick<Posten, 'id' | 'name' | 'bestand'> & Partial<Pick<Posten, 'zaehler' | 'erinnern_ab' | 'zuletzt_dazu'>>;
 
-/** Alles Material mit Stand; was fehlt zuerst, dann was unterwegs ist. */
-export function materialliste(alle: Lager[], offen: (Bestellung & { material_id: number })[], aufgaben: Aufgabe[]): Posten[] {
+/**
+ * Alles Material mit Stand; was fehlt zuerst, dann was unterwegs ist.
+ * `einkaufsliste` sind die Namen darauf (null ohne Styr). Gefragt ist sie nur
+ * bei dem, was je Lauf weniger wird: Tabs kauft man im Laden, Filter bestellt man.
+ */
+export function materialliste(alle: Lager[], offen: (Bestellung & { material_id: number })[], aufgaben: Aufgabe[], einkaufsliste: string[] | null = null): Posten[] {
 	const posten = alle.map((m) => {
 		const dazu = aufgaben
 			.filter((a) => a.material?.id === m.id)
@@ -131,6 +137,7 @@ export function materialliste(alle: Lager[], offen: (Bestellung & { material_id:
 			knapp,
 			fehlt: Math.max(0, summe - da, knapp ? erinnern_ab + 1 - da : 0),
 			zuletzt_dazu: m.zuletzt_dazu ?? null,
+			auf_der_liste: m.zaehler && einkaufsliste ? einkaufsliste.some((n) => gleicher_name(n, m.name)) : null,
 			unterwegs,
 			aufgaben: wofuer.map((a) => ({ titel: a.titel, geraet: a.geraet.name })),
 			teilenummer: dazu.find((a) => a.anleitung.teilenummer)?.anleitung.teilenummer ?? null,
@@ -163,8 +170,14 @@ export function ohne_material(
 /** Auf „Fällig“ nur, was zu tun ist. */
 export const zu_bestellen = (p: Posten) => p.fehlt > 0 || p.unterwegs.length > 0;
 
-/** Was zur Neige geht, für die Mitteilungen: „Nachkaufen: Spülmaschinentabs (noch 8)“. Leer, wenn nichts. */
-export function nachkaufen(posten: Pick<Posten, 'name' | 'bestand' | 'knapp'>[]): string {
-	const teile = posten.filter((p) => p.knapp).map((p) => `${p.name} (${p.bestand ? `noch ${p.bestand}` : 'keine mehr'})`);
-	return teile.length ? `Nachkaufen: ${teile.join(', ')}` : '';
+export type Knapp = Pick<Posten, 'name' | 'bestand' | 'knapp' | 'auf_der_liste'>;
+
+/**
+ * Für die Mitteilungen: „Geht zur Neige: Spülmaschinentabs (noch 8)“, leer, wenn
+ * nichts. Solange es auf der Einkaufsliste steht, kümmert sich schon jemand. Ist
+ * es dort abgehakt, kommt der Satz wieder, bis der Bestand aufgefüllt ist.
+ */
+export function geht_zur_neige(posten: Knapp[]): string {
+	const teile = posten.filter((p) => p.knapp && !p.auf_der_liste).map((p) => `${p.name} (${p.bestand ? `noch ${p.bestand}` : 'keine mehr'})`);
+	return teile.length ? `Geht zur Neige: ${teile.join(', ')}` : '';
 }

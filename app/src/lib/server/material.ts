@@ -13,6 +13,8 @@ import { EingabeFehler, als_aktion } from './fehler';
 import { geaendert } from './ereignisse';
 import { entity_gueltig } from './ha';
 import { zaehlerstaende, zaehlerstand_am } from './quelle';
+import { auf_die_liste, styr, von_der_liste } from './styr';
+import { grund } from './log';
 import { heute } from '#lib/faellig';
 import { fehlmenge, gleicher_name, name_glatt, neue_laeufe, zaehler_von, type Lager } from '#lib/material';
 
@@ -263,6 +265,35 @@ export const auffuellen_zurueck_aktion = als_aktion(async ({ request }) => {
 	if (!ok) throw new EingabeFehler('Das war schon zurückgenommen.', 409);
 	geaendert('material', 'pflege');
 	return { ok };
+});
+
+/** Ein Aufruf in Styr; geht er schief, sagt das Blatt es, statt dass die Seite scheitert. */
+async function in_styr<T>(f: () => Promise<T>): Promise<T> {
+	if (!(await styr.bereit())) throw new EingabeFehler('Styr ist nicht verbunden.', 409);
+	try {
+		return await f();
+	} catch (e) {
+		console.warn('Pleje: Einkaufsliste in Styr nicht geändert:', grund(e));
+		throw new EingabeFehler('Styr hat das nicht angenommen.', 409);
+	}
+}
+
+/** Auf die Einkaufsliste in Styr, nur per Knopf. Ohne Menge: Wie groß die Packung ist, entscheidet sich im Laden. */
+export const liste_aktion = als_aktion(async ({ request }) => {
+	const id = zahl_feld(await request.formData(), 'material');
+	const [m] = id === null ? [] : await db.select({ name: material.name }).from(material).where(eq(material.id, id));
+	if (!m) throw new EingabeFehler(WEG, 404);
+	const r = await in_styr(() => auf_die_liste(m.name));
+	geaendert('material');
+	return r;
+});
+
+export const liste_zurueck_aktion = als_aktion(async ({ request }) => {
+	const id = text_feld(await request.formData(), 'posten', 60);
+	if (!id) throw new EingabeFehler('Was soll von der Liste?');
+	await in_styr(() => von_der_liste(id));
+	geaendert('material');
+	return { ok: true };
 });
 
 export const angekommen_aktion = als_aktion(async ({ request }) => {

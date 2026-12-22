@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fehlmenge, genug, gleicher_name, materialliste, mit_material, nachkaufen, neue_laeufe, ohne_material, zaehler_von, zu_bestellen, type Material } from '../src/lib/material';
+import { fehlmenge, genug, gleicher_name, geht_zur_neige, materialliste, mit_material, neue_laeufe, ohne_material, zaehler_von, zu_bestellen, type Material } from '../src/lib/material';
 import type { Faelligkeit, Stand } from '../src/lib/faellig';
 
 const m = (bestand: number | null, unterwegs = 0, menge = 1): Material => ({ id: 1, name: 'Filter', menge, bestand, unterwegs });
@@ -102,8 +102,10 @@ describe('Verbrauch je Lauf', () => {
 		expect(zaehler_von({ entity: null, letzterWertAm: null })).toBeNull();
 	});
 	it('Text für die Mitteilungen', () => {
-		const p = (name: string, bestand: number, knapp = true) => ({ name, bestand, knapp });
-		expect(nachkaufen([p('Spülmaschinentabs', 8), p('Filter', 1, false), p('Waschmittel', 0)])).toBe('Nachkaufen: Spülmaschinentabs (noch 8), Waschmittel (keine mehr)');
-		expect(nachkaufen([p('Filter', 1, false)])).toBe('');
+		const p = (name: string, bestand: number, knapp = true, auf_der_liste: boolean | null = null) => ({ name, bestand, knapp, auf_der_liste });
+		expect(geht_zur_neige([p('Spülmaschinentabs', 8), p('Filter', 1, false), p('Waschmittel', 0, true, false)])).toBe(
+			'Geht zur Neige: Spülmaschinentabs (noch 8), Waschmittel (keine mehr)'
+		);
+		expect(geht_zur_neige([p('Filter', 1, false), p('Klarspüler', 1, true, true)])).toBe('');
 	});
 });

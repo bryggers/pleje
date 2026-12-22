@@ -1,7 +1,8 @@
 /**
  * Styr: Batterien im Vorrat, Einkaufsliste, Ausbuchen beim Wechsel
- * (Plan „Batterien mit Styr und Vink“). Nur Batterien, anderes Material
- * zählt Pleje selbst (material.ts). Adresse und Schlüssel stehen in den
+ * (Plan „Batterien mit Styr und Vink“). Im Vorrat nur Batterien, anderes
+ * Material zählt Pleje selbst (material.ts). Auf die Einkaufsliste darf auch,
+ * was je Lauf weniger wird und man im Laden kauft. Adresse und Schlüssel stehen in den
  * Einstellungen (zugang.ts), sonst gelten STYR_*. Schlüssel mit Bereich `haushalt`,
  * API-Doku in Styr `docs/api.md`.
  *
@@ -27,12 +28,47 @@ export const styr = verbindung({
 	deuten: styr_deuten
 });
 
+/* --- Einkaufsliste ----------------------------------------------------------- */
+
+const liste_lesen = (z: Zugang) => gemerkt('styr:liste', () => json_holen<{ offen: { name: string }[] }>(`${z.url}/api/v1/liste`, { headers: kopf(z) }));
+
+/** Was gerade auf der Einkaufsliste steht; null ohne Styr, oder wenn es nicht antwortet. */
+export async function einkaufsliste(): Promise<string[] | null> {
+	const z = await styr.lesen();
+	if (!z) return null;
+	try {
+		return (await liste_lesen(z)).offen.map((p) => p.name);
+	} catch (e) {
+		console.warn('Pleje: Styr nicht erreichbar:', grund(e));
+		return null;
+	}
+}
+
+/** Auf die Einkaufsliste in Styr, ohne Menge nur der Name. Was schon draufsteht, bleibt, wie es ist. */
+export async function auf_die_liste(name: string, menge: number | null = null, einheit = 'Stück'): Promise<{ schon_drauf: boolean; posten_id: string | null }> {
+	const z = await styr.noetig();
+	const r = await json_holen<{ schon_drauf: boolean; posten?: { id: string } | null }>(`${z.url}/api/v1/liste`, {
+		method: 'POST',
+		headers: kopf(z),
+		body: JSON.stringify({ name, ...(menge === null ? {} : { menge, einheit }), notiz: 'Von Pleje', doppelt: false })
+	});
+	vergessen('styr:');
+	return { schon_drauf: r.schon_drauf, posten_id: r.posten?.id ?? null };
+}
+
+/** Rückgängig nach „Auf die Liste“. */
+export async function von_der_liste(posten_id: string) {
+	const z = await styr.noetig();
+	await json_holen(`${z.url}/api/v1/liste/${encodeURIComponent(posten_id)}`, { method: 'DELETE', headers: kopf(z) });
+	vergessen('styr:');
+}
+
 /* --- Batterien ------------------------------------------------------------- */
 
 async function vorrat_und_liste(z: Zugang) {
 	return Promise.all([
 		gemerkt('styr:vorrat', () => json_holen<{ bestand: Vorratszeile[] }>(`${z.url}/api/v1/vorrat`, { headers: kopf(z) })),
-		gemerkt('styr:liste', () => json_holen<{ offen: { name: string }[] }>(`${z.url}/api/v1/liste`, { headers: kopf(z) }))
+		liste_lesen(z)
 	]);
 }
 
@@ -69,18 +105,6 @@ export async function zellvorrat(typen: string[]): Promise<{ ok: boolean; je_typ
 		console.warn('Pleje: Styr nicht erreichbar:', grund(e));
 		return { ok: false, je_typ };
 	}
-}
-
-/** Auf die Einkaufsliste in Styr. */
-export async function auf_die_liste(name: string, menge: number, einheit = 'Stück'): Promise<{ schon_drauf: boolean }> {
-	const z = await styr.noetig();
-	const r = await json_holen<{ schon_drauf: boolean }>(`${z.url}/api/v1/liste`, {
-		method: 'POST',
-		headers: kopf(z),
-		body: JSON.stringify({ name, menge, einheit, notiz: 'Von Pleje' })
-	});
-	vergessen('styr:');
-	return { schon_drauf: r.schon_drauf };
 }
 
 /** Zellen aus dem Vorrat nehmen. Liefert die Buchung oder null, wenn nichts da ist. */

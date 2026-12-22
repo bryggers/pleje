@@ -3,12 +3,12 @@
  * Sonnen-Aufgaben, die heute drankommen, und Material, das zur Neige geht.
  * `keine`, wenn es nichts gibt. Rein, getestet.
  */
-import { nachkaufen, type Posten } from '#lib/material';
+import { geht_zur_neige, type Knapp } from '#lib/material';
 import type { AufgabeMitStand } from './pflege';
 
-export function morgenzeile(aufgaben: AufgabeMitStand[], material: Pick<Posten, 'name' | 'bestand' | 'knapp'>[] = []): string {
+export function morgenzeile(aufgaben: AufgabeMitStand[], material: Knapp[] = []): string {
 	// HA nimmt als Zustand höchstens 255 Zeichen.
-	const zeile = [frost(aufgaben), sonne(aufgaben), nachkaufen(material)].filter(Boolean).join(' · ');
+	const zeile = [frost(aufgaben), sonne(aufgaben), geht_zur_neige(material)].filter(Boolean).join(' · ');
 	return !zeile ? 'keine' : zeile.length > 250 ? `${zeile.slice(0, 249)}…` : zeile;
 }
 

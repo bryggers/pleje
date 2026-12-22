@@ -15,8 +15,8 @@ describe('morgenzeile', () => {
 		expect(morgenzeile([a('Backofen', 'bald', 8), a('Filter', 'woche', null)])).toBe('keine');
 	});
 	it('was zur Neige geht, kommt dazu', () => {
-		const tabs = [{ name: 'Spülmaschinentabs', bestand: 8, knapp: true }];
-		expect(morgenzeile([], tabs)).toBe('Nachkaufen: Spülmaschinentabs (noch 8)');
-		expect(morgenzeile([a('Backofen', 'woche', 24.4)], tabs)).toBe('Genug Sonne (24 kWh): heute Pyrolyse (Backofen) · Nachkaufen: Spülmaschinentabs (noch 8)');
+		const tabs = [{ name: 'Spülmaschinentabs', bestand: 8, knapp: true, auf_der_liste: null }];
+		expect(morgenzeile([], tabs)).toBe('Geht zur Neige: Spülmaschinentabs (noch 8)');
+		expect(morgenzeile([a('Backofen', 'woche', 24.4)], tabs)).toBe('Genug Sonne (24 kWh): heute Pyrolyse (Backofen) · Geht zur Neige: Spülmaschinentabs (noch 8)');
 	});
 });

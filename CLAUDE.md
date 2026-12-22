@@ -72,7 +72,8 @@ läuft über `pfad()` aus `lib/pfad.ts`, sonst zeigt sie dort ins Leere.
   aus `lib/server/ereignisse.ts`, sonst merken es Home Assistant und Vink nicht.
 - `/api/v1/` nur erweitern, nichts umbenennen: Integration, Styr und Vink
   hängen daran.
-- Styr ist nur für Batterien da. Auf die Einkaufsliste kommt nur, was jemand per
-  Knopf schickt. Anderes Material zählt Pleje selbst (`lib/server/material.ts`).
+- Styr zählt nur Batterien, anderes Material zählt Pleje selbst
+  (`lib/server/material.ts`). Auf die Einkaufsliste kommt nur, was jemand per Knopf
+  schickt: Batterien und was je Lauf weniger wird.
 - Pleje schickt selbst nur die Wochenmitteilung. Alarme gehen über Vink.
 - Lokal nie gegen eine echte Einkaufsliste und nie mit `HA_SCHREIBEN=1`.

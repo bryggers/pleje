@@ -7,6 +7,8 @@ import {
 	auffuellen_aktion,
 	auffuellen_zurueck_aktion,
 	bestellen_aktion,
+	liste_aktion,
+	liste_zurueck_aktion,
 	material_entfernen_aktion,
 	material_neu_aktion,
 	material_sichern_aktion,
@@ -26,6 +28,8 @@ export const actions: Actions = {
 	angekommen_zurueck: angekommen_zurueck_aktion,
 	auffuellen: auffuellen_aktion,
 	auffuellen_zurueck: auffuellen_zurueck_aktion,
+	liste: liste_aktion,
+	liste_zurueck: liste_zurueck_aktion,
 	stornieren: stornieren_aktion,
 	sichern: material_sichern_aktion,
 	entfernen: material_entfernen_aktion

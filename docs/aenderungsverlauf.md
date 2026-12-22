@@ -2,6 +2,11 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-22: **Spülmaschinentabs auf die Einkaufsliste.** Was je Lauf weniger wird,
+  kommt wie Batterien per Knopf auf die Liste in Styr, mit Rückgängig und nie
+  doppelt. Solange es dort offen steht, ruht die Erinnerung. Sie heißt jetzt „Geht
+  zur Neige“ statt „Nachkaufen“: Sie kommt auch, wenn schon gekauft, aber noch nicht
+  aufgefüllt ist.
 - 2026-12-22: **Spülmaschinentabs mitzählen.** Material kann jetzt mit jedem Lauf
   eines Geräts weniger werden: Bestand eingeben, den Zähler aus Home Assistant
   wählen, fertig ([architektur.md](architektur.md#material)). Sind nur noch so viele

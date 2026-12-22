@@ -1,14 +1,25 @@
 /** Was mit jedem Lauf eines Geräts weniger wird, etwa Spülmaschinentabs (lib/server/material.ts). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { db } from '#lib/server/db';
 import { bestellung, material, zugang } from '#lib/server/db/schema';
 import { vergessen } from '#lib/server/abruf';
 import { zuhoeren, type Ereignis } from '#lib/server/ereignisse';
-import { auffuellen, auffuellen_zurueck_aktion, bestand_setzen, bestellen, material_neu_aktion, material_sichern_aktion, verbrauch_nachziehen } from '#lib/server/material';
+import {
+	auffuellen,
+	auffuellen_zurueck_aktion,
+	bestand_setzen,
+	bestellen,
+	liste_aktion,
+	liste_zurueck_aktion,
+	material_neu_aktion,
+	material_sichern_aktion,
+	verbrauch_nachziehen
+} from '#lib/server/material';
 import { material_mit_stand } from '#lib/server/pflege';
 import { morgenzeile } from '#lib/server/ueberblick';
 import { aufgabe_neu, geraet_neu, leeren } from './hilfe';
-import { HA, TOKEN, welt } from './falsche_welt';
+import { HA, STYR, STYR_KEY, TOKEN, welt } from './falsche_welt';
 
 const ZYKLEN = 'sensor.spuelmaschine_zyklen';
 const MINUTE = 60_000;
@@ -193,7 +204,7 @@ describe('Erinnern und auffüllen', () => {
 		setzen('488');
 		await blick();
 		expect(await eins()).toMatchObject({ bestand: 10, knapp: true, fehlt: 1 });
-		expect(morgenzeile([], await material_mit_stand())).toBe('Nachkaufen: Spülmaschinentabs (noch 10)');
+		expect(morgenzeile([], await material_mit_stand())).toBe('Geht zur Neige: Spülmaschinentabs (noch 10)');
 		await bestellen(m.id, 60, null);
 		expect(await eins()).toMatchObject({ knapp: false, fehlt: 0, zuletzt_dazu: 60 });
 		expect(morgenzeile([], await material_mit_stand())).toBe('keine');
@@ -223,5 +234,56 @@ describe('Erinnern und auffüllen', () => {
 		await expect(auffuellen(m.id, 0, null)).rejects.toThrow('Wie viel');
 		await expect(auffuellen(999, 5, null)).rejects.toMatchObject({ status: 404 });
 		expect(await db.select().from(bestellung)).toEqual([]);
+	});
+});
+
+describe('Einkaufsliste in Styr', () => {
+	const eins = async () => (await material_mit_stand())[0];
+	const satz = async () => morgenzeile([], await material_mit_stand());
+	beforeEach(async () => {
+		await db.insert(zugang).values({ dienst: 'styr', url: STYR, schluessel: STYR_KEY });
+	});
+	it('auf die Liste, dann Ruhe; abgehakt, aber nicht aufgefüllt: wieder eine Erinnerung', async () => {
+		const m = await tabs({ bestand: 8 });
+		expect([(await eins()).auf_der_liste, await satz()]).toEqual([false, 'Geht zur Neige: Spülmaschinentabs (noch 8)']);
+		expect(await senden(liste_aktion, { material: String(m.id) })).toEqual({ schon_drauf: false, posten_id: 'p-1' });
+		// Nur der Name: Wie viele in der Packung sind, entscheidet sich im Laden.
+		expect(w.rufe.find((r) => r.method === 'POST')?.body).toEqual({ name: 'Spülmaschinentabs', notiz: 'Von Pleje', doppelt: false });
+		expect([await eins(), await satz()]).toEqual([expect.objectContaining({ auf_der_liste: true, knapp: true, bestand: 8 }), 'keine']);
+		w.liste.length = 0;
+		vergessen('styr:');
+		expect([(await eins()).auf_der_liste, await satz()]).toEqual([false, 'Geht zur Neige: Spülmaschinentabs (noch 8)']);
+		await auffuellen(m.id, 57, null);
+		expect(await satz()).toBe('keine');
+	});
+	it('steht es schon drauf, kommt es nicht doppelt; Rückgängig nimmt das eigene wieder weg', async () => {
+		const m = await tabs({ bestand: 8 });
+		w.liste.push({ id: 'von-hand', name: 'spülmaschinentabs' });
+		expect((await eins()).auf_der_liste).toBe(true);
+		expect(await senden(liste_aktion, { material: String(m.id) })).toEqual({ schon_drauf: true, posten_id: 'von-hand' });
+		expect(w.liste.length).toBe(1);
+		w.liste.length = 0;
+		vergessen('styr:');
+		const r = (await senden(liste_aktion, { material: String(m.id) })) as { posten_id: string };
+		await senden(liste_zurueck_aktion, { posten: r.posten_id });
+		expect([w.liste, (await eins()).auf_der_liste]).toEqual([[], false]);
+	});
+	it('antwortet Styr nicht, geht der Rest weiter, und die Erinnerung bleibt', async () => {
+		const m = await tabs({ bestand: 8 });
+		w.aus.add(STYR);
+		expect([(await eins()).auf_der_liste, await satz()]).toEqual([null, 'Geht zur Neige: Spülmaschinentabs (noch 8)']);
+		expect(await senden(liste_aktion, { material: String(m.id) })).toMatchObject({ status: 400, data: { fehler: expect.stringContaining('Styr') } });
+	});
+	it('Filter bestellt man: Ohne Zähler fragt Pleje die Liste gar nicht', async () => {
+		await db.insert(material).values({ name: 'Filter G4', bestand: 0 });
+		w.liste.push({ id: 'x', name: 'Filter G4' });
+		expect((await eins()).auf_der_liste).toBeNull();
+		expect(w.rufe.filter((r) => r.url.startsWith(STYR))).toEqual([]);
+	});
+	it('ohne Styr gibt es keinen Knopf', async () => {
+		await db.delete(zugang).where(eq(zugang.dienst, 'styr'));
+		const m = await tabs({ bestand: 8 });
+		expect((await eins()).auf_der_liste).toBeNull();
+		expect(await senden(liste_aktion, { material: String(m.id) })).toMatchObject({ status: 400, data: { fehler: 'Styr ist nicht verbunden.' } });
 	});
 });

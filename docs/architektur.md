@@ -133,12 +133,17 @@ Läufe abgezogen sind, und schaut alle fünf Minuten nach.
 - Ab `erinnern_ab` gilt es als knapp: Es steht unter „Bestellen“, in der
   Wochenmitteilung und in der Zeile für die Morgenmeldung, bis genug da oder
   bestellt ist. Einen Alarm in Vink gibt es dafür nicht, der käme auch nachts.
+- Mit Styr kommt es per Knopf auf die Einkaufsliste, erkannt am gleichen Namen.
+  Solange es dort offen steht, ruhen die Mitteilungen. Ist es abgehakt, kommen sie
+  wieder, bis jemand den Bestand auffüllt: Dass etwas gekauft ist, sagt nicht, wie
+  viel.
 - „Auffüllen“ ist eine Bestellung, die am selben Tag ankam. Ihre Menge ist beim
   nächsten Mal der Vorschlag.
 
-Material liegt bewusst nicht in Styr: Filter bestellt man einzeln im Netz, dafür
-hat eine Einkaufsliste weder Link noch „unterwegs“, und beim Einkaufen stünde es
-im Weg.
+Gezählt wird bewusst nicht in Styr. Auch auf die Einkaufsliste kommt nur, was je
+Lauf weniger wird: Tabs kauft man im Laden. Filter bestellt man einzeln im Netz,
+dafür hat eine Einkaufsliste weder Link noch „unterwegs“, und beim Einkaufen
+stünden sie im Weg.
 
 ## Verbund (`lib/server/verbund.ts`)
 

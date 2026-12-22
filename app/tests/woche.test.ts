@@ -44,10 +44,10 @@ describe('Wochentext', () => {
 		expect(m!.pfad).toBe('/faellig');
 	});
 	it('was zur Neige geht, steht zwischen Aufgaben und Batterien', () => {
-		const tabs = [{ name: 'Spülmaschinentabs', bestand: 8, knapp: true }];
-		expect(wochentext([], ohne, tabs)).toMatchObject({ text: 'Nachkaufen: Spülmaschinentabs (noch 8).', pfad: '/faellig' });
+		const tabs = [{ name: 'Spülmaschinentabs', bestand: 8, knapp: true, auf_der_liste: null }];
+		expect(wochentext([], ohne, tabs)).toMatchObject({ text: 'Geht zur Neige: Spülmaschinentabs (noch 8).', pfad: '/faellig' });
 		expect(wochentext([aufgabe('Entkalken', 'woche', 'Kaffeemaschine')], { ...ohne, liste: [batt('Keller', 'AA', { still: true })] }, tabs)!.text).toBe(
-			'Entkalken (Kaffeemaschine). Nachkaufen: Spülmaschinentabs (noch 8). 1 Batterie ohne Lebenszeichen.'
+			'Entkalken (Kaffeemaschine). Geht zur Neige: Spülmaschinentabs (noch 8). 1 Batterie ohne Lebenszeichen.'
 		);
 	});
 	it('ohne Styr keine Aussage zum Ersatz', () => {
