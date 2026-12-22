@@ -32,7 +32,7 @@ Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
   - Anmeldung mit lokalen Konten, OpenID Connect oder über Home Assistant, mit
     Einladungen und Links zum neuen Passwort.
   - Aufgaben nach Werten aus Home Assistant und vor anderen Aufgaben in der App
-    anlegen, mit Suche nach dem passenden Wert. Vorlagen für 34 übliche Geräte.
+    anlegen, mit Suche nach dem passenden Wert. Vorlagen für 38 übliche Geräte.
   - Schnittstelle `/api/v1/` mit Schlüsseln und Ereignisstrom, dazu eine
     Integration und eine App für Home Assistant.
   - Verbund mit Styr und Vink: einmal verbinden, beide kennen sich.

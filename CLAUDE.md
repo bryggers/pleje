@@ -37,7 +37,7 @@ Gerüst, Anmeldung und viele Bausteine kommen aus
 
 ```
 cd app
-npm ci && cp .env.lokal.example .env
+npm ci && cp .env.lokal.example .env && mkdir -p .lokal
 npm run dev:db                      # PGlite auf 54345 (eigenes Terminal)
 npm run db:migrate && npm run db:testdaten
 npm run dev                         # http://127.0.0.1:5195, angemeldet als anna

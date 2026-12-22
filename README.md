@@ -47,7 +47,7 @@ mit den Werten aus Home Assistant, als App auf iPhone, iPad und Mac.</p>
 ## Was Pleje kann
 
 - **Fällig:** Pleje öffnet mit dem, was überfällig ist, diese Woche ansteht und demnächst kommt. Die Zahl steht am Tab und am App-Symbol.
-- **Vorlagen:** 34 übliche Geräte mit ihren Aufgaben zum Antippen, von der Spülmaschine bis zum Rauchmelder. Danach lässt sich alles ändern.
+- **Vorlagen:** 38 übliche Geräte mit ihren Aufgaben zum Antippen, von der Spülmaschine bis zum Rauchmelder. Danach lässt sich alles ändern.
 - **Fünf Rhythmen:** in festem Abstand, in bestimmten Monaten, nach Läufen oder Betriebsstunden, bei einem bestimmten Stand („Filter zu 90 % verbraucht“) oder vor einer anderen Aufgabe („Filter kaufen“ vor „Filter tauschen“).
 - **Passende Tage:** Saisonarbeiten richten sich nach dem Wetter: vor dem ersten Frost, an trockenen Tagen, erst wenn kein Frost mehr kommt oder bei Sonne vom Dach.
 - **Erledigt, Später, Auslassen:** mit einem Tipp oder Wischen, auf Wunsch mit Datum, Kosten und Notiz, immer mit Rückgängig. Was Home Assistant selbst bemerkt (ein Zähler springt zurück), trägt Pleje von allein ein.
@@ -101,6 +101,7 @@ die Datenbank, Probedaten ersetzen die Quellen.
 cd app
 npm ci
 cp .env.lokal.example .env
+mkdir -p .lokal
 npm run dev:db          # läuft weiter, zweites Terminal für den Rest
 npm run db:migrate
 npm run db:testdaten
