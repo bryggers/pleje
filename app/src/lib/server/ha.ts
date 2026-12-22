@@ -1,0 +1,145 @@
+/**
+ * Home Assistant über die REST-API. Adresse und Token stehen in den
+ * Einstellungen (zugang.ts), sonst gelten HA_URL und HA_TOKEN.
+ *
+ * Gelesen wird über `/api/states`, nicht `/api/template`: Das Template-
+ * Ende verlangt einen Admin, Pleje läuft aber mit dem eigenen Benutzer
+ * `pleje` ohne Adminrechte. Die ganze Liste (2026-12: ~4000 Entities,
+ * 2 MB, 0,2 s) kommt einmal und gilt 30 Sekunden.
+ */
+import { HA_APP_SLUG, HA_TOKEN, HA_URL } from '$app/env/private';
+import { gemerkt, json_holen } from './abruf';
+import { kopf, verbindung } from './zugang';
+import { ha_deuten } from '#lib/zugang';
+import { tagesende } from '#lib/faellig';
+
+export const ha = verbindung({
+	dienst: 'ha',
+	name: 'Home Assistant',
+	schluessel: 'den Token',
+	beispiel: 'https://homeassistant.example.net',
+	umgebung: () => ({ url: HA_URL, schluessel: HA_TOKEN }),
+	fest: () => Boolean(HA_APP_SLUG),
+	pfad: '/api/config',
+	deuten: ha_deuten
+});
+
+export type HaZustand = {
+	entity_id: string;
+	state: string;
+	attributes: Record<string, unknown>;
+	last_changed: string;
+};
+
+/** Alle Zustände, nach Entity-ID. */
+export function ha_zustaende(): Promise<Map<string, HaZustand>> {
+	return gemerkt('ha:states', async () => {
+		const z = await ha.noetig();
+		// Beim Hochfahren antwortet Home Assistant schon, aber die Hälfte der Entities fehlt noch. Dann lieber wie „nicht erreichbar“.
+		const { state } = await json_holen<{ state?: string }>(`${z.url}/api/config`, { headers: kopf(z) });
+		if (state !== undefined && state !== 'RUNNING') throw new Error('Home Assistant startet gerade.');
+		const liste = await json_holen<HaZustand[]>(`${z.url}/api/states`, { headers: kopf(z) });
+		return new Map(liste.map((z) => [z.entity_id, z]));
+	});
+}
+
+export async function ha_dienst(domain: string, dienst: string, daten: Record<string, unknown>) {
+	const z = await ha.noetig();
+	return json_holen<unknown>(`${z.url}/api/services/${domain}/${dienst}`, {
+		method: 'POST',
+		headers: kopf(z),
+		body: JSON.stringify(daten)
+	});
+}
+
+/** Tagesvorhersage einer weather-Entity (liest nur, trotz POST). */
+export async function ha_vorhersage(entity: string | null) {
+	if (!entity) return [];
+	const z = await ha.noetig();
+	const r = await json_holen<{
+		service_response?: Record<string, { forecast?: { datetime: string; templow?: number; precipitation?: number }[] }>;
+	}>(`${z.url}/api/services/weather/get_forecasts?return_response`, {
+		method: 'POST',
+		headers: kopf(z),
+		body: JSON.stringify({ entity_id: entity, type: 'daily' })
+	});
+	return r.service_response?.[entity]?.forecast ?? [];
+}
+
+/** Die erste weather-Entity, die es gibt; „home“ geht vor (so heißt die ab Werk). */
+export async function ha_wetter_entity(): Promise<string | null> {
+	const alle = [...(await ha_zustaende()).keys()].filter((e) => e.startsWith('weather.')).sort();
+	return alle.find((e) => /home|zuhause/.test(e)) ?? alle[0] ?? null;
+}
+
+/** Nur erlaubte Zeichen in Entity-IDs. */
+export const entity_gueltig = (e: string) => /^[a-z_]+\.[a-z0-9_]+$/.test(e);
+
+/**
+ * Zustände als Zahl: Zahlen bleiben Zahlen, on/off wird 1/0, alles andere
+ * (unavailable, unknown) null. Was es in HA nicht gibt, fehlt.
+ */
+export async function ha_zahlen(entities: string[]): Promise<Map<string, number | null>> {
+	const m = new Map<string, number | null>();
+	const gesucht = [...new Set(entities)];
+	if (!gesucht.length) return m;
+	const alle = await ha_zustaende();
+	for (const e of gesucht) {
+		const w = alle.get(e)?.state;
+		if (w === undefined) continue;
+		const zahl = w === 'on' ? 1 : w === 'off' ? 0 : Number(w);
+		m.set(e, w === '' || Number.isNaN(zahl) ? null : zahl);
+	}
+	return m;
+}
+
+/**
+ * Stand einer Entity am Ende eines vergangenen Tages, aus dem Verlauf von
+ * Home Assistant. Der reicht ab Werk zehn Tage zurück; davor null.
+ */
+export async function ha_stand_am(entity: string, tag: string): Promise<number | null> {
+	if (!entity_gueltig(entity)) return null;
+	const z = await ha.noetig();
+	const ende = tagesende(tag);
+	const p = new URLSearchParams({ filter_entity_id: entity, end_time: ende.toISOString(), minimal_response: '', no_attributes: '' });
+	const r = await json_holen<{ state: string }[][]>(`${z.url}/api/history/period/${encodeURIComponent(new Date(ende.getTime() - 60_000).toISOString())}?${p}`, { headers: kopf(z) });
+	const zahl = Number(r[0]?.at(-1)?.state || NaN);
+	return Number.isNaN(zahl) ? null : zahl;
+}
+
+export type HaBatterie = {
+	entity: string;
+	/** device_id; fehlt sie in Battery Notes, `entity:<Quell-Entity>`. */
+	id: string;
+	name: string | null;
+	stand: string;
+	typ: string | null;
+	anzahl: number | null;
+	ersetzt: string | null;
+	seit: string;
+};
+
+const text = (w: unknown) => (typeof w === 'string' && w ? w : null);
+
+/** Alle Batterien aus Battery Notes (`sensor.*_battery_plus`). */
+export async function ha_batterien(): Promise<HaBatterie[]> {
+	const alle = await ha_zustaende();
+	return [...alle.values()]
+		.filter((z) => z.entity_id.startsWith('sensor.') && z.entity_id.endsWith('_battery_plus'))
+		.map((z) => {
+			const a = z.attributes;
+			return {
+				entity: z.entity_id,
+				id: text(a.device_id) ?? `entity:${text(a.source_entity_id) ?? z.entity_id}`,
+				name: text(a.device_name) ?? text(a.friendly_name),
+				stand: z.state,
+				typ: text(a.battery_type),
+				anzahl: Number(a.battery_quantity) || null,
+				ersetzt: text(a.battery_last_replaced),
+				seit: z.last_changed
+			};
+		});
+}
+
+/** Ziel für `battery_notes.set_battery_replaced` aus unserer Batterie-ID. */
+export const batterie_ziel = (id: string) => (id.startsWith('entity:') ? { source_entity_id: id.slice(7) } : { device_id: id });

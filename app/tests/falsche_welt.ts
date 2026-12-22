@@ -1,0 +1,75 @@
+/** Home Assistant, Styr und Vink als Attrappen hinter `fetch`, für die Tests. */
+import { vi } from 'vitest';
+
+export const HA = 'http://ha.test:8123';
+export const STYR = 'http://styr.test:3000';
+export const TOKEN = 'eyJ.gut.token';
+export const STYR_KEY = 'styr_' + 'a'.repeat(32);
+
+export const VINK = 'http://vink.test:3000';
+export const VINK_KEY = 'vink_' + 'a'.repeat(32);
+
+export type Ruf = { method: string; url: string; auth: string | null; body: any };
+
+/**
+ * `styr.verbund` entscheidet, was Styr auf `POST /api/v1/verbund` antwortet;
+ * ohne ist es eine alte Fassung (404).
+ */
+export function welt(o: { states?: Record<string, string>; mehr?: object[]; verlauf?: string | null; styr?: { verbund?: (b: any) => [number, object]; vorrat?: object[]; instanz?: string }; vink?: { stoerung?: number } } = {}) {
+	const rufe: Ruf[] = [];
+	const j = (status: number, d: unknown) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } });
+	const states = { ...o.states };
+	const styr_keys = new Set([STYR_KEY]);
+	const vink_keys = new Set([VINK_KEY]);
+	/** Wer hier drinsteht, antwortet gerade nicht. */
+	const aus = new Set<string>();
+	/** `STARTING`, solange Home Assistant noch hochfährt. */
+	const ha = { state: 'RUNNING' };
+	vi.stubGlobal('fetch', async (ziel: string | URL, init: RequestInit = {}) => {
+		const url = new URL(String(ziel));
+		const auth = new Headers(init.headers).get('authorization');
+		const body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
+		const method = init.method ?? 'GET';
+		if (aus.has(url.origin)) throw new TypeError('fetch failed');
+		rufe.push({ method, url: url.href, auth, body });
+		if (url.origin === HA) {
+			if (auth !== `Bearer ${TOKEN}`) return j(401, {});
+			if (url.pathname === '/api/config') return j(200, { version: '2026.12.2', location_name: 'Zuhause', components: [], state: ha.state });
+			if (url.pathname === '/api/states') {
+				return j(200, [...Object.entries(states).map(([entity_id, state]) => ({ entity_id, state, attributes: {}, last_changed: '2026-12-01T10:00:00Z' })), ...(o.mehr ?? [])]);
+			}
+			if (url.pathname.startsWith('/api/history/')) return j(200, o.verlauf == null ? [] : [[{ state: o.verlauf }]]);
+			if (method === 'POST') return j(200, {});
+			return j(404, {});
+		}
+		if (url.origin === STYR) {
+			if (!styr_keys.has(auth?.slice(7) ?? '')) return j(401, { fehler: 'nein' });
+			if (url.pathname === '/api/v1/info') return j(200, { app: 'styr', version: '0.2.0', instanz_id: o.styr?.instanz ?? 'styr-1', haushalt_name: 'Test', link: STYR });
+			if (url.pathname === '/api/v1/vorrat/buchen') return j(200, { buchung_id: 'b-1' });
+			if (url.pathname === '/api/v1/vorrat') return j(200, { bestand: o.styr?.vorrat ?? [] });
+			if (url.pathname === '/api/v1/liste') return method === 'POST' ? j(200, { schon_drauf: false }) : j(200, { offen: [] });
+			if (url.pathname === '/api/v1/verbund' && method === 'POST' && o.styr?.verbund) {
+				const [status, d] = o.styr.verbund(body);
+				if ('schluessel' in d) styr_keys.add((d as { schluessel: string }).schluessel);
+				return j(status, d);
+			}
+			if (url.pathname === '/api/v1/verbund/pleje' && method === 'DELETE') return j(200, {});
+			return j(404, { fehler: 'gibt es nicht' });
+		}
+		if (url.origin === VINK && o.vink) {
+			if (!vink_keys.has(auth?.slice(7) ?? '')) return j(401, { fehler: 'nein' });
+			if (o.vink.stoerung) return j(o.vink.stoerung, { fehler: 'gestört' });
+			if (url.pathname === '/api/v1/info') return j(200, { app: 'vink', version: '0.2.0', instanz_id: 'vink-1', haushalt_name: null, link: VINK });
+			if (url.pathname === '/api/v1/alarme' && method === 'PUT') return j(200, { feuernd: body.alarme.length, neu: 0, behoben: 0 });
+			if (url.pathname === '/api/v1/verbund' && method === 'POST') {
+				const eigener = 'vink_' + 'b'.repeat(32);
+				if (body.brauche_schluessel) vink_keys.add(eigener);
+				return j(200, { app: 'vink', instanz_id: 'vink-1', version: '0.2.0', link: VINK, gegenseitig: true, ...(body.brauche_schluessel ? { schluessel: eigener } : {}) });
+			}
+			if (url.pathname === '/api/v1/verbund/pleje' && method === 'DELETE') return j(200, {});
+			return j(404, { fehler: 'gibt es nicht' });
+		}
+		throw new TypeError('fetch failed');
+	});
+	return { rufe, states, aus, ha };
+}

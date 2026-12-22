@@ -1,0 +1,231 @@
+<script lang="ts">
+	/**
+	 * Ein Gerät (Plan, Vorschau „Gerät“): oben Art und Name, darunter die
+	 * Pflege mit Stand, dann Angaben (Kauf, Garantie, Handbuch) und der
+	 * Verlauf dieses Geräts. Ein Tipp auf eine Aufgabe öffnet „Erledigt“
+	 * mit Datum, Kosten und Notiz; Wischen erledigt heute.
+	 */
+	import { page } from '$app/state';
+	import Seite from '#lib/components/Seite.svelte';
+	import Symbol from '#lib/components/Symbol.svelte';
+	import ArtSymbol from '#lib/components/ArtSymbol.svelte';
+	import AufgabeZeile from '#lib/components/AufgabeZeile.svelte';
+	import SpaeterBlatt from '#lib/components/SpaeterBlatt.svelte';
+	import AufgabeBlatt from '#lib/components/AufgabeBlatt.svelte';
+	import GeraetBlatt from '#lib/components/GeraetBlatt.svelte';
+	import ErledigenBlatt from '#lib/components/ErledigenBlatt.svelte';
+	import { schnell_erledigen } from '#lib/erledigen';
+	import { art } from '#lib/arten';
+	import { datum_lesbar, heute } from '#lib/faellig';
+	import { euro } from '#lib/geld';
+
+	let { data } = $props();
+
+	const von = $derived(page.url.searchParams.get('von') ?? '/geraete');
+	const zurueck = $derived(
+		von.startsWith('/faellig/verlauf')
+			? { href: '/faellig/verlauf', text: 'Verlauf' }
+			: von.startsWith('/faellig')
+				? { href: '/faellig', text: 'Fällig' }
+				: { href: '/geraete', text: 'Geräte' }
+	);
+
+	let offen = $state<number | null>(null);
+	let geraet_offen = $state(false);
+	let aufgabe_offen = $state(false);
+	let bearbeitet = $state<number | null>(null);
+	const bearbeitete = $derived(data.aufgaben.find((a) => a.id === bearbeitet) ?? null);
+	let spaeter = $state<number | null>(null);
+	let spaeter_offen = $state(false);
+	const spaeter_aufgabe = $derived(data.aufgaben.find((a) => a.id === spaeter) ?? null);
+
+	function bearbeiten(id: number | null) {
+		offen = null;
+		bearbeitet = id;
+		aufgabe_offen = true;
+	}
+	// Wer vor dem Gerät steht (QR-Aufkleber), hakt Fälliges direkt ab.
+	const dran = $derived(data.aufgaben.filter((a) => a.faellig.stand === 'ueberfaellig' || a.faellig.stand === 'woche'));
+	const blatt_aufgabe = $derived(data.aufgaben.find((a) => a.id === offen) ?? null);
+
+	const angaben = $derived(
+		[
+			data.raum && { name: 'Raum', wert: data.raum },
+			data.geraet.gekauftAm && { name: 'Gekauft', wert: datum_lesbar(data.geraet.gekauftAm, heute()) },
+			data.geraet.garantieBis && { name: 'Garantie bis', wert: datum_lesbar(data.geraet.garantieBis, heute()) }
+		].filter(Boolean) as { name: string; wert: string }[]
+	);
+	const kosten = $derived(data.verlauf.reduce((s, e) => s + (e.kosten_cent ?? 0), 0));
+</script>
+
+<svelte:head><title>{data.geraet.name} – Pleje</title></svelte:head>
+
+<Seite {zurueck}>
+	{#snippet rechts()}
+		<button type="button" class="textknopf" onclick={() => (geraet_offen = true)}>Bearbeiten</button>
+	{/snippet}
+	<header class="kopfbereich">
+		<ArtSymbol schluessel={data.geraet.art} groesse={56} />
+		<div>
+			<h1>{data.geraet.name}</h1>
+			<p class="unter">{[...new Set([art(data.geraet.art).name, data.raum].filter(Boolean))].join(' · ')}</p>
+		</div>
+	</header>
+
+	{#if data.geraet.notiz}
+		<p class="notiz">{data.geraet.notiz}</p>
+	{/if}
+
+	<section class="gruppe" aria-label="Pflege">
+		<h2>Pflege</h2>
+		{#if data.aufgaben.length}
+			<ul class="liste">
+				{#each data.aufgaben as a (a.id)}
+					<li>
+						<AufgabeZeile
+							{a}
+							von="/geraete"
+							mit_geraet={false}
+							onerledigen={(schnell) => (schnell ? void schnell_erledigen(a) : (offen = a.id))}
+							onspaeter={() => ((spaeter = a.id), (spaeter_offen = true))}
+						/>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		{#if dran.length}
+			<ul class="liste plus">
+				{#each dran as a (a.id)}
+					<li><button type="button" class="zeile knopf abhaken" onclick={() => void schnell_erledigen(a)}>„{a.titel}“ erledigt</button></li>
+				{/each}
+			</ul>
+		{/if}
+		<ul class="liste plus">
+			<li><button type="button" class="zeile knopf" onclick={() => bearbeiten(null)}>Neue Aufgabe</button></li>
+		</ul>
+		{#if data.aufgaben.length}
+			<p class="fuss">Tippen trägt ein und führt zum Bearbeiten. Nach links wischen: „Später“ oder „Erledigt“.</p>
+		{/if}
+	</section>
+
+	{#if angaben.length || data.geraet.handbuchUrl || data.paperless}
+		<section class="gruppe" aria-label="Angaben">
+			<h2>Angaben</h2>
+			<ul class="liste">
+				{#each angaben as z (z.name)}
+					<li>
+						<div class="zeile"><span class="haupt">{z.name}</span><span class="wert">{z.wert}</span></div>
+					</li>
+				{/each}
+				{#if data.geraet.handbuchUrl}
+					<li>
+						<a class="zeile" href={data.geraet.handbuchUrl} target="_blank" rel="noopener">
+							<span class="haupt">Handbuch</span>
+							<span class="winkel"><Symbol name="extern" groesse="1em" /></span>
+						</a>
+					</li>
+				{/if}
+				{#if data.paperless}
+					<li>
+						<a class="zeile" href={data.paperless} target="_blank" rel="noopener">
+							<span class="haupt">Beleg in Paperless</span>
+							<span class="winkel"><Symbol name="extern" groesse="1em" /></span>
+						</a>
+					</li>
+				{/if}
+			</ul>
+		</section>
+	{/if}
+
+	<section class="gruppe" aria-label="Verlauf">
+		<h2>Verlauf</h2>
+		{#if data.verlauf.length}
+			<ul class="liste">
+				{#each data.verlauf as e (e.schluessel)}
+					<li>
+						<div class="zeile">
+							<div class="inhalt">
+								<div class="haupt">{e.titel}</div>
+								<div class="neben">
+									{[e.wer, e.quelle === 'ha' ? 'aus Home Assistant' : null, e.quelle === 'uebersprungen' ? 'Übersprungen' : null, e.kosten_cent ? euro(e.kosten_cent) : null].filter(Boolean).join(' · ')}
+									{#if e.notiz}<span class="block">{e.notiz}</span>{/if}
+								</div>
+							</div>
+							<span class="wert klein">{datum_lesbar(e.am, heute())}</span>
+						</div>
+					</li>
+				{/each}
+			</ul>
+			{#if kosten > 0}<p class="fuss">Zusammen {euro(kosten)}.</p>{/if}
+		{:else}
+			<p class="fuss">Noch nichts eingetragen.</p>
+		{/if}
+	</section>
+</Seite>
+
+<ErledigenBlatt aufgabe={blatt_aufgabe} onschliessen={() => (offen = null)} onbearbeiten={bearbeiten} />
+<SpaeterBlatt aufgabe={spaeter_aufgabe} offen={spaeter_offen} onschliessen={() => (spaeter_offen = false)} />
+<AufgabeBlatt material_namen={data.material_namen} offen={aufgabe_offen} geraet_id={data.geraet.id} aufgabe={bearbeitete} onschliessen={() => (aufgabe_offen = false)} 	bezuege={data.bezuege}
+/>
+<GeraetBlatt offen={geraet_offen} raeume={data.raeume} geraet={data.geraet} onschliessen={() => (geraet_offen = false)} />
+
+<style>
+	.plus {
+		margin-top: var(--raum-3);
+	}
+
+	button.knopf {
+		width: 100%;
+		border: none;
+		font: inherit;
+	}
+
+	button.abhaken {
+		color: var(--akzent);
+		font-weight: 600;
+	}
+
+	.textknopf {
+		min-height: var(--treffflaeche);
+		border: none;
+		background: none;
+		color: var(--akzent);
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.kopfbereich {
+		display: flex;
+		align-items: center;
+		gap: var(--raum-4);
+		margin: var(--raum-2) 0 var(--raum-5);
+	}
+
+	h1 {
+		font-size: var(--titel-1);
+		font-weight: 700;
+		margin: 0;
+	}
+
+	.unter {
+		color: var(--text-zweit);
+		font-size: var(--unterzeile);
+	}
+
+	.notiz {
+		color: var(--text-zweit);
+		font-size: var(--hinweis);
+		margin: calc(-1 * var(--raum-3)) var(--raum-1) var(--raum-5);
+	}
+
+	.block {
+		display: block;
+		color: var(--text);
+		margin-top: 2px;
+	}
+
+	.wert.klein {
+		font-size: var(--unterzeile);
+		align-self: flex-start;
+	}
+</style>

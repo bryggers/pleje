@@ -1,0 +1,182 @@
+<script lang="ts">
+	/**
+	 * „Erledigt“ mit Datum, Kosten und Notiz (Plan, Vorschau „Erledigen“).
+	 * Das Datum darf zurückliegen: So trägt man beim Einrichten ein, wann
+	 * der Filter zuletzt getauscht wurde, und Pleje rechnet ab dort.
+	 * Danach ein Hinweis mit Rückgängig, wie beim Wischen.
+	 */
+	import { invalidate } from '$app/navigation';
+	import Formblatt from './Formblatt.svelte';
+	import AnleitungBlatt from './AnleitungBlatt.svelte';
+	import { hat_anleitung, schritte, type Anleitung } from '#lib/anleitung';
+	import { aktion } from '#lib/aktion';
+	import { erledigt_melden, type ErledigtAntwort } from '#lib/erledigen';
+	import { heute, plus } from '#lib/faellig';
+	import { bestand_text, fehlmenge, genug, type Material } from '#lib/material';
+	import Schalter from './Schalter.svelte';
+
+	let {
+		aufgabe,
+		onschliessen,
+		onbearbeiten
+	}: {
+		aufgabe: { id: number; titel: string; geraet: { name: string }; faellig: { rhythmus: string; danach?: string }; anleitung: Anleitung; art: string; material: Material | null } | null;
+		onschliessen: () => void;
+		/** Auf der Geräteseite: von hier zum Bearbeiten. */
+		onbearbeiten?: (id: number) => void;
+	} = $props();
+
+	let anleitung_offen = $state(false);
+	let ausbuchen = $state(true);
+	// Wer weit Zurückliegendes nachträgt, hat das Material längst verbraucht.
+	$effect(() => {
+		ausbuchen = am >= plus(heute(), -7, 'tage');
+	});
+
+	let am = $state(heute());
+	let kosten = $state('');
+	let notiz = $state('');
+	let fehler = $state<string | null>(null);
+	let sendet = $state(false);
+
+	// Jedes Öffnen beginnt leer.
+	let zuletzt: number | null = null;
+	$effect(() => {
+		if (aufgabe && aufgabe.id !== zuletzt) {
+			am = heute();
+			kosten = '';
+			notiz = '';
+			fehler = null;
+		}
+		if (!aufgabe) anleitung_offen = false;
+		zuletzt = aufgabe?.id ?? null;
+	});
+
+	async function sichern(e: SubmitEvent) {
+		e.preventDefault();
+		if (!aufgabe || sendet) return;
+		sendet = true;
+		const titel = aufgabe.titel;
+		const r = await aktion<ErledigtAntwort>('/faellig?/erledigen', {
+			aufgabe: String(aufgabe.id),
+			am,
+			kosten,
+			notiz,
+			ausbuchen: ausbuchen ? '1' : ''
+		});
+		sendet = false;
+		if (!r.ok) {
+			fehler = r.fehler;
+			return;
+		}
+		onschliessen();
+		await invalidate('app:pflege');
+		erledigt_melden(titel, r.daten);
+	}
+
+</script>
+
+<Formblatt offen={!!aufgabe} titel="Erledigt" klein {onschliessen}>
+	{#snippet links()}
+		<button type="button" class="kopfknopf" onclick={onschliessen}>Abbrechen</button>
+	{/snippet}
+	{#snippet rechts()}
+		<button type="submit" form="erledigen" class="kopfknopf fett" disabled={sendet}>{sendet ? 'Sichert …' : 'Sichern'}</button>
+	{/snippet}
+
+	{#if aufgabe}
+		<form id="erledigen" onsubmit={sichern} novalidate>
+			<p class="blatt-fussnote worum">{aufgabe.titel} · {aufgabe.geraet.name}</p>
+			{#if hat_anleitung(aufgabe.anleitung)}
+				{@const a = aufgabe.anleitung}
+				{#if a.schritte}
+					<h3 class="blatt-kopf">So gehts</h3>
+					<div class="blatt-karte">
+						<ol class="schritte">
+							{#each schritte(a.schritte) as s, i (i)}<li>{s}</li>{/each}
+						</ol>
+					</div>
+				{/if}
+				<div class="blatt-karte">
+					<button type="button" class="blatt-knopfzeile" onclick={() => (anleitung_offen = true)}>
+						{[a.teilenummer || a.url ? 'Material' : '', a.fotos.length === 1 ? '1 Foto' : a.fotos.length ? `${a.fotos.length} Fotos` : '']
+							.filter(Boolean)
+							.join(' und ') || 'Anleitung'} zeigen
+					</button>
+				</div>
+			{/if}
+			{#if aufgabe.material}
+				{@const m = aufgabe.material}
+				<h3 class="blatt-kopf">Material</h3>
+				<div class="blatt-karte">
+					<div class="blatt-zeile">
+						<span>{m.name}</span>
+						<span class="bestand">{[bestand_text(m.bestand), m.unterwegs ? `${m.unterwegs} unterwegs` : ''].filter(Boolean).join(', ')}</span>
+					</div>
+					{#if aufgabe.art === 'vorlauf'}
+						{#if fehlmenge(m)}<Schalter text="{fehlmenge(m)} Stück als bestellt eintragen" bind:checked={ausbuchen} />{/if}
+					{:else if genug(m)}
+						<Schalter text="{m.menge} Stück abziehen" bind:checked={ausbuchen} />
+					{/if}
+				</div>
+			{/if}
+			<div class="blatt-karte">
+				<label class="blatt-zeile">
+					<span>Datum</span>
+					<input type="date" bind:value={am} max={heute()} required />
+				</label>
+				<label class="blatt-zeile">
+					<span>Kosten</span>
+					<input class="blatt-feld" type="text" inputmode="decimal" bind:value={kosten} placeholder="optional, in €" autocomplete="off" />
+				</label>
+			</div>
+			<h3 class="blatt-kopf">Notiz</h3>
+			<div class="blatt-karte">
+				<label class="blatt-zeile block">
+					<span class="nur-vorlesen">Notiz</span>
+					<textarea class="blatt-feld links" rows="3" bind:value={notiz} placeholder="Was war, was fehlt fürs nächste Mal"></textarea>
+				</label>
+			</div>
+			<p class="blatt-fussnote" class:blatt-fehler={!!fehler} aria-live="polite">
+				{fehler ?? aufgabe.faellig.danach ?? `Danach wieder ${aufgabe.faellig.rhythmus}, gerechnet ab diesem Tag.`}
+			</p>
+			{#if onbearbeiten || !hat_anleitung(aufgabe.anleitung)}
+				<div class="blatt-karte">
+					{#if !hat_anleitung(aufgabe.anleitung)}
+						<button type="button" class="blatt-knopfzeile" onclick={() => (anleitung_offen = true)}>Anleitung anlegen</button>
+					{/if}
+					{#if onbearbeiten}
+						<button type="button" class="blatt-knopfzeile" onclick={() => aufgabe && onbearbeiten(aufgabe.id)}>Aufgabe bearbeiten</button>
+					{/if}
+				</div>
+			{/if}
+		</form>
+	{/if}
+</Formblatt>
+
+<AnleitungBlatt offen={anleitung_offen} {aufgabe} onschliessen={() => (anleitung_offen = false)} />
+
+<style>
+	.bestand {
+		color: var(--text-zweit);
+	}
+
+	.schritte {
+		margin: 0;
+		padding: var(--raum-3) var(--raum-4) var(--raum-3) calc(var(--raum-4) + 1.4em);
+	}
+
+	.schritte li {
+		padding: 3px 0;
+	}
+
+	.worum {
+		margin-top: 0;
+	}
+
+	textarea {
+		width: 100%;
+		resize: vertical;
+		font: inherit;
+	}
+</style>

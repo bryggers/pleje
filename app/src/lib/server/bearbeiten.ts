@@ -1,0 +1,196 @@
+/**
+ * Geräte, Räume und Aufgaben anlegen, ändern, entfernen, verschieben und
+ * auslassen. Entfernen blendet nur aus (`aktiv`), der Verlauf bleibt.
+ */
+import { and, asc, eq, max, ne } from 'drizzle-orm';
+import type { RequestEvent } from '@sveltejs/kit';
+import { db } from './db';
+import { aufgabe, erledigt, geraet, raum } from './db/schema';
+import { falsch, text_feld, zahl_feld } from './formular';
+import { EingabeFehler, als_aktion } from './fehler';
+import { geaendert } from './ereignisse';
+import { heute, ist_tag } from '#lib/faellig';
+import { ARTEN } from '#lib/arten';
+import { material_finden } from './material';
+import { zaehlerstand_am } from './quelle';
+import { aufgabe_aus_form, auslassbar, verschieben_fehler } from '#lib/aufgabe_form';
+
+export const raeume_lesen = () => db.select().from(raum).orderBy(asc(raum.reihenfolge), asc(raum.name));
+
+const datum = (form: FormData, n: string) => {
+	const w = String(form.get(n) ?? '').trim();
+	return ist_tag(w) ? w : null;
+};
+
+/** Ohne `id` neu, mit `id` ändern. Raum `neu` legt den Raum aus `raum_neu` an. */
+export async function geraet_sichern_aktion({ request }: RequestEvent) {
+	const form = await request.formData();
+	const id = zahl_feld(form, 'id');
+	const name = text_feld(form, 'name', 80);
+	if (!name) return falsch('Wie heißt das Gerät?');
+	const art = String(form.get('art') ?? '');
+	if (!(art in ARTEN)) return falsch('Bitte ein Symbol wählen.');
+	const handbuchUrl = text_feld(form, 'handbuch', 500);
+	if (handbuchUrl && !/^https?:\/\//i.test(handbuchUrl)) return falsch('Das Handbuch bitte als Adresse mit http.');
+
+	let raumId = zahl_feld(form, 'raum');
+	if (form.get('raum') === 'neu') {
+		const neu = text_feld(form, 'raum_neu', 60);
+		if (!neu) return falsch('Wie heißt der neue Raum?');
+		const vorhanden = (await raeume_lesen()).find((r) => r.name.toLocaleLowerCase('de') === neu.toLocaleLowerCase('de'));
+		if (vorhanden) raumId = vorhanden.id;
+		else {
+			const [m] = await db.select({ n: max(raum.reihenfolge) }).from(raum);
+			[{ id: raumId }] = await db.insert(raum).values({ name: neu, reihenfolge: (m.n ?? 0) + 1 }).returning({ id: raum.id });
+		}
+	}
+
+	// Die weiteren Angaben schickt nur „Bearbeiten“.
+	const angaben = form.has('notiz')
+		? {
+				gekauftAm: datum(form, 'gekauft'),
+				garantieBis: datum(form, 'garantie'),
+				paperlessId: zahl_feld(form, 'paperless'),
+				handbuchUrl,
+				notiz: text_feld(form, 'notiz')
+			}
+		: {};
+	const werte = { name, art, raumId, ...angaben };
+	if (id === null) {
+		const [n] = await db.insert(geraet).values(werte).returning({ id: geraet.id });
+		geaendert('pflege');
+		return { geraet_id: n.id };
+	}
+	const [n] = await db.update(geraet).set(werte).where(eq(geraet.id, id)).returning({ id: geraet.id });
+	geaendert('pflege');
+	return n ? { geraet_id: n.id } : falsch('Dieses Gerät gibt es nicht mehr.');
+}
+
+export async function geraet_entfernen_aktion({ request }: RequestEvent) {
+	const id = zahl_feld(await request.formData(), 'id');
+	if (id === null) return falsch('Welches Gerät?');
+	await db.update(geraet).set({ aktiv: false }).where(eq(geraet.id, id));
+	geaendert('pflege');
+	return { ok: true };
+}
+
+/** Ohne `id` neu am Gerät `geraet`, mit `id` ändern. */
+export async function aufgabe_sichern_aktion({ request }: RequestEvent) {
+	const form = await request.formData();
+	const id = zahl_feld(form, 'id');
+	const titel = text_feld(form, 'titel', 120);
+	if (!titel) return falsch('Was ist zu tun?');
+	const gemeinsam = {
+		titel,
+		wichtig: form.get('wichtig') === '1',
+		notiz: text_feld(form, 'notiz')
+	};
+
+	const [alt] = id === null ? [] : await db.select().from(aufgabe).where(eq(aufgabe.id, id));
+	if (id !== null && !alt) return falsch('Diese Aufgabe gibt es nicht mehr.');
+
+	// Erst nach allen Prüfungen aufrufen: Es legt neues Material an.
+	const material_felder = async () => {
+		const name = text_feld(form, 'material', 120);
+		return name
+			? { materialId: await material_finden(name), materialMenge: Math.min(99, Math.max(1, zahl_feld(form, 'menge') ?? 1)) }
+			: { materialId: null, materialMenge: null };
+	};
+
+	const f = aufgabe_aus_form(form, heute(), alt?.entity ?? null);
+	if (typeof f === 'string') return falsch(f);
+	if (f.bezugAufgabeId !== null) {
+		const [b] = await db.select().from(aufgabe).where(and(eq(aufgabe.id, f.bezugAufgabeId), eq(aufgabe.aktiv, true)));
+		// Vorläufe hängen nie aneinander, sonst könnten sie sich im Kreis drehen.
+		if (!b || b.id === id || b.art === 'vorlauf') return falsch('Vor dieser Aufgabe geht es nicht. Bitte eine andere wählen.');
+		const [davor] = id === null ? [] : await db.select({ titel: aufgabe.titel }).from(aufgabe).where(and(eq(aufgabe.bezugAufgabeId, id), eq(aufgabe.aktiv, true)));
+		if (davor) return falsch(`„${davor.titel}“ richtet sich nach dieser Aufgabe. Sie kann deshalb nicht selbst vor einer anderen dran sein.`);
+	}
+	const andere_quelle = f.entity !== null && f.entity !== alt?.entity;
+	const andere_messung = andere_quelle || (alt !== undefined && (alt.art !== f.art || alt.richtung !== f.richtung));
+	const neu = {
+		...gemeinsam,
+		...f,
+		// Eine Kauf-Aufgabe zeigt im Blatt kein Materialfeld: Sie nimmt das ihrer Bezugsaufgabe.
+		...(f.art === 'vorlauf' && alt?.art === 'vorlauf' ? {} : await material_felder()),
+		...(andere_quelle ? { letzterWert: null, letzterWertAm: null } : {}),
+		// Die Vorwarnung gehört zu Zähler und Richtung: Bei „ab“ warnt sie bei wenig, bei „auf“ bei viel.
+		...(andere_messung ? { vorwarnung: null } : {}),
+		...(f.art === 'laeufe' && (andere_messung || alt?.startAm !== f.startAm) ? { zaehlerBasis: await zaehlerstand_am(f.entity!, f.startAm ?? heute()) } : {})
+	};
+	if (alt) {
+		await db.update(aufgabe).set({ ...neu, verschobenBis: null }).where(eq(aufgabe.id, alt.id));
+		// Der gemerkte Stand gehört zum alten Zähler oder zur alten Art zu zählen.
+		if (andere_messung) await db.update(erledigt).set({ zaehlerStand: null }).where(eq(erledigt.aufgabeId, alt.id));
+	} else {
+		const geraetId = zahl_feld(form, 'geraet');
+		if (geraetId === null) return falsch('Zu welchem Gerät?');
+		await db.insert(aufgabe).values({ ...neu, geraetId });
+	}
+	geaendert('pflege', 'material');
+	return { ok: true };
+}
+
+/** Aufgaben, vor denen eine andere dran sein kann (Filter kaufen vor Filter tauschen). */
+export const bezuege_lesen = () =>
+	db
+		.select({ id: aufgabe.id, titel: aufgabe.titel, geraet_id: aufgabe.geraetId, geraet: geraet.name })
+		.from(aufgabe)
+		.innerJoin(geraet, eq(aufgabe.geraetId, geraet.id))
+		.where(and(eq(aufgabe.aktiv, true), eq(geraet.aktiv, true), ne(aufgabe.art, 'vorlauf')))
+		.orderBy(asc(geraet.name), asc(aufgabe.titel));
+
+export async function aufgabe_entfernen_aktion({ request }: RequestEvent) {
+	const id = zahl_feld(await request.formData(), 'id');
+	if (id === null) return falsch('Welche Aufgabe?');
+	await db.update(aufgabe).set({ aktiv: false }).where(eq(aufgabe.id, id));
+	geaendert('pflege');
+	return { ok: true };
+}
+
+async function aufgabe_noetig(id: number | null) {
+	const [z] =
+		id === null
+			? []
+			: await db
+					.select({ a: aufgabe })
+					.from(aufgabe)
+					.innerJoin(geraet, eq(aufgabe.geraetId, geraet.id))
+					.where(and(eq(aufgabe.id, id), eq(aufgabe.aktiv, true), eq(geraet.aktiv, true)));
+	if (!z) throw new EingabeFehler('Diese Aufgabe gibt es nicht mehr.', 404);
+	return z.a;
+}
+
+/** „Später“; `bis` null hebt die Verschiebung auf. */
+export async function verschieben(id: number | null, bis: string | null) {
+	const a = await aufgabe_noetig(id);
+	if (bis) {
+		const fehler = verschieben_fehler(bis, heute(), a.wichtig);
+		if (fehler) throw new EingabeFehler(fehler);
+	}
+	await db.update(aufgabe).set({ verschobenBis: bis }).where(eq(aufgabe.id, a.id));
+	geaendert('pflege');
+}
+
+/** Diesmal auslassen: schiebt den Termin weiter, gilt aber nicht als erledigt. */
+export async function auslassen(id: number | null, wer: { benutzer_id: string | null; ueber?: string | null }): Promise<number> {
+	const a = await aufgabe_noetig(id);
+	if (!auslassbar(a.art)) throw new EingabeFehler('Zähler aus Home Assistant lassen sich nur verschieben.', 409);
+	const [n] = await db
+		.insert(erledigt)
+		.values({ aufgabeId: a.id, am: heute(), quelle: 'uebersprungen', benutzerId: wer.benutzer_id, ueber: wer.ueber ?? null, verschobenBis: a.verschobenBis })
+		.returning({ id: erledigt.id });
+	await db.update(aufgabe).set({ verschobenBis: null }).where(eq(aufgabe.id, a.id));
+	geaendert('pflege');
+	return n.id;
+}
+
+export const verschieben_aktion = als_aktion(async ({ request }) => {
+	const form = await request.formData();
+	await verschieben(zahl_feld(form, 'aufgabe'), String(form.get('bis') ?? '').trim() || null);
+	return { ok: true };
+});
+
+export const auslassen_aktion = als_aktion(async ({ request, locals }) => ({
+	erledigt_id: await auslassen(zahl_feld(await request.formData(), 'aufgabe'), { benutzer_id: locals.benutzer?.id ?? null })
+}));

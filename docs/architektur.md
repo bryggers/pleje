@@ -1,0 +1,166 @@
+# Architektur
+
+## Bausteine
+
+```
+Seiten (routes/) ─┐
+/api/v1/ ─────────┼─> lib/server/pflege.ts ──> PostgreSQL (Drizzle)
+                  │         ├──> lib/faellig.ts       rein: wann ist etwas dran
+                  │         └──> lib/server/quelle.ts Werte aus Home Assistant
+                  └─> lib/server/verbund.ts ──> Styr, Vink, Home Assistant
+```
+
+Seiten und Schnittstelle benutzen dieselben Funktionen. Was sich ändert, geht
+über `geaendert()` und `melden()` (`lib/server/ereignisse.ts`) an den
+Ereignisstrom, davon leben die Integration für Home Assistant und die Alarme
+für Vink.
+
+## Tabellen
+
+| Tabelle | Was |
+|---|---|
+| `benutzer`, `benutzer_bild`, `sitzung`, `einladung`, `passwort_link` | Konten wie in Styr: Passwort (Argon2), OIDC (`oidc_sub`) oder Home Assistant (`ha_benutzer_id`). Von Sitzungen, Einladungen und Links liegt nur der Hash da |
+| `raum`, `geraet` | Räume mit Reihenfolge; Geräte mit Art (Farbe und Symbol, `lib/arten.ts`), Kauf, Garantie, Handbuch, Notiz |
+| `aufgabe` | je Gerät: Titel, Art der Fälligkeit und ihre Felder, `wichtig`, `aktiv`, Anleitung, Material |
+| `aufgabe_foto` | Fotos zur Anleitung, höchstens drei, vom Gerät auf JPEG verkleinert. In der Datenbank, damit sie in der Sicherung stecken |
+| `erledigt`, `sprung_verworfen` | je Aufgabe: Tag, Notiz, Kosten in Cent, Quelle, wer, Zählerstand; und welche erkannten Sprünge jemand zurückgenommen hat |
+| `material`, `bestellung` | Verbrauchsmaterial mit Bestand (leer = nicht gezählt) und was unterwegs ist |
+| `batteriewechsel`, `batterie_stand` | eigene Wechsel je Gerät aus Home Assistant; was jedes zuletzt gemeldet hat |
+| `zugang` | Adresse und Schlüssel von Home Assistant, Styr, Vink, und wer verbunden hat. Eine Zeile je Dienst |
+| `api_schluessel` | Schlüssel für `/api/v1/`, nur als Hash. `fuer` = vom Verbund ausgestellt; `angelegt_von`, `ueber_id` = Herkunft |
+| `einstellung`, `haushalt` | einzelne Einstellungen; Kennung der Instanz |
+| `push_anmeldung`, `versand` | Geräte für die Wochenmitteilung und was schon hinausging |
+
+Migrationen in `app/drizzle/`, erzeugt mit `npm run db:generate`, laufen beim
+Start.
+
+## Fälligkeit (`lib/faellig.ts`)
+
+| Art | Felder | Rechnung |
+|---|---|---|
+| `intervall` | `intervallWert`, `intervallEinheit`, `startAm` | ab dem letzten Erledigen, sonst ab `startAm`, sonst ab dem Anlegen. Nicht ab dem Plan, sonst stauen sich verspätete Aufgaben |
+| `saison` | `monate`, `wetter`, `pvMinKwh` | fällig ab dem 1. des Monats, überfällig nach Monatsende; Erledigtes bis 45 Tage vorher zählt |
+| `zaehler` | `entity`, `schwelle`, `richtung`, `vorwarnung`, `einheit` | Wert gegen Schwelle: `ab` = Countdown, `auf` = Verschleiß |
+| `laeufe` | `entity`, `schwelle`, `einheit` | Läufe oder Stunden seit dem letzten Erledigen |
+| `vorlauf` | `bezugAufgabeId`, `vorlaufTage` | so viele Tage vor dem nächsten Termin einer anderen Aufgabe |
+
+Stände: `ueberfaellig`, `woche` (bis 7 Tage), `bald` (bis 30), `spaeter`,
+`unbekannt` (kein Wert). Die Zahl am Tab und am App-Symbol ist überfällig plus
+diese Woche.
+
+**Wetter:** `frost` zieht die Aufgabe ab September vor die erste Frostnacht der
+Vorhersage, `trocken` nennt den nächsten trockenen Tag, `frostfrei` wartet bis
+Juni, solange Frost angesagt ist. Mit `pvMinKwh` erscheint sie nur an Tagen mit
+genug PV-Prognose und nie als überfällig. Ohne Vorhersage zählt allein der Monat.
+
+**Später** (`verschoben_bis`) lässt die Aufgabe bis zu dem Tag ruhen, wichtige
+höchstens einen Monat. **Auslassen** ist ein `erledigt` mit Quelle
+`uebersprungen`. **Entfernen** setzt `aktiv = false`, der Verlauf bleibt.
+
+**Vorlauf:** Der Durchgang beginnt mit dem letzten Erledigen der Bezugsaufgabe.
+Einmal erledigt, gilt er bis zu deren nächstem Erledigen. Vorläufe hängen nie
+aneinander.
+
+## Zähler und Läufe ohne Zeitreihen (`lib/server/staende.ts`)
+
+Home Assistant kennt den Verlauf meist nur zehn Tage. Pleje merkt sich deshalb
+selbst, was es braucht:
+
+- beim Erledigen den Zählerstand (`erledigt.zaehler_stand`), beim Anlegen den
+  Anfang (`aufgabe.zaehler_basis`). Läufe = Stand jetzt minus dieser.
+- alle fünf Minuten den letzten Wert (`aufgabe.letzter_wert`). Springt ein
+  Countdown hoch oder ein Verschleiß herunter und stand er vorher nahe der
+  Fälligkeit, war jemand dran: Pleje trägt es als erledigt mit Quelle `ha` ein
+  (`erkennen.ts`), auch wenn der Sprung passierte, während Pleje aus war.
+  „Nahe der Fälligkeit“ muss sein, weil manche Geräte täglich schwanken.
+  Abgehakt von Hand und Sprung gehören zusammen, wenn der Sprung bis zu sieben
+  Tage später kommt.
+
+Schweigt ein Zähler (Home Assistant startet neu, die Maschine ist aus), gilt
+dieser letzte Wert bis zu zwei Wochen weiter. Sonst wäre Fälliges zwischendurch
+nicht fällig und ein Alarm fälschlich behoben. Hat inzwischen jemand abgehakt,
+zählt er erst wieder, wenn sich der Zähler seitdem bewegt hat. Eine Entity, die
+es nicht mehr gibt, steht sofort auf „kein Wert“. Solange Home Assistant hochfährt
+(`state` in `/api/config`), zählt es wie nicht erreichbar.
+
+Mit `VM_URL` geht beides auch rückwirkend ([monitoring.md](monitoring.md)).
+
+**Zwei Tage Ruhe nach dem Erledigen:** Viele Geräte melden den neuen Stand erst
+bei der nächsten Benutzung. So lange gilt, was jemand eingetragen hat.
+
+## Quellen
+
+Alle Abrufe haben ein Zeitlimit und 30 Sekunden Zwischenspeicher
+(`abruf.ts`). Fällt eine Quelle aus, gilt bei Zählern der letzte Wert, sonst
+steht die Aufgabe auf „unbekannt“; keine Seite scheitert daran.
+
+Pleje liest die ganze Zustandsliste (`/api/states`), nicht `/api/template`: Das
+verlangt in Home Assistant einen Administrator, und Pleje soll ohne auskommen.
+
+**Batterien** kommen aus Battery Notes (`sensor.*_battery_plus`). Leer ab 10 %,
+bald ab 25 %. Der Einkaufszettel zählt die Zellen von allem, was leer oder bald
+leer ist, abzüglich Vorrat in Styr. Zuordnung über den Namen: eine Zeile in
+Stück, deren Name den Zelltyp als ganzes Wort enthält, AA und AAA bleiben
+getrennt. Meldet ein Gerät nach dem Wechsel noch den alten Stand, gilt die
+Batterie bis zu 14 Tage als voll. Setzt Home Assistant selbst ein neues Datum
+in Battery Notes, übernimmt Pleje es als Wechsel. War eine Batterie knapp und
+verstummt das Gerät dann, bleibt sie leer, bis jemand sie wechselt
+(`batterie_stand.ts`): Meist ist sie gerade dann ganz am Ende.
+
+`battery_last_reported` aus Battery Notes taugt nicht für „ohne
+Lebenszeichen“: Es springt bei jedem Neustart von Home Assistant auf den Start.
+
+## Material
+
+Erledigen zieht die Menge vom Bestand ab. Reicht er nicht, wird trotzdem
+erledigt, nur nichts abgezogen. „Bestellen“ zeigt den Bedarf der nächsten 30
+Tage minus Bestand minus Unterwegs. Eine Aufgabe „Filter kaufen“ ruht, solange
+genug da oder bestellt ist.
+
+Material liegt bewusst nicht in Styr: Filter bestellt man einzeln im Netz, dafür
+hat eine Einkaufsliste weder Link noch „unterwegs“, und beim Einkaufen stünde es
+im Weg.
+
+## Verbund (`lib/server/verbund.ts`)
+
+Beschrieben in [api.md](api.md). Warum so:
+
+- **Direkt statt über Home Assistant:** Pleje und Styr brauchen einander auch,
+  wenn Home Assistant neu startet, und nicht jeder hat eines.
+- **Eigene Schlüssel je App:** Trennen widerruft genau diesen, und im Verlauf
+  steht, wer etwas eingetragen hat.
+- **Prüfen vor dem Sichern:** Gesichert wird nur, was unter der Adresse
+  wirklich antwortet. Einen gespeicherten Schlüssel schickt Pleje nie an eine
+  neue Adresse, Umleitungen folgt es nicht.
+- Schlüssel anderer Apps liegen im Klartext in der Datenbank, denn Pleje muss
+  sich damit anmelden. In den Browser gehen sie nie zurück, und ins Log auch
+  nicht: Drizzle schreibt die Werte einer gescheiterten Abfrage in die Meldung,
+  `log.ts` nimmt sie heraus.
+- **Zwei zugleich:** Melden sich beide Apps im selben Moment oder trennt jemand
+  mitten in einer Anmeldung, kennen sich am Ende beide oder keiner. Dafür gilt:
+  - Verbindung und Schlüssel ändern sich nur zusammen, in einer Transaktion
+    hinter einer Sperre (`verbund_sperren()`). Darin fragt Pleje nie die andere
+    App, und `annehmen()` wartet nie auf ein eigenes Anmelden: Sonst warteten
+    zwei Apps aufeinander.
+  - Trennen nimmt, was dann dasteht, und die andere App erfährt es immer. Wer
+    sich danach neu anmeldet, wartet, bis sie es weiß.
+  - Eine Zusage zählt nur, wenn es den mitgegebenen Schlüssel noch gibt. Sonst
+    hat inzwischen jemand getrennt oder widerrufen.
+  - Welchen von mehreren neuen Schlüsseln die andere App behält, weiß Pleje erst,
+    wenn sie ihn benutzt. Vorher löscht es keinen, den sie noch halten könnte.
+
+  Geprüft mit echten Servern an einer echten Postgres, mit zufälligen Pausen vor
+  jeder Abfrage und jedem Aufruf. Die Fälle daraus stehen in
+  `tests/wettlauf.test.ts`.
+- **Jeder Schlüssel hat eine Herkunft:** Er endet mit der Person oder dem
+  Schlüssel, über den verbunden wurde. Wer jemanden aus dem Haushalt entfernt,
+  widerruft damit alles, was die Person ausgestellt hat oder wohin sie es
+  geschickt hat.
+
+## Hinter Home Assistant Ingress (`lib/server/ingress.ts`)
+
+Pleje liegt dann unter einem Pfad, der sich je Sitzung ändert. SvelteKit rechnet
+Bilder und Skripte relativ, alles andere setzt `pfad()` (Browser) und
+`antwort_fuer_ingress()` (Umleitungen, Cookies) davor. Die Köpfe
+`X-Ingress-Path` und `X-Remote-User-*` gelten nur von der Adresse des
+Supervisors, sonst könnte sich jeder als jeder ausgeben.

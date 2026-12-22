@@ -1,0 +1,222 @@
+/** `/api/v1/`: Schlüssel, Aufgaben, Kalender, Material, Batterien, Ereignisse (docs/api.md). */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { db } from '#lib/server/db';
+import { benutzer, erledigt, material, zugang } from '#lib/server/db/schema';
+import { schluessel_anlegen, schluessel_liste, schluessel_widerrufen } from '#lib/server/api_schluessel';
+import { antworten } from '#lib/server/api_v1';
+import { zuhoeren, type Ereignis } from '#lib/server/ereignisse';
+import { heute, plus } from '#lib/faellig';
+import { sitzung_anlegen } from '#lib/server/auth';
+import { aufgabe_neu, geraet_neu, leeren, rufen } from './hilfe';
+import { HA, STYR, STYR_KEY, TOKEN, welt } from './falsche_welt';
+
+let token = '';
+beforeEach(async () => {
+	await leeren();
+	token = (await schluessel_anlegen({ name: 'Home Assistant' })).klartext;
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const lauschen = () => {
+	const gehoert: Ereignis[] = [];
+	const weg = zuhoeren((e) => gehoert.push(e));
+	return { gehoert, weg };
+};
+
+describe('Einlass', () => {
+	it('ohne, mit falschem und mit widerrufenem Schlüssel 401 als JSON', async () => {
+		for (const t of [undefined, 'pleje_falsch', 'pleje_' + 'x'.repeat(32)]) {
+			const r = await rufen('GET', '/api/v1/info', { token: t });
+			expect([r.status, typeof r.daten.fehler]).toEqual([401, 'string']);
+		}
+		const [s] = await schluessel_liste();
+		await schluessel_widerrufen(s.id);
+		expect((await rufen('GET', '/api/v1/info', { token })).status).toBe(401);
+	});
+	it('„lesen“ darf nur GET', async () => {
+		const lesen = (await schluessel_anlegen({ name: 'Anzeige', bereich: 'lesen' })).klartext;
+		expect((await rufen('GET', '/api/v1/heute', { token: lesen })).status).toBe(200);
+		expect((await rufen('POST', '/api/v1/aufgaben/1/erledigen', { token: lesen, body: {} })).status).toBe(403);
+		expect((await rufen('DELETE', '/api/v1/erledigt/1', { token: lesen })).status).toBe(403);
+	});
+	it('ein Schlüssel öffnet keine Seite, eine Sitzung auch die Schnittstelle', async () => {
+		const seite = await rufen('GET', '/faellig', { token });
+		expect([seite.status, seite.kopf.get('location')]).toEqual([303, '/anmelden?weiter=%2Ffaellig']);
+		const [b] = await db.insert(benutzer).values({ benutzername: 'anna', anzeigename: 'Anna Beispiel' }).returning();
+		const { id } = await sitzung_anlegen(b.id);
+		expect((await rufen('GET', '/api/v1/info', { cookies: { pleje_sitzung: id } })).status).toBe(200);
+	});
+	it('merkt sich nur den Hash und wann der Schlüssel benutzt wurde', async () => {
+		await rufen('GET', '/api/v1/info', { token });
+		const [s] = await schluessel_liste();
+		expect(JSON.stringify(s)).not.toContain(token);
+		expect(token.startsWith(s.anfang)).toBe(true);
+		expect(s.zuletztBenutztAm).toBeInstanceOf(Date);
+	});
+});
+
+describe('Aufgaben', () => {
+	it('info: feste Kennung, was eingerichtet ist', async () => {
+		const a = (await rufen('GET', '/api/v1/info', { token })).daten;
+		const b = (await rufen('GET', '/api/v1/info', { token })).daten;
+		expect(a.app).toBe('pleje');
+		expect(a.instanz_id).toBe(b.instanz_id);
+		expect(a.funktionen).toMatchObject({ home_assistant: false, styr: false });
+	});
+	it('heute und Liste, dringend zuerst, nach Stand gefiltert', async () => {
+		const g = await geraet_neu();
+		await aufgabe_neu(g.id, { titel: 'Später', startAm: heute() });
+		await aufgabe_neu(g.id, { titel: 'Längst', startAm: '2020-01-01', wichtig: true });
+		await aufgabe_neu(g.id, { titel: 'Entfernt', startAm: '2020-01-01', aktiv: false });
+		const h = (await rufen('GET', '/api/v1/heute', { token })).daten;
+		expect(h.zahlen).toEqual({ ueberfaellig: 1, woche: 0, bald: 0, spaeter: 1, unbekannt: 0, jetzt: 1 });
+		expect([h.wichtig_ueberfaellig, h.naechste.titel, h.aufgaben.length, h.batterien.bekannt]).toEqual([1, 'Längst', 1, false]);
+		const alle = (await rufen('GET', '/api/v1/aufgaben', { token })).daten.aufgaben;
+		expect(alle.map((a: { titel: string }) => a.titel)).toEqual(['Längst', 'Später']);
+		expect(alle[0]).toMatchObject({ stand: 'ueberfaellig', raum: 'Technik', geraet: { name: 'Lüftung' }, rhythmus: 'halbjährlich', auslassbar: true, material: null, pfad: `/geraete/${g.id}` });
+		expect((await rufen('GET', '/api/v1/aufgaben?stand=spaeter', { token })).daten.aufgaben.length).toBe(1);
+		expect((await rufen('GET', '/api/v1/aufgaben?stand=quatsch', { token })).status).toBe(400);
+	});
+	it('erledigen, mit Namen des Schlüssels, und zurücknehmen', async () => {
+		const a = await aufgabe_neu((await geraet_neu()).id, { startAm: '2020-01-01' });
+		const { gehoert, weg } = lauschen();
+		const r = await rufen('POST', `/api/v1/aufgaben/${a.id}/erledigen`, { token, body: { kosten: 38.9, notiz: 'neu' } });
+		weg();
+		expect(r.status).toBe(200);
+		expect(r.daten).toMatchObject({ titel: 'Filter tauschen', am: heute(), naechste: { stand: 'spaeter', faellig_am: plus(heute(), 6, 'monate') } });
+		expect(gehoert.map((e) => e.art)).toEqual(['aufgabe_erledigt', 'pflege', 'material']);
+		expect(gehoert[0].daten).toMatchObject({ titel: 'Filter tauschen', geraet: 'Lüftung', wer: 'Home Assistant', quelle: 'hand' });
+		const v = (await rufen('GET', '/api/v1/erledigt', { token })).daten.eintraege;
+		expect(v).toEqual([expect.objectContaining({ id: r.daten.erledigt_id, kosten: 38.9, wer: 'Home Assistant', aufgabe_id: a.id, notiz: 'neu' })]);
+		expect((await rufen('DELETE', `/api/v1/erledigt/${r.daten.erledigt_id}`, { token })).daten.zurueckgenommen).toBe(true);
+		expect((await rufen('DELETE', `/api/v1/erledigt/${r.daten.erledigt_id}`, { token })).status).toBe(404);
+	});
+	it('erledigen ohne Körper geht, Unsinn nicht', async () => {
+		const a = await aufgabe_neu((await geraet_neu()).id);
+		expect((await rufen('POST', `/api/v1/aufgaben/${a.id}/erledigen`, { token })).status).toBe(200);
+		const falsch = async (body: unknown) => (await rufen('POST', `/api/v1/aufgaben/${a.id}/erledigen`, { token, body })).status;
+		expect(await Promise.all([{ am: plus(heute(), 1, 'tage') }, { am: 'gestern' }, { kosten: '5' }, { kosten: -1 }, { ausbuchen: 'ja' }, { notiz: 5 }, []].map(falsch))).toEqual([400, 400, 400, 400, 400, 400, 400]);
+		expect((await rufen('POST', '/api/v1/aufgaben/999/erledigen', { token, body: {} })).status).toBe(404);
+		expect((await rufen('POST', '/api/v1/aufgaben/abc/erledigen', { token, body: {} })).status).toBe(400);
+	});
+	it('einen Tag, den es nicht gibt, weist es ab, bevor es etwas ändert', async () => {
+		const a = await aufgabe_neu((await geraet_neu()).id, { verschobenBis: plus(heute(), 10, 'tage') });
+		for (const am of ['2026-02-30', '2026-13-01', '2026-2-3']) expect((await rufen('POST', `/api/v1/aufgaben/${a.id}/erledigen`, { token, body: { am } })).status).toBe(400);
+		expect((await rufen('GET', '/api/v1/kalender?von=2026-02-30&bis=2026-03-02', { token })).status).toBe(400);
+		expect((await rufen('GET', `/api/v1/aufgaben/${a.id}`, { token })).daten.aufgabe.verschoben).toBe(true);
+	});
+	it('verschieben, aufheben und auslassen', async () => {
+		const g = await geraet_neu();
+		const a = await aufgabe_neu(g.id, { startAm: '2020-01-01' });
+		const bis = plus(heute(), 10, 'tage');
+		expect((await rufen('POST', `/api/v1/aufgaben/${a.id}/verschieben`, { token, body: { bis } })).daten.aufgabe).toMatchObject({ verschoben: true, faellig_am: bis, stand: 'spaeter' });
+		expect((await rufen('POST', `/api/v1/aufgaben/${a.id}/verschieben`, { token, body: { bis: null } })).daten.aufgabe.stand).toBe('ueberfaellig');
+		expect((await rufen('POST', `/api/v1/aufgaben/${a.id}/verschieben`, { token, body: {} })).status).toBe(400);
+		expect((await rufen('POST', `/api/v1/aufgaben/${a.id}/verschieben`, { token, body: { bis: heute() } })).status).toBe(400);
+		expect((await rufen('POST', `/api/v1/aufgaben/${a.id}/auslassen`, { token })).daten.aufgabe.stand).toBe('spaeter');
+		const z = await aufgabe_neu(g.id, { art: 'zaehler', entity: 'sensor.x', schwelle: 0 });
+		expect((await rufen('POST', `/api/v1/aufgaben/${z.id}/auslassen`, { token })).status).toBe(409);
+	});
+	it('Kalender: Künftiges fortgeschrieben, Vergangenes erledigt', async () => {
+		const a = await aufgabe_neu((await geraet_neu()).id, { intervallWert: 1, startAm: heute() });
+		await db.insert(erledigt).values({ aufgabeId: a.id, am: heute(), notiz: 'fertig' });
+		const r = (await rufen('GET', `/api/v1/kalender?von=${heute()}&bis=${plus(heute(), 70, 'tage')}`, { token })).daten.eintraege;
+		expect(r.map((e: { art: string; datum: string }) => [e.art, e.datum])).toEqual([
+			['erledigt', heute()],
+			['faellig', plus(heute(), 1, 'monate')],
+			['faellig', plus(plus(heute(), 1, 'monate'), 1, 'monate')]
+		]);
+		expect((await rufen('GET', '/api/v1/kalender?von=2026-01-01&bis=2028-01-01', { token })).status).toBe(400);
+		expect((await rufen('GET', '/api/v1/kalender?von=2026-02-01&bis=2026-01-01', { token })).status).toBe(400);
+	});
+	it('Geräte mit der nächsten Aufgabe', async () => {
+		const g = await geraet_neu();
+		await aufgabe_neu(g.id, { startAm: '2020-01-01' });
+		expect((await rufen('GET', '/api/v1/geraete', { token })).daten.geraete).toEqual([expect.objectContaining({ id: g.id, raum: 'Technik', aufgaben: 1, faellig: 1, naechste: expect.objectContaining({ titel: 'Filter tauschen' }) })]);
+	});
+});
+
+describe('Material', () => {
+	it('fehlt, bestellen, ankommen, zählen, beim Erledigen abziehen', async () => {
+		const [m] = await db.insert(material).values({ name: 'Filterset', bestand: 0 }).returning();
+		const a = await aufgabe_neu((await geraet_neu()).id, { startAm: '2020-01-01', materialId: m.id, materialMenge: 1 });
+		const lies = async () => (await rufen('GET', '/api/v1/material', { token })).daten.material[0];
+		expect(await lies()).toMatchObject({ name: 'Filterset', bestand: 0, fehlt: 1 });
+		const b = (await rufen('POST', `/api/v1/material/${m.id}/bestellen`, { token })).daten.bestellung_id;
+		expect(await lies()).toMatchObject({ fehlt: 0, unterwegs: [{ id: b, menge: 1, bestellt_am: heute() }] });
+		expect((await rufen('POST', `/api/v1/bestellungen/${b}/angekommen`, { token })).daten).toEqual({ id: b, angekommen: true });
+		expect((await rufen('POST', `/api/v1/bestellungen/${b}/angekommen`, { token })).status).toBe(409);
+		expect((await rufen('POST', '/api/v1/bestellungen/999/angekommen', { token })).status).toBe(404);
+		expect(await lies()).toMatchObject({ bestand: 1, unterwegs: [] });
+		expect((await rufen('POST', `/api/v1/aufgaben/${a.id}/erledigen`, { token, body: {} })).daten.material).toContain('abgezogen');
+		expect((await rufen('PATCH', `/api/v1/material/${m.id}`, { token, body: { bestand: 5 } })).daten).toEqual({ id: m.id, name: 'Filterset', bestand: 5 });
+		expect((await rufen('PATCH', `/api/v1/material/${m.id}`, { token, body: { bestand: 1.5 } })).status).toBe(400);
+		expect((await rufen('PATCH', '/api/v1/material/999', { token, body: { bestand: 1 } })).status).toBe(404);
+	});
+});
+
+describe('Batterien', () => {
+	const notiz = (stand: string) => ({
+		entity_id: 'sensor.tuer_battery_plus',
+		state: stand,
+		last_changed: '2026-12-01T10:00:00Z',
+		attributes: { device_id: 'd1', device_name: 'Türkontakt', battery_type: 'CR2032', battery_quantity: 1 }
+	});
+	beforeEach(async () => {
+		await db.insert(zugang).values([
+			{ dienst: 'ha', url: HA, schluessel: TOKEN },
+			{ dienst: 'styr', url: STYR, schluessel: STYR_KEY }
+		]);
+	});
+	it('bucht auch ab, was in Styr gerade erst eingeräumt wurde', async () => {
+		const vorrat: object[] = [];
+		const { rufe } = welt({ mehr: [{ entity_id: 'sensor.tuer_battery_plus', state: '6', last_changed: '2026-12-01T10:00:00Z', attributes: { device_id: 'd9', device_name: 'Tür', battery_type: 'CR2032', battery_quantity: 1 } }], styr: { vorrat } });
+		expect((await rufen('GET', '/api/v1/batterien', { token })).daten.batterien[0]).toMatchObject({ vorrat: 0 });
+		vorrat.push({ id: 'v1', name: 'Batterien CR2032', menge: 4, einheit: 'Stück', steht_auf_der_liste: false });
+		await rufen('POST', '/api/v1/batterien/gewechselt', { token, body: { id: 'd9' } });
+		expect(rufe.find((r) => r.url.endsWith('/vorrat/buchen'))?.body).toMatchObject({ vorrat_id: 'v1', menge: 1, aktion: 'entnehmen' });
+	});
+
+	it('leer, fehlt im Vorrat, auf die Liste, gewechselt und zurück', async () => {
+		const { rufe } = welt({ mehr: [notiz('6')] });
+		const b = (await rufen('GET', '/api/v1/batterien', { token })).daten;
+		expect(b).toMatchObject({ bekannt: true, styr: true, zahlen: { alle: 1, leer: 1 }, zettel: [{ typ: 'CR2032', menge: 1, vorrat: 0, fehlt: 1 }] });
+		expect((await rufen('POST', '/api/v1/batterien/auf-die-liste', { token })).daten.eingetragen).toEqual([{ typ: 'CR2032', menge: 1 }]);
+		expect(rufe.find((r) => r.method === 'POST' && r.url === `${STYR}/api/v1/liste`)?.body).toMatchObject({ name: 'Batterien CR2032', menge: 1 });
+		const { gehoert, weg } = lauschen();
+		const w = (await rufen('POST', '/api/v1/batterien/gewechselt', { token, body: { id: 'd1' } })).daten;
+		weg();
+		expect(gehoert.map((e) => e.art)).toEqual(['batterie_gewechselt', 'batterien']);
+		expect((await rufen('GET', '/api/v1/batterien', { token })).daten.zahlen.leer).toBe(0);
+		expect((await rufen('DELETE', `/api/v1/batteriewechsel/${w.wechsel_id}`, { token })).status).toBe(200);
+		expect((await rufen('POST', '/api/v1/batterien/gewechselt', { token, body: { id: 'fremd' } })).status).toBe(404);
+	});
+	it('ohne Styr 409, ohne Home Assistant „nicht bekannt“', async () => {
+		await db.delete(zugang);
+		welt();
+		expect((await rufen('POST', '/api/v1/batterien/auf-die-liste', { token })).status).toBe(409);
+		expect((await rufen('GET', '/api/v1/batterien', { token })).daten.bekannt).toBe(false);
+	});
+});
+
+describe('Ereignisse', () => {
+	it('kommen als Server-Sent Events an', async () => {
+		const a = await aufgabe_neu((await geraet_neu()).id);
+		const r = await rufen('GET', '/api/v1/ereignisse', { token });
+		expect(r.kopf.get('content-type')).toContain('text/event-stream');
+		const leser = r.antwort.body!.pipeThrough(new TextDecoderStream()).getReader();
+		expect((await leser.read()).value).toContain('retry: 3000');
+		await rufen('POST', `/api/v1/aufgaben/${a.id}/erledigen`, { token });
+		expect((await leser.read()).value).toMatch(/^event: aufgabe_erledigt\ndata: \{.*"titel":"Filter tauschen".*\}\n\n$/);
+		await leser.cancel();
+	});
+});
+
+it('ein Fehler im Inneren verrät nichts nach außen', async () => {
+	const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+	const r = await antworten(async () => {
+		throw new Error('geheime Verbindungsdaten');
+	})({ request: new Request('http://x.test/'), url: new URL('http://x.test/') } as never);
+	expect([r.status, (await r.text()).includes('geheim'), log.mock.calls.length]).toEqual([500, false, 1]);
+	log.mockRestore();
+});

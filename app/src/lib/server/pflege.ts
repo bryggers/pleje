@@ -1,0 +1,719 @@
+/**
+ * Abfragen und Änderungen für Aufgaben, Geräte, Erledigtes und
+ * Batteriewechsel. Die Fälligkeit rechnet lib/faellig.ts, die Werte aus
+ * HA liefert lib/server/quelle.ts.
+ */
+import { and, asc, desc, eq, gt, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { db } from './db';
+import { fotos_je_aufgabe } from './anleitung';
+import type { Anleitung } from '#lib/anleitung';
+import { aufgabe, batteriewechsel, benutzer, erledigt, geraet, raum, sprungVerworfen } from './db/schema';
+import type { Aufgabe, Geraet, Raum } from './db/schema';
+import { faelligkeit, heute, tage_zwischen, vergleichen, type Bezug, type Faelligkeit } from '#lib/faellig';
+import { batterien, laeufe_seit, pv_heute, wetter_tage, zaehlerstaende, zaehlerstand_am, type Batterie } from './quelle';
+import { HA_SCHREIBEN } from '$app/env/private';
+import { einstellung_lesen } from './einstellung';
+import { EingabeFehler } from './fehler';
+import { geaendert, melden } from './ereignisse';
+import { ha, ha_dienst, batterie_ziel } from './ha';
+import { vergessen } from './abruf';
+import { auf_die_liste, buchung_zuruecknehmen, entnehmen, styr, zellvorrat } from './styr';
+import { material_lesen, material_verbuchen, material_zurueck, offene_bestellungen } from './material';
+import { materialliste, mit_material, type Material, type Posten } from '#lib/material';
+import { grund } from './log';
+
+export type AufgabeMitStand = {
+	id: number;
+	titel: string;
+	art: string;
+	wichtig: boolean;
+	notiz: string | null;
+	letzte: string | null;
+	faellig: Faelligkeit;
+	/** Heutige PV-Prognose, nur bei Sonnen-Aufgaben. */
+	pv: number | null;
+	material: Material | null;
+	anleitung: Anleitung;
+	felder: {
+		intervallWert: number | null;
+		intervallEinheit: string | null;
+		startAm: string | null;
+		monate: number[] | null;
+		pvMinKwh: number | null;
+		wetter: string | null;
+		schwelle: number | null;
+		einheit: string | null;
+		entity: string | null;
+		richtung: string | null;
+		bezugId: number | null;
+	};
+	geraet: { id: number; name: string; art: string };
+	raum: string | null;
+};
+
+type Letztes = { am: string; stand: number | null; quelle: string; eingetragen: Date };
+
+/** Letztes Erledigen je Aufgabe, mit dem Zählerstand dabei und wann es eingetragen wurde. */
+async function letzte_mit_stand(): Promise<Map<number, Letztes>> {
+	const zeilen = await db
+		.selectDistinctOn([erledigt.aufgabeId], { id: erledigt.aufgabeId, am: erledigt.am, stand: erledigt.zaehlerStand, quelle: erledigt.quelle, eingetragen: erledigt.angelegtAm })
+		.from(erledigt)
+		.orderBy(erledigt.aufgabeId, desc(erledigt.am), desc(erledigt.id));
+	return new Map(zeilen.map(({ id, ...z }) => [id, z]));
+}
+
+/**
+ * Taugt der gemerkte Stand einer Zähler-Aufgabe noch, wenn der Zähler
+ * schweigt? Nicht, wenn seit dem Abhaken nichts Besseres kam: Viele Maschinen
+ * zählen erst nach dem nächsten Gebrauch neu und melden bis dahin den alten
+ * Wert. Hat HA das Erledigen selbst erkannt, ist der gemerkte schon der neue.
+ */
+export function stand_gilt_noch(a: Pick<Aufgabe, 'letzterWert' | 'letzterWertAm' | 'richtung'>, l: Letztes | undefined): boolean {
+	if (!l || l.quelle === 'ha' || a.letzterWert === null || !a.letzterWertAm) return true;
+	if (l.eingetragen > a.letzterWertAm) return false;
+	return l.stand === null || (a.richtung === 'auf' ? a.letzterWert < l.stand : a.letzterWert > l.stand);
+}
+const letzte_je_aufgabe = async () => new Map([...(await letzte_mit_stand())].map(([id, l]) => [id, l.am]));
+
+/** Alle aktiven Aufgaben (oder die eines Geräts) mit Fälligkeit, dringend zuerst. */
+export async function aufgaben_mit_stand(geraet_id?: number): Promise<AufgabeMitStand[]> {
+	const zeilen = await db
+		.select({ a: aufgabe, g: geraet, r: raum })
+		.from(aufgabe)
+		.innerJoin(geraet, eq(aufgabe.geraetId, geraet.id))
+		.leftJoin(raum, eq(geraet.raumId, raum.id))
+		.where(
+			and(
+				eq(aufgabe.aktiv, true),
+				eq(geraet.aktiv, true),
+				geraet_id === undefined ? undefined : eq(aufgabe.geraetId, geraet_id)
+			)
+		);
+
+	const mit_stand = await letzte_mit_stand();
+	const letzte = new Map([...mit_stand].map(([id, l]) => [id, l.am]));
+	const fotos = await fotos_je_aufgabe();
+	const bezug = await bezuege(zeilen.map((z) => z.a), letzte);
+	// Läufe zählen ab dem letzten Erledigen, sonst ab dem Bezugstag bzw. der Anlage.
+	const seit = (a: Aufgabe) => letzte.get(a.id) ?? a.startAm ?? heute(a.angelegtAm);
+	const pv = zeilen.some((z) => z.a.pvMinKwh != null) ? await pv_heute() : null;
+	const vorhersage = zeilen.some((z) => z.a.wetter) ? await wetter_tage() : [];
+	const mit_zaehler = zeilen.map((z) => z.a).filter((a) => a.art === 'zaehler' && a.entity);
+	const mit_laeufen = zeilen.map((z) => z.a).filter((a) => a.art === 'laeufe' && a.entity);
+	const [zaehler, laeufe] = await Promise.all([
+		zaehlerstaende(mit_zaehler.map((a) => ({ entity: a.entity!, richtung: a.richtung, gemerkt: stand_gilt_noch(a, mit_stand.get(a.id)) ? a : undefined }))),
+		laeufe_seit(mit_laeufen.map((a) => ({ entity: a.entity!, seit: seit(a), stand: mit_stand.get(a.id)?.stand, basis: a.zaehlerBasis, gemerkt: a })))
+	]);
+	// Je Aufgabe, nicht je Zähler: Zwei Aufgaben an derselben Maschine zählen ab verschiedenen Ständen.
+	const messungen = new Map([...mit_zaehler.map((a, i) => [a.id, zaehler[i].wert] as const), ...mit_laeufen.map((a, i) => [a.id, laeufe[i]] as const)]);
+
+	// Kauf-Aufgaben ohne eigenes Material nehmen das ihrer Bezugsaufgabe.
+	const nach_id = new Map(zeilen.map((z) => [z.a.id, z.a]));
+	const material_von = (a: Aufgabe) =>
+		a.materialId ? a : a.art === 'vorlauf' && a.bezugAufgabeId ? nach_id.get(a.bezugAufgabeId) : undefined;
+	const hat_material = zeilen.some((z) => z.a.materialId);
+	const lager = new Map((hat_material ? await material_lesen() : []).map((m) => [m.id, m]));
+	const offen = hat_material ? await offene_bestellungen() : [];
+	const material_fuer = (q: Aufgabe | undefined): Material | null => {
+		const m = q?.materialId ? lager.get(q.materialId) : undefined;
+		if (!m) return null;
+		const unterwegs = offen.filter((b) => b.material_id === m.id).reduce((s, b) => s + b.menge, 0);
+		return { ...m, menge: q!.materialMenge ?? 1, unterwegs };
+	};
+
+	const ergebnis = zeilen.map(({ a, g, r }) => {
+		const material = material_fuer(material_von(a));
+		const l = letzte.get(a.id) ?? null;
+		const messung = messungen.get(a.id) ?? null;
+		return {
+			id: a.id,
+			titel: a.titel,
+			art: a.art,
+			wichtig: a.wichtig,
+			notiz: a.notiz,
+			letzte: l,
+			faellig: mit_material(a.art, faelligkeit({ ...regel(a, bezug.get(a.id)), pvHeute: pv, vorhersage }, l, messung), material),
+			material,
+			pv: a.pvMinKwh != null ? pv : null,
+			anleitung: { schritte: a.anleitung, teilenummer: a.teilenummer, url: a.materialUrl, fotos: fotos.get(a.id) ?? [] },
+			// Für das Blatt „Bearbeiten“.
+			felder: {
+				intervallWert: a.intervallWert,
+				intervallEinheit: a.intervallEinheit,
+				startAm: a.startAm,
+				monate: a.monate,
+				pvMinKwh: a.pvMinKwh,
+				wetter: a.wetter,
+				schwelle: a.art === 'vorlauf' ? a.vorlaufTage : a.schwelle,
+				einheit: a.einheit,
+				entity: a.entity,
+				richtung: a.richtung,
+				bezugId: a.bezugAufgabeId
+			},
+			geraet: { id: g.id, name: g.name, art: g.art },
+			raum: r?.name ?? null
+		};
+	});
+	return ergebnis.sort((x, y) => vergleichen(x.faellig, y.faellig) || x.titel.localeCompare(y.titel, 'de'));
+}
+
+/** Eine aktive Aufgabe mit Stand, für die Schnittstelle. */
+export async function aufgabe_lesen(id: number): Promise<AufgabeMitStand> {
+	const a = (await aufgaben_mit_stand()).find((x) => x.id === id);
+	if (!a) throw new EingabeFehler('Diese Aufgabe gibt es nicht (mehr).', 404);
+	return a;
+}
+
+/** Alles Material mit Bestand, Bestelltem und dem, was fehlt. */
+export async function material_mit_stand(aufgaben?: AufgabeMitStand[]): Promise<Posten[]> {
+	const [alle, offen] = await Promise.all([material_lesen(), offene_bestellungen()]);
+	return alle.length ? materialliste(alle, offen, aufgaben ?? (await aufgaben_mit_stand())) : [];
+}
+
+/**
+ * Für Aufgaben der Art `vorlauf`: die Bezugsaufgabe mit ihrem nächsten
+ * Termin und dem Beginn ihres laufenden Durchgangs. Nur Arten mit einem
+ * Tag (intervall, saison) liefern einen Termin, deshalb ohne Messwert.
+ */
+async function bezuege(liste: Aufgabe[], letzte: Map<number, string>): Promise<Map<number, Bezug>> {
+	const ids = [...new Set(liste.filter((a) => a.art === 'vorlauf' && a.bezugAufgabeId).map((a) => a.bezugAufgabeId!))];
+	if (!ids.length) return new Map();
+	const b = new Map((await db.select().from(aufgabe).where(inArray(aufgabe.id, ids))).map((x) => [x.id, x]));
+	const m = new Map<number, Bezug>();
+	for (const a of liste) {
+		const z = a.art === 'vorlauf' && a.bezugAufgabeId ? b.get(a.bezugAufgabeId) : undefined;
+		if (!z || !z.aktiv) continue;
+		const l = letzte.get(z.id) ?? null;
+		m.set(a.id, { titel: z.titel, faellig_am: faelligkeit(regel(z), l).faellig_am, seit: l ?? z.startAm ?? heute(z.angelegtAm) });
+	}
+	return m;
+}
+
+function regel(a: Aufgabe, bezug: Bezug | null = null) {
+	return {
+		art: a.art,
+		intervallWert: a.intervallWert,
+		intervallEinheit: a.intervallEinheit,
+		startAm: a.startAm,
+		monate: a.monate,
+		pvMinKwh: a.pvMinKwh,
+		wetter: a.wetter,
+		verschobenBis: a.verschobenBis,
+		schwelle: a.schwelle,
+		richtung: a.richtung,
+		vorwarnung: a.vorwarnung,
+		einheit: a.einheit,
+		vorlaufTage: a.vorlaufTage,
+		bezug,
+		angelegtAm: heute(a.angelegtAm)
+	};
+}
+
+export type GeraetZeile = Geraet & { raum: string | null; aufgaben: number; faellig: number; naechste: AufgabeMitStand | null };
+
+/** Geräte nach Raum, mit Zahl der fälligen Aufgaben und der nächsten. */
+export async function geraete_nach_raum(): Promise<{ raum: string; geraete: GeraetZeile[] }[]> {
+	const [alle, raeume, aufgaben] = await Promise.all([
+		db.select().from(geraet).where(eq(geraet.aktiv, true)).orderBy(asc(geraet.name)),
+		db.select().from(raum).orderBy(asc(raum.reihenfolge), asc(raum.name)),
+		aufgaben_mit_stand()
+	]);
+	const je_geraet = new Map<number, AufgabeMitStand[]>();
+	for (const a of aufgaben) je_geraet.set(a.geraet.id, [...(je_geraet.get(a.geraet.id) ?? []), a]);
+
+	const zeile = (g: Geraet, r: Raum | undefined): GeraetZeile => {
+		const liste = je_geraet.get(g.id) ?? [];
+		return {
+			...g,
+			raum: r?.name ?? null,
+			aufgaben: liste.length,
+			faellig: liste.filter((a) => a.faellig.stand === 'ueberfaellig' || a.faellig.stand === 'woche').length,
+			naechste: liste[0] ?? null
+		};
+	};
+	const gruppen = raeume
+		.map((r) => ({ raum: r.name, geraete: alle.filter((g) => g.raumId === r.id).map((g) => zeile(g, r)) }))
+		.filter((gr) => gr.geraete.length > 0);
+	const ohne = alle.filter((g) => g.raumId === null || !raeume.some((r) => r.id === g.raumId));
+	if (ohne.length) gruppen.push({ raum: 'Ohne Raum', geraete: ohne.map((g) => zeile(g, undefined)) });
+	return gruppen;
+}
+
+export async function geraet_lesen(id: number) {
+	const [z] = await db.select({ g: geraet, r: raum }).from(geraet).leftJoin(raum, eq(geraet.raumId, raum.id)).where(eq(geraet.id, id));
+	if (!z || !z.g.aktiv) return null;
+	const [aufgaben, verlauf] = await Promise.all([aufgaben_mit_stand(id), verlauf_lesen({ geraet_id: id, grenze: 50 })]);
+	return { geraet: z.g, raum: z.r?.name ?? null, aufgaben, verlauf };
+}
+
+/**
+ * Der Zählerstand, der zum Erledigen gehört. Antwortet der Zähler gerade
+ * nicht, der letzte bekannte: von den fünfminütlichen Blicken oder vom vorigen
+ * Erledigen, je nachdem, was jünger ist. Sonst wäre die Aufgabe gleich wieder dran.
+ */
+async function stand_beim_erledigen(a: Aufgabe, am: string): Promise<number | null> {
+	if (!a.entity || a.entity.startsWith('vm:')) return null;
+	if (a.art === 'zaehler') {
+		const [z] = await zaehlerstaende([{ entity: a.entity, richtung: a.richtung }]);
+		return z.vollstaendig ? (z.wert ?? a.letzterWert) : a.letzterWert;
+	}
+	if (a.art !== 'laeufe') return null;
+	const jetzt = await zaehlerstand_am(a.entity, am);
+	if (jetzt !== null) return jetzt;
+	const l = (await letzte_mit_stand()).get(a.id);
+	return l && l.stand !== null && (!a.letzterWertAm || l.eingetragen > a.letzterWertAm) ? l.stand : a.letzterWert;
+}
+
+export async function erledigen(f: {
+	aufgabe_id: number;
+	am: string;
+	notiz: string | null;
+	kosten_cent: number | null;
+	benutzer_id: string | null;
+	/** Name des Schlüssels, wenn es über die Schnittstelle kam. */
+	ueber?: string | null;
+	/** Material abziehen, bei einer Kauf-Aufgabe als bestellt eintragen. */
+	ausbuchen?: boolean;
+}): Promise<{ id: number; titel: string; naechste: Faelligkeit; material: string | null } | null> {
+	const [z] = await db.select({ a: aufgabe, geraet: geraet.name }).from(aufgabe).innerJoin(geraet, eq(aufgabe.geraetId, geraet.id)).where(eq(aufgabe.id, f.aufgabe_id));
+	if (!z) return null;
+	const a = z.a;
+	const zaehlerStand = await stand_beim_erledigen(a, f.am);
+	const [neu] = await db.transaction(async (tx) => {
+		await tx.update(aufgabe).set({ verschobenBis: null }).where(eq(aufgabe.id, a.id));
+		return tx
+			.insert(erledigt)
+			.values({
+				aufgabeId: a.id,
+				am: f.am,
+				notiz: f.notiz,
+				kostenCent: f.kosten_cent,
+				quelle: 'hand',
+				benutzerId: f.benutzer_id,
+				ueber: f.ueber ?? null,
+				zaehlerStand,
+				verschobenBis: a.verschobenBis
+			})
+			.returning({ id: erledigt.id });
+	});
+	const alle_letzten = await letzte_je_aufgabe();
+	const letzte = alle_letzten.get(a.id) ?? f.am;
+	const bezug = (await bezuege([a], alle_letzten)).get(a.id) ?? null;
+	// Gleich nach dem Erledigen stehen Läufe wieder bei null, Zähler bleiben,
+	// bis HA den neuen Stand meldet (Phase 2).
+	const naechste = faelligkeit(regel({ ...a, verschobenBis: null }, bezug), letzte, a.art === 'laeufe' ? 0 : null);
+	const gebucht = f.ausbuchen ? await material_verbuchen(a, neu.id, f.benutzer_id) : null;
+	const [person] = f.benutzer_id ? await db.select({ name: benutzer.anzeigename }).from(benutzer).where(eq(benutzer.id, f.benutzer_id)) : [];
+	melden({
+		art: 'aufgabe_erledigt',
+		daten: { erledigt_id: neu.id, aufgabe_id: a.id, titel: a.titel, geraet: z.geraet, am: f.am, quelle: 'hand', wer: person?.name.split(' ')[0] ?? f.ueber ?? null }
+	});
+	geaendert('pflege', 'material');
+	return { id: neu.id, titel: a.titel, naechste, material: gebucht };
+}
+
+/** Rückgängig: Material zurück, „Später“ gilt wieder, und was HA erkannt hatte, trägt Pleje nicht noch einmal ein. */
+export async function erledigt_loeschen(id: number): Promise<boolean> {
+	const weg = await db.transaction(async (tx) => {
+		const [e] = await tx.select().from(erledigt).where(eq(erledigt.id, id)).for('update');
+		if (!e) return null;
+		await material_zurueck(e, tx);
+		await tx.delete(erledigt).where(eq(erledigt.id, id));
+		if (e.quelle === 'ha') await tx.insert(sprungVerworfen).values({ aufgabeId: e.aufgabeId, am: e.am }).onConflictDoNothing();
+		if (e.verschobenBis) {
+			// Inzwischen schon wieder erledigt: „Später“ gilt erst wieder, wenn auch das zurückgenommen wird.
+			const [danach] = await tx
+				.select({ id: erledigt.id })
+				.from(erledigt)
+				.where(and(eq(erledigt.aufgabeId, e.aufgabeId), gt(erledigt.id, e.id)))
+				.orderBy(asc(erledigt.id))
+				.limit(1);
+			if (danach) await tx.update(erledigt).set({ verschobenBis: e.verschobenBis }).where(and(eq(erledigt.id, danach.id), isNull(erledigt.verschobenBis)));
+			else if (e.verschobenBis > heute()) await tx.update(aufgabe).set({ verschobenBis: e.verschobenBis }).where(and(eq(aufgabe.id, e.aufgabeId), isNull(aufgabe.verschobenBis)));
+		}
+		return e;
+	});
+	if (weg?.styrBuchung) {
+		await buchung_zuruecknehmen(weg.styrBuchung).catch((e) => console.warn('Pleje: Styr-Buchung nicht zurückgenommen:', grund(e)));
+	}
+	if (weg) geaendert('pflege', 'material');
+	return !!weg;
+}
+
+export type VerlaufEintrag = {
+	schluessel: string;
+	art: 'erledigt' | 'batterie';
+	id: number;
+	am: string;
+	titel: string;
+	neben: string;
+	notiz: string | null;
+	kosten_cent: number | null;
+	quelle: string;
+	wer: string | null;
+	aufgabe_id: number | null;
+	geraet_id: number | null;
+	geraet_art: string;
+};
+
+/** Erledigtes und Batteriewechsel, neueste zuerst. */
+export async function verlauf_lesen(o: { geraet_id?: number; grenze?: number; ab?: string } = {}): Promise<VerlaufEintrag[]> {
+	const grenze = o.grenze ?? 300;
+	const e = await db
+		.select({ e: erledigt, a: aufgabe, g: geraet, wer: benutzer.anzeigename })
+		.from(erledigt)
+		.innerJoin(aufgabe, eq(erledigt.aufgabeId, aufgabe.id))
+		.innerJoin(geraet, eq(aufgabe.geraetId, geraet.id))
+		.leftJoin(benutzer, eq(erledigt.benutzerId, benutzer.id))
+		.where(and(o.geraet_id === undefined ? undefined : eq(aufgabe.geraetId, o.geraet_id), o.ab ? gte(erledigt.am, o.ab) : undefined))
+		.orderBy(desc(erledigt.am), desc(erledigt.id))
+		.limit(grenze);
+	const liste: VerlaufEintrag[] = e.map((z) => ({
+		schluessel: `e${z.e.id}`,
+		art: 'erledigt',
+		id: z.e.id,
+		am: z.e.am,
+		titel: z.a.titel,
+		neben: z.g.name,
+		notiz: z.e.notiz,
+		kosten_cent: z.e.kostenCent,
+		quelle: z.e.quelle,
+		wer: z.wer?.split(' ')[0] ?? z.e.ueber,
+		aufgabe_id: z.a.id,
+		// Entfernte Geräte haben keine Seite mehr.
+		geraet_id: z.g.aktiv ? z.g.id : null,
+		geraet_art: z.g.art
+	}));
+	if (o.geraet_id === undefined) {
+		const b = await db
+			.select({ b: batteriewechsel, wer: benutzer.anzeigename })
+			.from(batteriewechsel)
+			.leftJoin(benutzer, eq(batteriewechsel.benutzerId, benutzer.id))
+			.where(and(eq(batteriewechsel.verworfen, false), o.ab ? gte(batteriewechsel.am, o.ab) : undefined))
+			.orderBy(desc(batteriewechsel.am), desc(batteriewechsel.id))
+			.limit(grenze);
+		for (const z of b) {
+			liste.push({
+				schluessel: `b${z.b.id}`,
+				art: 'batterie',
+				id: z.b.id,
+				am: z.b.am,
+				titel: 'Batterie gewechselt',
+				neben: [z.b.name, zellen(z.b.zelltyp, z.b.anzahl)].filter(Boolean).join(' · '),
+				notiz: z.b.quelle === 'ha' ? 'Von Home Assistant erkannt.' : null,
+				kosten_cent: null,
+				quelle: z.b.quelle,
+				wer: z.wer?.split(' ')[0] ?? z.b.ueber,
+				aufgabe_id: null,
+				geraet_id: null,
+				geraet_art: 'batterie'
+			});
+		}
+	}
+	return liste.sort((x, y) => (x.am < y.am ? 1 : x.am > y.am ? -1 : y.id - x.id)).slice(0, grenze);
+}
+
+/** „CR2032“, „AAA × 2“. */
+export function zellen(typ: string | null, anzahl: number | null): string {
+	if (!typ) return '';
+	return anzahl && anzahl > 1 ? `${typ} × ${anzahl}` : typ;
+}
+
+/* --- Batterien ------------------------------------------------------------ */
+
+export type BatterieMitStand = Batterie & {
+	still: boolean;
+	still_seit_tagen: number | null;
+	alter_tage: number | null;
+	leer: boolean;
+	bald: boolean;
+	/** Zellen dieses Typs im Vorrat von Styr; `null`, wenn Styr sie nicht kennt oder nicht antwortet. */
+	vorrat: number | null;
+	auf_der_liste: boolean;
+};
+
+/** Unter diesem Stand gilt eine Batterie als leer bzw. bald leer. */
+export const LEER_AB = 10;
+export const BALD_AB = 25;
+
+export async function batterien_mit_stand() {
+	const { ok, liste } = await batterien();
+	// Der eigene Wechsel geht vor, solange Battery Notes ihn noch nicht kennt (Phase 2 schreibt ihn hin).
+	const eigene = await db
+		.select({ id: batteriewechsel.haGeraetId, am: sql<string>`max(${batteriewechsel.am})::text` })
+		.from(batteriewechsel)
+		.where(eq(batteriewechsel.verworfen, false))
+		.groupBy(batteriewechsel.haGeraetId);
+	const eigen = new Map(eigene.map((z) => [z.id, z.am]));
+	const h = heute();
+	const jetzt = Date.now();
+	const mit: BatterieMitStand[] = liste.map((b) => {
+		const gewechselt = [b.gewechselt_am, eigen.get(b.id)].filter(Boolean).sort().at(-1) ?? null;
+		// Frisch gewechselt: Das Gerät meldet seinen neuen Stand oft erst Stunden
+		// später. Bis dahin gilt die Batterie als voll, höchstens 14 Tage lang –
+		// steht sie danach noch tief, ist etwas faul und sie soll auffallen.
+		const eigen_neuer = !!eigen.get(b.id) && eigen.get(b.id) === gewechselt && (!b.gewechselt_am || eigen.get(b.id)! > b.gewechselt_am);
+		const stand_alt = gewechselt !== null && b.stand_seit !== null && b.stand_seit.slice(0, 10) < gewechselt && tage_zwischen(gewechselt, h) <= 14;
+		const frisch = eigen_neuer || stand_alt;
+		// Knapp gemeldet und dann verstummt: Die Batterie ist wohl ganz leer. Bis jemand sie wechselt.
+		const z = b.stand === null ? b.zuletzt : null;
+		const war_knapp = z && z.stand <= BALD_AB && (gewechselt === null || gewechselt < heute(new Date(z.am))) ? z.stand : null;
+		const stand = frisch ? 100 : (b.stand ?? war_knapp);
+		const still_ms = b.still_seit ? jetzt - new Date(b.still_seit).getTime() : null;
+		const still = still_ms !== null;
+		return {
+			...b,
+			stand,
+			gewechselt_am: gewechselt,
+			still,
+			still_seit_tagen: still && still_ms !== null ? Math.floor(still_ms / 86400e3) : null,
+			alter_tage: gewechselt ? tage_zwischen(gewechselt, h) : null,
+			vorrat: null,
+			auf_der_liste: false,
+			leer: stand !== null && stand <= LEER_AB,
+			bald: stand !== null && stand > LEER_AB && stand <= BALD_AB
+		};
+	});
+	mit.sort((a, b) => (a.stand ?? 101) - (b.stand ?? 101) || a.name.localeCompare(b.name, 'de'));
+
+	// Einkaufszettel: Zellen für alles, was leer oder bald leer ist.
+	const bedarf = new Map<string, number>();
+	for (const b of mit) if ((b.leer || b.bald) && b.zelltyp) bedarf.set(b.zelltyp, (bedarf.get(b.zelltyp) ?? 0) + (b.anzahl ?? 1));
+	// Mit Styr: was davon schon im Vorrat liegt; nur der Rest fehlt.
+	const alle_typen = [...new Set(mit.map((b) => b.zelltyp).filter((t): t is string => !!t))];
+	const vorrat = await zellvorrat(alle_typen);
+	for (const b of mit) {
+		const v = b.zelltyp ? vorrat.je_typ.get(b.zelltyp) : undefined;
+		b.vorrat = v?.menge ?? null;
+		b.auf_der_liste = v?.auf_der_liste ?? false;
+	}
+	const zettel = [...bedarf.entries()]
+		.sort((a, b) => b[1] - a[1])
+		.map(([typ, n]) => {
+			const v = vorrat.je_typ.get(typ);
+			return { typ, n, vorrat: v ? v.menge : null, fehlt: v ? Math.max(0, n - v.menge) : n, auf_der_liste: v?.auf_der_liste ?? false };
+		});
+	const lager = alle_typen
+		.map((typ) => ({ typ, menge: vorrat.je_typ.get(typ)?.menge ?? 0 }))
+		.filter((z) => z.menge > 0)
+		.sort((a, b) => b.menge - a.menge);
+
+	const alter = mit.map((b) => b.alter_tage).filter((t): t is number => t !== null);
+	return {
+		ok,
+		liste: mit,
+		zettel,
+		styr: vorrat.ok,
+		lager,
+		zahl: { alle: mit.length, leer: mit.filter((b) => b.leer).length, bald: mit.filter((b) => b.bald).length, still: mit.filter((b) => b.still).length },
+		alter_mittel_monate: alter.length ? Math.round(alter.reduce((s, t) => s + t, 0) / alter.length / 30.44) : null
+	};
+}
+
+/**
+ * Wechsel eintragen: bei uns, mit HA_SCHREIBEN auch in Battery Notes, und
+ * mit Styr die Zellen aus dem Vorrat nehmen. Was davon nicht klappt, steht
+ * in `hinweise`; der Wechsel selbst gilt trotzdem.
+ */
+export async function batterie_gewechselt(f: { id: string; am: string; benutzer_id: string | null; ueber?: string | null }) {
+	const { liste } = await batterien();
+	const b = liste.find((x) => x.id === f.id);
+	if (!b) {
+		console.warn(`Pleje: Batteriewechsel für unbekanntes Gerät ${f.id}`);
+		return null;
+	}
+	// Schon da (etwa von HA erkannt, bevor jemand gewischt hat): nicht doppelt.
+	const [da] = await db
+		.select({ id: batteriewechsel.id })
+		.from(batteriewechsel)
+		.where(and(eq(batteriewechsel.haGeraetId, b.id), eq(batteriewechsel.am, f.am), eq(batteriewechsel.verworfen, false)));
+	if (da) return { id: da.id, name: b.name, hinweise: ['Der Wechsel stand schon drin.'] };
+	const hinweise: string[] = [];
+
+	let in_ha = false;
+	if ((await batterien_melden()) && (await ha.bereit()) && !b.id.startsWith('probe-')) {
+		try {
+			await ha_dienst('battery_notes', 'set_battery_replaced', { ...batterie_ziel(b.id), datetime_replaced: `${f.am}T12:00:00` });
+			in_ha = true;
+			vergessen('ha:');
+		} catch (e) {
+			console.warn('Pleje: Battery Notes nicht gesetzt:', grund(e));
+			hinweise.push('Home Assistant hat den Wechsel nicht übernommen.');
+		}
+	}
+
+	const buchung = await zellen_ausbuchen(b, f.am, hinweise);
+
+	const [neu] = await db
+		.insert(batteriewechsel)
+		.values({
+			haGeraetId: b.id,
+			name: b.name,
+			zelltyp: b.zelltyp,
+			anzahl: b.anzahl,
+			am: f.am,
+			vorherAm: b.gewechselt_am,
+			inHa: in_ha,
+			styrBuchung: buchung,
+			benutzerId: f.benutzer_id,
+			ueber: f.ueber ?? null
+		})
+		.returning({ id: batteriewechsel.id });
+	console.log(`Pleje: Batteriewechsel ${neu.id} ${b.name} am ${f.am}, HA ${in_ha ? 'gesetzt' : 'nicht gesetzt'}${hinweise.length ? `, ${hinweise.join(' ')}` : ''}`);
+	melden({ art: 'batterie_gewechselt', daten: { wechsel_id: neu.id, name: b.name, zelltyp: b.zelltyp, am: f.am, quelle: 'hand' } });
+	geaendert('batterien');
+	return { id: neu.id, name: b.name, hinweise };
+}
+
+/**
+ * Die Zellen in Styr ausbuchen. Der Schlüssel `pleje-<gerät>-<tag>` macht
+ * das einmalig je Gerät und Tag, auch wenn Wischen und Übernahme aus HA
+ * zusammentreffen.
+ */
+async function zellen_ausbuchen(b: Batterie, am: string, hinweise: string[]): Promise<string | null> {
+	if (!b.zelltyp || !(await styr.bereit())) return null;
+	let buchung: string | null = null;
+	// Frisch nachsehen: Wer gerade eingeräumt hat, soll das auch abgebucht bekommen.
+	vergessen('styr:');
+	const v = (await zellvorrat([b.zelltyp])).je_typ.get(b.zelltyp);
+	try {
+		buchung = v?.vorrat_id ? await entnehmen(v.vorrat_id, b.anzahl ?? 1, `pleje-${b.id}-${am}`) : null;
+	} catch (e) {
+		console.warn('Pleje: Styr-Buchung fehlgeschlagen:', grund(e));
+	}
+	if (!buchung) hinweise.push(`Laut Styr ist keine ${b.zelltyp} im Vorrat.`);
+	return buchung;
+}
+
+/** Setzt alle fehlenden Zellen in Styr auf die Einkaufsliste; was schon draufsteht, bleibt. */
+export async function fehlende_auf_die_liste(): Promise<{ typ: string; menge: number }[]> {
+	if (!(await styr.bereit())) throw new EingabeFehler('Styr ist nicht verbunden.', 409);
+	vergessen('styr:');
+	const { zettel, styr: erreichbar } = await batterien_mit_stand();
+	if (!erreichbar) throw new EingabeFehler('Styr antwortet gerade nicht.', 409);
+	const fehlt = zettel.filter((z) => z.fehlt > 0 && !z.auf_der_liste);
+	const vorrat = (await zellvorrat(fehlt.map((z) => z.typ))).je_typ;
+	const neu: { typ: string; menge: number }[] = [];
+	for (const z of fehlt) {
+		const r = await auf_die_liste(vorrat.get(z.typ)?.name ?? `Batterien ${z.typ}`, z.fehlt);
+		if (!r.schon_drauf) neu.push({ typ: z.typ, menge: z.fehlt });
+	}
+	if (neu.length) geaendert('batterien');
+	return neu;
+}
+
+/** Meldet Pleje Batteriewechsel an Battery Notes zurück? Einstellung, sonst HA_SCHREIBEN. */
+export async function batterien_melden(): Promise<boolean> {
+	const e = await einstellung_lesen('batterien_melden');
+	return e === null ? HA_SCHREIBEN : e === 'an';
+}
+
+/** So weit zurück übernimmt Pleje Wechsel aus Battery Notes (beim ersten Lauf nicht die ganze Geschichte). */
+export const UEBERNAHME_TAGE = 14;
+
+/**
+ * Welche Wechsel aus Battery Notes neu sind: Datum in den letzten
+ * `UEBERNAHME_TAGE` Tagen, nicht in der Zukunft, und neuer als alles, was
+ * Pleje für das Gerät kennt (`bekannt`: Gerät → jüngster Tag).
+ */
+export function zu_uebernehmen(liste: Batterie[], bekannt: Map<string, string>, h: string): Batterie[] {
+	return liste.filter((b) => {
+		const am = b.gewechselt_am;
+		if (!am || am > h || tage_zwischen(am, h) > UEBERNAHME_TAGE) return false;
+		const vorher = bekannt.get(b.id);
+		return !vorher || vorher < am;
+	});
+}
+
+/**
+ * Wechsel aus Home Assistant übernehmen: Steigt ein Akku um mindestens 25
+ * Prozentpunkte, setzt die HA-Automation „Batterie gewechselt – Datum in
+ * Battery Notes setzen“ das Datum. Ist es neuer als alles, was Pleje für
+ * das Gerät kennt, trägt Pleje den Wechsel ein (Quelle `ha`) und bucht die
+ * Zellen in Styr aus. Liefert die Zahl der neuen Wechsel.
+ */
+export async function batterien_uebernehmen(): Promise<number> {
+	if (!(await ha.bereit())) return 0;
+	vergessen('ha:');
+	const { ok, liste } = await batterien();
+	if (!ok) return 0;
+	// Hier zählen auch verworfene Zeilen: Was jemand zurückgenommen hat, kommt nicht wieder.
+	const bekannt = new Map(
+		(
+			await db
+				.select({ id: batteriewechsel.haGeraetId, am: sql<string>`max(${batteriewechsel.am})::text` })
+				.from(batteriewechsel)
+				.groupBy(batteriewechsel.haGeraetId)
+		).map((z) => [z.id, z.am])
+	);
+	let neu = 0;
+	for (const b of zu_uebernehmen(liste, bekannt, heute())) {
+		const am = b.gewechselt_am!;
+		const vorher = bekannt.get(b.id);
+		const hinweise: string[] = [];
+		const buchung = await zellen_ausbuchen(b, am, hinweise);
+		const [z] = await db
+			.insert(batteriewechsel)
+			.values({
+				haGeraetId: b.id,
+				name: b.name,
+				zelltyp: b.zelltyp,
+				anzahl: b.anzahl,
+				am,
+				vorherAm: vorher ?? null,
+				inHa: true,
+				styrBuchung: buchung,
+				quelle: 'ha'
+			})
+			.returning({ id: batteriewechsel.id });
+		bekannt.set(b.id, am);
+		neu++;
+		melden({ art: 'batterie_gewechselt', daten: { wechsel_id: z.id, name: b.name, zelltyp: b.zelltyp, am, quelle: 'ha' } });
+		console.log(`Pleje: Batteriewechsel ${z.id} ${b.name} am ${am} von Home Assistant erkannt${buchung ? ', in Styr ausgebucht' : ''}${hinweise.length ? `, ${hinweise.join(' ')}` : ''}`);
+	}
+	if (neu) geaendert('batterien');
+	return neu;
+}
+
+/**
+ * Rückgängig: in Styr (Buchung zurück) und in HA (altes Datum), aber nur,
+ * wenn Pleje dort auch sonst schreiben darf. Steht das neue Datum danach
+ * noch in Battery Notes (kein altes bekannt, Schreiben aus, HA weg), bleibt
+ * die Zeile als verworfen stehen, sonst trüge die Übernahme den Wechsel in
+ * fünf Minuten wieder ein.
+ */
+export async function batteriewechsel_loeschen(id: number): Promise<boolean> {
+	// Erst verwerfen: Tippen zwei gleichzeitig, kommt nur einer weiter.
+	const [w] = await db
+		.update(batteriewechsel)
+		.set({ verworfen: true })
+		.where(and(eq(batteriewechsel.id, id), eq(batteriewechsel.verworfen, false)))
+		.returning();
+	if (!w) return false;
+	let in_ha = w.inHa;
+	if (w.inHa && w.vorherAm && (await batterien_melden())) {
+		try {
+			await ha_dienst('battery_notes', 'set_battery_replaced', { ...batterie_ziel(w.haGeraetId), datetime_replaced: `${w.vorherAm}T12:00:00` });
+			in_ha = false;
+			vergessen('ha:');
+		} catch (e) {
+			console.warn('Pleje: Battery Notes nicht zurückgesetzt:', grund(e));
+		}
+	}
+	if (!in_ha) await db.delete(batteriewechsel).where(eq(batteriewechsel.id, id));
+	console.log(`Pleje: Batteriewechsel ${w.id} ${w.name} zurückgenommen, HA ${w.inHa && !in_ha ? `auf ${w.vorherAm}` : 'unverändert'}`);
+	if (w.styrBuchung) {
+		await buchung_zuruecknehmen(w.styrBuchung).catch((e) => console.warn('Pleje: Styr-Buchung nicht zurückgenommen:', grund(e)));
+	}
+	geaendert('batterien');
+	return true;
+}
+
+/** Für die Zahl am Tab und am App-Symbol: überfällig plus diese Woche. */
+export async function zahl_faellig(): Promise<{ jetzt: number; ueberfaellig: number }> {
+	const a = await aufgaben_mit_stand();
+	return {
+		jetzt: a.filter((x) => x.faellig.stand === 'ueberfaellig' || x.faellig.stand === 'woche').length,
+		ueberfaellig: a.filter((x) => x.faellig.stand === 'ueberfaellig').length
+	};
+}

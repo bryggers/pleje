@@ -1,0 +1,114 @@
+<script lang="ts">
+	/**
+	 * Verlauf, die dritte Ansicht in „Fällig“ (bis 2026-12-22 ein Tab): was wann gemacht wurde, nach Monat, neueste
+	 * zuerst; Batteriewechsel stehen mit drin. Oben die Kosten des Jahres.
+	 * Ein Tipp auf eine Pflege öffnet das Gerät.
+	 */
+	import Seite from '#lib/components/Seite.svelte';
+	import Symbol from '#lib/components/Symbol.svelte';
+	import ArtSymbol from '#lib/components/ArtSymbol.svelte';
+	import FaelligAnsicht from '#lib/components/FaelligAnsicht.svelte';
+	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
+	import { heute } from '#lib/faellig';
+	import { euro } from '#lib/geld';
+	import { pfad } from '#lib/pfad';
+
+	let { data } = $props();
+
+	type E = (typeof data.eintraege)[number];
+	const MONAT = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+	const TAG = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+
+	const monate = $derived.by(() => {
+		const m = new Map<string, E[]>();
+		for (const e of data.eintraege) {
+			const k = e.am.slice(0, 7);
+			m.set(k, [...(m.get(k) ?? []), e]);
+		}
+		return [...m.entries()].map(([k, liste]) => ({
+			schluessel: k,
+			titel: MONAT.format(new Date(`${k}-01T00:00:00Z`)),
+			liste,
+			kosten: liste.reduce((s, e) => s + (e.kosten_cent ?? 0), 0)
+		}));
+	});
+
+	const jahr = heute().slice(0, 4);
+	const im_jahr = $derived(data.eintraege.filter((e) => e.am.startsWith(jahr) && e.quelle !== 'uebersprungen'));
+	const kosten_jahr = $derived(im_jahr.reduce((s, e) => s + (e.kosten_cent ?? 0), 0));
+</script>
+
+<svelte:head><title>Verlauf – Pleje</title></svelte:head>
+
+{#snippet inhalt(e: E)}
+	<ArtSymbol schluessel={e.geraet_art} />
+	<div class="inhalt">
+		<div class="haupt">{e.titel}</div>
+		<div class="neben">
+			{[e.quelle === 'uebersprungen' ? 'Übersprungen' : null, e.neben, e.wer, e.kosten_cent ? euro(e.kosten_cent) : null].filter(Boolean).join(' · ')}
+		</div>
+		{#if e.notiz}<div class="notiz">{e.notiz}</div>{/if}
+	</div>
+	<span class="tag">{TAG.format(new Date(`${e.am}T00:00:00Z`))}</span>
+{/snippet}
+
+<Seite titel="Fällig">
+	{#snippet rechts()}<EinstellungenKnopf />{/snippet}
+
+	<FaelligAnsicht ansicht="verlauf" />
+
+	{#if data.eintraege.length === 0}
+		<p class="leer">Noch nichts erledigt. Was hier landet, steht auch beim Gerät.</p>
+	{:else}
+		<p class="jahr">
+			{jahr}: {im_jahr.length === 1 ? 'ein Eintrag' : `${im_jahr.length} Einträge`}{kosten_jahr ? `, zusammen ${euro(kosten_jahr)}` : ''}.
+		</p>
+	{/if}
+
+	{#each monate as m (m.schluessel)}
+		<section class="gruppe" aria-label={m.titel}>
+			<h2 class="kopf">{m.titel} {#if m.kosten}<span class="anzahl">{euro(m.kosten)}</span>{/if}</h2>
+			<ul class="liste" style:--trenner-links="57px">
+				{#each m.liste as e (e.schluessel)}
+					<li>
+						{#if e.geraet_id}
+							<a class="zeile" href={pfad(`/geraete/${e.geraet_id}?von=/faellig/verlauf`)}>
+								{@render inhalt(e)}
+								<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
+							</a>
+						{:else}
+							<div class="zeile">{@render inhalt(e)}</div>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/each}
+</Seite>
+
+<style>
+	.leer {
+		color: var(--text-zweit);
+		text-align: center;
+		padding: var(--raum-5) var(--raum-4);
+	}
+
+	.jahr {
+		margin: calc(-1 * var(--raum-3)) 0 var(--raum-4);
+		color: var(--text-zweit);
+		font-size: var(--unterzeile);
+	}
+
+	.notiz {
+		font-size: var(--unterzeile);
+		margin-top: 2px;
+	}
+
+	.tag {
+		flex: none;
+		align-self: flex-start;
+		font-size: var(--unterzeile);
+		color: var(--text-zweit);
+		font-variant-numeric: tabular-nums;
+	}
+</style>

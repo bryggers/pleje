@@ -1,0 +1,41 @@
+# Änderungsverlauf
+
+Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
+
+- 2026-12-22: **Trennen, während sich eine App anmeldet.** Am Ende kennen sich
+  beide oder keiner. Vorher hielt sich in seltenen Fällen eine Seite noch für
+  verbunden, oder Pleje behielt einen Schlüssel für eine Verbindung, die es nicht
+  mehr gab. Dazu:
+  - Die andere App erfährt vom Trennen immer, auch wenn Pleje die Verbindung
+    gerade neu prüft.
+  - Alarme, die Pleje beim Trennen von Vink noch sammelt, kommen nicht hinterher.
+  - Wird der Schlüssel widerrufen, über den Home Assistant vermittelt, stellt
+    Pleje keinen neuen mehr aus, auch wenn das Anmelden schon läuft.
+- 2026-12-22: **Zweimal unabhängig geprüft, alle Funde behoben.** Jeder mit Test:
+  - Wer entfernt wird, kommt nicht über eigene Einladungen, Passwort-Links,
+    Schlüssel oder eingerichtete Verbindungen zurück. Offene Ereignisströme
+    enden sofort.
+  - Von Sitzungen liegt nur noch der Hash in der Datenbank (angemeldet bleibt,
+    wer es ist), und gescheiterte Abfragen stehen ohne ihre Werte im Log.
+  - Die Bremse zählt Versuche vor dem Prüfen und gilt auch beim Ändern des
+    Passworts.
+  - Verbund: Schlüssel einer App ändern nur die eigene Verbindung, jeder endet mit
+    seiner Herkunft, und Trennen erfahren immer beide. Melden sich beide Apps im
+    selben Moment, bleibt keine mit einem toten Schlüssel zurück.
+  - Schweigt ein Zähler, gilt sein letzter Wert. Erledigen in dieser Zeit zählt
+    richtig, und Alarme in Vink bleiben stehen, bis wirklich etwas behoben ist.
+    Verstummt eine knappe Batterie, bleibt sie leer.
+  - Rückgängig hält: Erkanntes und Batteriewechsel kommen nicht wieder, „Später“
+    gilt danach weiter.
+- 2026-12-22: **0.2.0, erste Fassung für andere.** Pleje entstand für einen
+  einzelnen Haushalt und ist jetzt so weit, dass jeder es betreiben kann:
+  - Anmeldung mit lokalen Konten, OpenID Connect oder über Home Assistant, mit
+    Einladungen und Links zum neuen Passwort.
+  - Aufgaben nach Werten aus Home Assistant und vor anderen Aufgaben in der App
+    anlegen, mit Suche nach dem passenden Wert. Vorlagen für 34 übliche Geräte.
+  - Schnittstelle `/api/v1/` mit Schlüsseln und Ereignisstrom, dazu eine
+    Integration und eine App für Home Assistant.
+  - Verbund mit Styr und Vink: einmal verbinden, beide kennen sich.
+  - Zählerstände und Läufe ohne eigene Zeitreihen-Datenbank.
+  - Abbild und Compose-Datei, die ohne Vorbereitung starten.
+  - Alle Seiten und Blätter hell und dunkel mit axe geprüft, ohne Befund.

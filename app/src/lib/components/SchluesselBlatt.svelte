@@ -1,0 +1,185 @@
+<script lang="ts">
+	/**
+	 * Schlüssel für Home Assistant und eigene Skripte (docs/api.md). Neu
+	 * angelegt steht er genau einmal da, danach nur noch sein Anfang.
+	 * Schlüssel, die der Verbund für Styr ausgestellt hat, gehören zur
+	 * Verbindung und gehen mit ihr.
+	 */
+	import Formblatt from './Formblatt.svelte';
+	import { aktion } from '#lib/aktion';
+	import { kopierer } from '#lib/kopieren.svelte';
+	import type { EinstellungenDaten } from '#lib/einstellungen';
+
+	let {
+		offen,
+		schluessel,
+		adresse,
+		onschliessen,
+		ongeaendert
+	}: {
+		offen: boolean;
+		schluessel: EinstellungenDaten['schluessel'];
+		adresse: string | null;
+		onschliessen: () => void;
+		ongeaendert: () => Promise<unknown>;
+	} = $props();
+
+	let name = $state('');
+	let bereich = $state('haushalt');
+	let neu = $state<{ name: string; klartext: string } | null>(null);
+	let fehler = $state<string | null>(null);
+	let sendet = $state(false);
+	let sicher = $state<string | null>(null);
+	const ablage = kopierer();
+
+	let war_offen = false;
+	$effect(() => {
+		if (offen && !war_offen) {
+			name = schluessel.some((s) => s.name === 'Home Assistant') ? '' : 'Home Assistant';
+			bereich = 'haushalt';
+			neu = null;
+			fehler = null;
+			sicher = null;
+		}
+		war_offen = offen;
+	});
+
+	const tag = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
+	function benutzt(iso: string | null): string {
+		if (!iso) return 'noch nie benutzt';
+		const min = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+		return min < 3 ? 'gerade benutzt' : min < 90 ? `vor ${min} Min. benutzt` : `zuletzt am ${tag.format(new Date(iso))}`;
+	}
+
+	async function anlegen(e: SubmitEvent) {
+		e.preventDefault();
+		if (sendet) return;
+		sendet = true;
+		fehler = null;
+		const r = await aktion<{ name: string; klartext: string }>('/einstellungen?/schluessel_neu', { name, bereich });
+		sendet = false;
+		if (!r.ok) {
+			fehler = r.fehler;
+			return;
+		}
+		neu = r.daten;
+		name = '';
+		await ongeaendert();
+	}
+
+	const APPS: Record<string, string> = { styr: 'Styr', vink: 'Vink' };
+	/** Hat eine andere App ihren Schlüssel über diesen bekommen (Home Assistant hat vermittelt), endet der mit. */
+	const haengt_daran = $derived(sicher ? [...new Set(schluessel.filter((s) => s.ueberId === sicher).map((s) => APPS[s.fuer ?? ''] ?? s.name))] : []);
+
+	async function widerrufen(id: string) {
+		if (sicher !== id) {
+			sicher = id;
+			return;
+		}
+		sicher = null;
+		const r = await aktion('/einstellungen?/schluessel_weg', { id });
+		if (!r.ok) fehler = r.fehler;
+		await ongeaendert();
+	}
+</script>
+
+<Formblatt {offen} titel="Schlüssel" {onschliessen}>
+	{#snippet links()}
+		<button type="button" class="kopfknopf" onclick={onschliessen}>Fertig</button>
+	{/snippet}
+	{#snippet rechts()}
+		<button type="submit" form="schluessel" class="kopfknopf fett" disabled={sendet}>Anlegen</button>
+	{/snippet}
+
+	{#if neu}
+		<h3 class="blatt-kopf">Neu: {neu.name}</h3>
+		<div class="blatt-karte">
+			<p class="blatt-zeile klartext">{neu.klartext}</p>
+			<button type="button" class="blatt-knopfzeile" onclick={() => void ablage.kopieren(neu!.klartext, 'schluessel')} aria-live="polite">
+				{ablage.gerade === 'schluessel' ? 'Kopiert' : 'Schlüssel kopieren'}
+			</button>
+			{#if adresse}
+				<button type="button" class="blatt-knopfzeile" onclick={() => void ablage.kopieren(adresse, 'adresse')} aria-live="polite">
+					{ablage.gerade === 'adresse' ? 'Kopiert' : `Adresse kopieren (${adresse.replace(/^https?:\/\//, '')})`}
+				</button>
+			{/if}
+		</div>
+		<p class="blatt-fussnote">Nur jetzt zu sehen. Pleje speichert ihn nicht im Klartext und kann ihn später nicht mehr zeigen.</p>
+	{/if}
+
+	<form id="schluessel" onsubmit={anlegen} novalidate>
+		<h3 class="blatt-kopf">Neuer Schlüssel</h3>
+		{#if fehler}<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>{/if}
+		<div class="blatt-karte">
+			<label class="blatt-zeile">
+				<span>Name</span>
+				<input class="blatt-feld" type="text" bind:value={name} maxlength="60" placeholder="Wofür?" autocomplete="off" />
+			</label>
+			<label class="blatt-zeile">
+				<span>Darf</span>
+				<select bind:value={bereich}>
+					<option value="haushalt">alles</option>
+					<option value="lesen">nur lesen</option>
+				</select>
+			</label>
+		</div>
+		<p class="blatt-fussnote">Für die Integration in Home Assistant „alles“ wählen. Was darüber erledigt wird, steht mit diesem Namen im Verlauf.</p>
+	</form>
+
+	{#if schluessel.length}
+		<h3 class="blatt-kopf">Vorhanden</h3>
+		<div class="blatt-karte">
+			{#each schluessel as s (s.id)}
+				<div class="blatt-zeile">
+					<span class="wer">
+						<span>{s.name}</span>
+						<span class="klein">{s.anfang}… · {s.bereich === 'lesen' ? 'nur lesen' : 'alles'} · {benutzt(s.zuletztBenutztAm)}</span>
+					</span>
+					{#if s.fuer}
+						<span class="klein">Verbindung</span>
+					{:else}
+						<button type="button" class="rot" onclick={() => void widerrufen(s.id)}>{sicher === s.id ? 'Wirklich?' : 'Widerrufen'}</button>
+					{/if}
+				</div>
+			{/each}
+		</div>
+		{#if haengt_daran.length}
+			<p class="blatt-fussnote blatt-fehler" role="status">
+				Darüber kam auch {haengt_daran.join(' und ')} herein. Danach dort oder hier einmal neu verbinden.
+			</p>
+		{/if}
+	{/if}
+</Formblatt>
+
+<style>
+	.klartext {
+		font-family: ui-monospace, monospace;
+		font-size: var(--unterzeile);
+		word-break: break-all;
+		user-select: all;
+		-webkit-user-select: all;
+	}
+
+	.wer {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.klein {
+		font-size: var(--fussnote);
+		color: var(--text-zweit);
+	}
+
+	.rot {
+		flex: none;
+		min-height: var(--treffflaeche);
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--schwere-kritisch);
+		font: inherit;
+		cursor: pointer;
+	}
+</style>

@@ -1,0 +1,1 @@
+DROP TABLE "styr_zugang" CASCADE;

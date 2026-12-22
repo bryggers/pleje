@@ -1,0 +1,75 @@
+# Für Haushalte mit eigenem Monitoring
+
+Alles hier ist freiwillig. Pleje kommt ohne aus.
+
+## Zahlen aus Pleje
+
+Mit `METRIK_URL` schickt Pleje alle fünf Minuten Zahlen im
+Prometheus-Textformat dorthin, etwa an VictoriaMetrics
+(`http://victoriametrics:8428/api/v1/import/prometheus`):
+
+| Metrik | |
+|---|---|
+| `pleje_aufgaben{stand}` | Aufgaben je Stand (`ueberfaellig`, `woche`, `bald`, `spaeter`, `unbekannt`) |
+| `pleje_aufgabe_ueberfaellig{aufgabe_id,aufgabe,geraet}` | 1 je überfällige wichtige Aufgabe |
+| `pleje_batterien{art}` | `alle`, `leer`, `bald`, `still` |
+| `pleje_batterie_ohne_ersatz{zelltyp}` | Zellen, die für leere Batterien fehlen: weder im Vorrat noch auf der Liste |
+| `pleje_quelle_ok{quelle}` | 1, wenn Home Assistant (`ha`) und Styr (`styr`) zuletzt geantwortet haben |
+| `pleje_metriken_zeitstempel` | Frische dieser Zahlen |
+
+Regeln daraus für vmalert:
+
+```yaml
+groups:
+  - name: pleje
+    rules:
+      - alert: PflegeUeberfaellig
+        expr: last_over_time(pleje_aufgabe_ueberfaellig[15m]) == 1
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.geraet }}: {{ $labels.aufgabe }} ist überfällig"
+      - alert: BatterieOhneErsatz
+        expr: last_over_time(pleje_batterie_ohne_ersatz[15m]) > 0
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.zelltyp }}: {{ $value }} Zellen fehlen"
+      - alert: PlejeMeldetKeineZahlen
+        expr: absent_over_time(pleje_metriken_zeitstempel[20m])
+        for: 10m
+        labels: { severity: warning }
+```
+
+Wer Vink direkt verbindet, braucht die ersten beiden nicht.
+
+## Werte aus VictoriaMetrics
+
+Mit `VM_URL` liest Pleje auch VictoriaMetrics (oder Prometheus):
+
+- **Läufe rückwirkend:** Trägst du nach, dass etwas vor drei Wochen gemacht
+  wurde, kennt Home Assistant den Zählerstand von damals meist nicht mehr,
+  VictoriaMetrics schon.
+- **Zurückgesprungene Zähler** findet Pleje dann auch, wenn es zu dem Zeitpunkt
+  gar nicht lief.
+- **Eigene Abfragen:** Eine Aufgabe kann statt an einer Entität an einer Abfrage
+  hängen: `vm:` vor dem Ausdruck im Feld `entity` der Tabelle `aufgabe`. Bei
+  Läufen steht `$DAUER` für die Zeit seit dem letzten Erledigen, etwa
+  `vm:sum_over_time(pumpe_laeuft[$DAUER:15m]) / 4`. Eine Oberfläche dafür gibt es
+  nicht.
+
+Erwartet werden die Namen, die Home Assistant beim Schreiben im
+InfluxDB-Format vergibt (`<Einheit>_value{entity_id="…"}`).
+
+## Stumme Geräte aus vmalert
+
+Mit `VMALERT_URL` gelten Batteriegeräte als „ohne Lebenszeichen“, für die gerade
+ein Alarm `ZigbeeGeraetStumm` oder `HomematicGeraetStumm` läuft (Label `device`
+= Name des Geräts). Ohne zählt, was Home Assistant als nicht verfügbar meldet.
+
+## Zeile für eine Morgenmeldung
+
+`GET /ha/ueberblick` mit `Authorization: Bearer <UEBERBLICK_SCHLUESSEL>` liefert
+einen fertigen Satz zu Aufgaben, die heute wegen Frost oder Sonne dran sind,
+sonst `keine`. Gedacht für einen REST-Sensor; mit der Integration für Home
+Assistant geht dasselbe über ihre Entitäten.

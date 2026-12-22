@@ -1,0 +1,1 @@
+ALTER TABLE "aufgabe" ADD COLUMN "pv_min_kwh" smallint;

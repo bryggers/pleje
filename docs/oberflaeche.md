@@ -1,0 +1,52 @@
+# Oberfläche
+
+Grundlage sind Apples Human Interface Guidelines, iPhone zuerst, iPad und Mac
+mit Seitenleiste. Rahmen, Blätter und Wischzeile kommen aus
+[Styr](https://github.com/sty-re/styr); wo Pleje abweicht, steht es hier.
+
+## Bereiche
+
+| Tab | Was |
+|---|---|
+| **Fällig** | drei Ansichten (`FaelligAnsicht`): **Fällig** mit Überfällig, Diese Woche, Demnächst (30 Tage), darunter „Bestellen“ (nur, wenn etwas fehlt oder unterwegs ist) und die Kachel Batterien mit dem Einkaufszettel; nichts fällig: „Alles gepflegt“ mit gezeichnetem Haken. **Jahr**: die nächsten zwölf Monate. **Verlauf** (`/faellig/verlauf`): nach Monat, Kosten des Jahres und je Monat, Batteriewechsel stehen mit drin |
+| **Geräte** | nach Raum, mit Suche (`/` springt hinein); je Gerät die nächste Aufgabe und eine Zahl, wenn etwas fällig ist |
+| **Batterien** | Besorgen (Zettel), Ohne Lebenszeichen, Leer oder bald, Alle anderen; Balken mit Prozent |
+| **Material** | „Bestellen“ (Knopf „Bestellt“, dann „Angekommen“), darunter alles andere mit Bestand; ein Tipp öffnet Link, Menge und Bestand; ＋ legt neues an, auf Wunsch gleich an einer Aufgabe ohne Material |
+
+Einstellungen am Profilbild: Konto, Wochenmitteilung, Verbindungen, Schlüssel,
+Personen, Aufkleber. Am iPhone fahren sie als Blatt vom Profilbild herunter, ab
+768 px sind sie eine Seite. Jede Verbindung hat dasselbe Blatt
+(`VerbindungBlatt`): Server und Schlüssel, „Verbinden“ prüft, darunter „So
+geht’s“ mit Link auf die richtige Seite drüben.
+
+**Anfang:** Ohne Geräte zeigt „Fällig“ statt „Alles gepflegt“, womit man beginnt:
+Vorlagen, eigenes Gerät, Home Assistant. Vorlagen (`/geraete/vorlagen`) sind
+eine Liste zum Antippen mit einem Knopf, der die Zahl nennt.
+
+**Aufgabe anlegen** (`AufgabeBlatt`): „Dran“ ist ein Auswahlmenü, kein
+Segment, weil es fünf Rhythmen gibt. Den Wert aus Home Assistant sucht man wie
+in der Suche von iOS: tippen, Treffer mit heutigem Stand antippen.
+
+**In Home Assistant** (Ingress) fehlen Mitteilungen und Abmelden: Beides geht
+dort nicht oder gehört Home Assistant.
+
+## Gesten
+
+- Aufgabe nach links wischen: heute erledigt, Hinweis mit Rückgängig.
+- Auf der Geräteseite eine Aufgabe tippen: Blatt „Erledigt“ mit Datum
+  (darf zurückliegen, nie in der Zukunft), Kosten und Notiz.
+- Batterie nach links wischen: Wechsel heute eingetragen, mit Rückgängig.
+
+## Farbe
+
+Akzent Pflaume wie das Symbol, fest: hell `#6E3B7E` (8,1:1 auf Weiß), dunkel
+`#C49AD6` (7,3:1 auf `#1C1C1E`), als Fläche dunkel `#7D4A8E`. Arten der
+Geräte als farbige Quadrate wie in den iOS-Einstellungen
+(`lib/arten.ts`, `ArtSymbol.svelte`). Überfällig rot, diese Woche
+orange, immer mit Text („seit 6 Tagen“), nie Farbe allein.
+
+## Symbol
+
+`app/static/symbol.svg`: ein Ölkännchen, weiß auf Pflaume.
+PNGs mit `sh werkzeuge/symbol-erzeugen.sh alle`, Startbilder mit
+`python3 werkzeuge/startbilder-erzeugen.py`.

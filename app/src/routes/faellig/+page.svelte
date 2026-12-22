@@ -1,0 +1,246 @@
+<script lang="ts">
+	/**
+	 * Fällig: was jetzt dran ist (Plan, Vorschau „Fällig“). Gruppen
+	 * Überfällig, Diese Woche, Demnächst (30 Tage). Darunter die Kachel
+	 * Bestellen (nur, wenn etwas fehlt oder unterwegs ist; alles Material
+	 * steht im Tab „Material“) und die Kachel
+	 * Batterien mit dem Einkaufszettel. Ist nichts fällig, grüßt die Seite.
+	 *
+	 * Nach links wischen erledigt heute, mit Rückgängig; ein Tipp öffnet
+	 * das Gerät, dort gibt es „Erledigt …“ mit Datum, Kosten und Notiz.
+	 */
+	import { flip } from 'svelte/animate';
+	import { slide } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
+	import Seite from '#lib/components/Seite.svelte';
+	import Symbol from '#lib/components/Symbol.svelte';
+	import ArtSymbol from '#lib/components/ArtSymbol.svelte';
+	import MaterialListe from '#lib/components/MaterialListe.svelte';
+	import AufgabeZeile from '#lib/components/AufgabeZeile.svelte';
+	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
+	import { schnell_erledigen } from '#lib/erledigen';
+	import FaelligAnsicht from '#lib/components/FaelligAnsicht.svelte';
+	import SpaeterBlatt from '#lib/components/SpaeterBlatt.svelte';
+	import { gruss } from '#lib/zeit';
+	import { pfad } from '#lib/pfad';
+
+	let { data } = $props();
+
+	let spaeter = $state<(typeof data.ueberfaellig)[number] | null>(null);
+	let spaeter_offen = $state(false);
+
+	const zahl_jetzt = $derived(data.ueberfaellig.length + data.woche.length);
+	const vorname = $derived((data.benutzer?.anzeigename ?? '').split(' ')[0]);
+	const ruhig = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const gleiten = { duration: ruhig ? 0 : 280, easing: cubicOut };
+
+	const gruppen = $derived([
+		{ titel: 'Überfällig', liste: data.ueberfaellig },
+		{ titel: 'Diese Woche', liste: data.woche },
+		{ titel: 'Demnächst', liste: data.bald }
+	].filter((g) => g.liste.length > 0));
+
+	function zusammenfassung(): string {
+		const teile: string[] = [];
+		if (data.ueberfaellig.length) teile.push(`${data.ueberfaellig.length} überfällig`);
+		if (data.woche.length) teile.push(`${data.woche.length} diese Woche`);
+		if (!teile.length && data.bald.length) teile.push(`${data.bald.length} in den nächsten 30 Tagen`);
+		return teile.join(', ') + '.';
+	}
+
+	const zettel = $derived(data.batterien.zettel.map((z) => (z.n > 1 ? `${z.typ} × ${z.n}` : z.typ)).join(', '));
+</script>
+
+<svelte:head><title>Fällig – Pleje</title></svelte:head>
+
+<Seite titel="Fällig">
+	{#snippet rechts()}<EinstellungenKnopf />{/snippet}
+
+	<FaelligAnsicht />
+
+	{#if data.anfang}
+		<div class="ruhig anfang">
+			<h2>{gruss()}{vorname ? `, ${vorname}` : ''}</h2>
+			<p>Pleje erinnert an alles, was im Haus ab und zu gemacht werden muss. Womit fangen wir an?</p>
+		</div>
+		<section class="gruppe" aria-label="Erste Schritte">
+			<ul class="liste" style:--trenner-links="57px">
+				<li>
+					<a class="zeile" href={pfad('/geraete/vorlagen')}>
+						<ArtSymbol schluessel="spuelmaschine" />
+						<div class="inhalt">
+							<div class="haupt">Aus Vorlagen wählen</div>
+							<div class="neben">Spülmaschine, Rauchmelder, Heizung … mit üblichen Aufgaben</div>
+						</div>
+						<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
+					</a>
+				</li>
+				<li>
+					<a class="zeile" href={pfad('/geraete?neu')}>
+						<ArtSymbol schluessel="werkzeug" />
+						<div class="inhalt">
+							<div class="haupt">Eigenes Gerät anlegen</div>
+							<div class="neben">Name, Raum und was daran zu tun ist</div>
+						</div>
+						<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
+					</a>
+				</li>
+				{#if !data.anfang.ha}
+					<li>
+						<a class="zeile" href={pfad('/einstellungen')}>
+							<ArtSymbol schluessel="funk" />
+							<div class="inhalt">
+								<div class="haupt">Home Assistant verbinden</div>
+								<div class="neben">für Batterien, Zählerstände und Wetter, freiwillig</div>
+							</div>
+							<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
+						</a>
+					</li>
+				{/if}
+			</ul>
+		</section>
+	{:else if zahl_jetzt === 0}
+		<div class="ruhig">
+			<svg class="haken" viewBox="0 0 64 64" aria-hidden="true">
+				<circle cx="32" cy="32" r="29" />
+				<path d="M19 33.5l9 9 18-20" />
+			</svg>
+			<h2>Alles gepflegt</h2>
+			<p>
+				{gruss()}{vorname ? `, ${vorname}` : ''}. Diese Woche ist nichts dran{data.bald.length ? `, demnächst ${data.bald.length === 1 ? 'eine Aufgabe' : `${data.bald.length} Aufgaben`}` : ''}.
+			</p>
+		</div>
+	{:else}
+		<p class="zusammenfassung" role="status">{zusammenfassung()}</p>
+	{/if}
+
+	{#each gruppen as g (g.titel)}
+		<section class="gruppe" aria-label={g.titel} transition:slide={gleiten}>
+			<h2 class="kopf">{g.titel} <span class="anzahl">{g.liste.length}</span></h2>
+			<ul class="liste" style:--trenner-links="57px">
+				{#each g.liste as a (a.id)}
+					<li animate:flip={gleiten} transition:slide={gleiten}>
+						<AufgabeZeile
+							{a}
+							von="/faellig"
+							onerledigen={() => void schnell_erledigen(a)}
+							onspaeter={() => ((spaeter = a), (spaeter_offen = true))}
+						/>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/each}
+
+	{#if data.bestellen.length}
+		<section class="gruppe" aria-label="Bestellen">
+			<h2 class="kopf">Bestellen <span class="anzahl">{data.bestellen.length}</span></h2>
+			<MaterialListe posten={data.bestellen} />
+		</section>
+	{/if}
+
+	{#if data.batterien.ok}
+		<section class="gruppe">
+			<h2 class="kopf">
+				Batterien
+				<span class="anzahl">
+					{[data.batterien.zahl.leer && `${data.batterien.zahl.leer} leer`, data.batterien.zahl.bald && `${data.batterien.zahl.bald} bald`, data.batterien.zahl.still && `${data.batterien.zahl.still} ohne Lebenszeichen`].filter(Boolean).join(' · ') || 'alles voll'}
+				</span>
+			</h2>
+			<ul class="liste" style:--trenner-links="57px">
+				<li>
+					<a class="zeile" href={pfad('/batterien')}>
+						<ArtSymbol schluessel="batterie" />
+						<div class="inhalt">
+							<div class="haupt">{zettel ? `Besorgen: ${zettel}` : 'Kein Ersatz nötig'}</div>
+							<div class="neben">
+								{#if data.batterien.still.length}{data.batterien.still[0]}{data.batterien.still.length > 1 ? ` und ${data.batterien.still.length - 1} weitere` : ''} ohne Lebenszeichen{:else}{data.batterien.zahl.alle} Geräte mit Batterie{/if}
+							</div>
+						</div>
+						<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
+					</a>
+				</li>
+			</ul>
+		</section>
+	{/if}
+
+	{#if data.ohne_wert > 0}
+		<p class="fussnote">
+			{data.ohne_wert === 1 ? 'Eine Aufgabe hat' : `${data.ohne_wert} Aufgaben haben`} noch keinen Wert aus Home Assistant. Sie stehen bei den
+			<a href={pfad('/geraete')}>Geräten</a>.
+		</p>
+	{/if}
+</Seite>
+
+<SpaeterBlatt aufgabe={spaeter} offen={spaeter_offen} onschliessen={() => (spaeter_offen = false)} />
+
+<style>
+	.zusammenfassung {
+		margin: calc(-1 * var(--raum-2)) 0 var(--raum-4);
+		color: var(--text-zweit);
+		font-size: var(--unterzeile);
+	}
+
+	.fussnote {
+		font-size: var(--fussnote);
+		color: var(--text-zweit);
+		padding: 0 var(--raum-4);
+	}
+
+	.ruhig {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+		gap: var(--raum-2);
+		padding: var(--raum-6) var(--raum-4) var(--raum-5);
+	}
+
+	.ruhig h2 {
+		font-size: var(--titel-2);
+		font-weight: 700;
+		margin-top: var(--raum-2);
+	}
+
+	.ruhig p {
+		color: var(--text-zweit);
+		font-size: var(--hinweis);
+	}
+
+	.haken {
+		width: 72px;
+		height: 72px;
+		fill: none;
+		stroke: var(--akzent);
+		stroke-width: 3.5;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.haken circle {
+		stroke-dasharray: 183;
+		stroke-dashoffset: 183;
+		animation: zeichnen 0.7s cubic-bezier(0.65, 0, 0.35, 1) 0.1s forwards;
+	}
+
+	.haken path {
+		stroke-width: 4.5;
+		stroke-dasharray: 48;
+		stroke-dashoffset: 48;
+		animation: zeichnen 0.4s cubic-bezier(0.65, 0, 0.35, 1) 0.65s forwards;
+	}
+
+	@keyframes zeichnen {
+		to {
+			stroke-dashoffset: 0;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.haken circle,
+		.haken path {
+			animation: none;
+			stroke-dashoffset: 0;
+		}
+	}
+</style>

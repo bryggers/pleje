@@ -1,0 +1,1 @@
+ALTER TABLE "aufgabe" ADD COLUMN "wetter" text;

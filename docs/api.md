@@ -1,0 +1,180 @@
+# Schnittstelle von Pleje
+
+`/api/v1/` ist die versionierte JSON-Schnittstelle für die
+Home-Assistant-Integration, für Styr und für eigene Skripte. Aufbau und
+Schreibweise wie in Styr: deutsche Feldnamen, Tage als `JJJJ-MM-TT`, Fehler
+als `{"fehler": "…"}`.
+
+## Anmeldung
+
+`Authorization: Bearer pleje_…`. Schlüssel gibt es unter **Einstellungen ›
+Schlüssel**; Pleje speichert nur den SHA-256 und zeigt den Schlüssel einmal.
+
+| Bereich | Erlaubt |
+|---|---|
+| `haushalt` | alles unter `/api/v1/` |
+| `lesen` | nur `GET` |
+
+- Ohne gültigen Schlüssel **401**, mit zu wenig Rechten **403**.
+- Ein Schlüssel öffnet nur `/api/`, keine Seite. Eine angemeldete Sitzung darf
+  `/api/v1/` ebenfalls benutzen.
+- Falsche Eingaben **400**, Unbekanntes **404**, „geht gerade nicht“ **409**.
+
+## Überblick
+
+**`GET /api/v1/info`**
+
+```json
+{ "app": "pleje", "version": "0.2.0", "instanz_id": "uuid", "haushalt_name": null,
+  "link": "https://pleje.example.net", "ha_pfad": null, "bereich": "haushalt",
+  "funktionen": { "home_assistant": true, "styr": true, "vink": false, "web_push": true, "metriken": false, "oidc": false } }
+```
+
+`link` ist die Adresse für Browser oder `null` (nur über Home Assistant
+erreichbar). `ha_pfad` ist die Seite in Home Assistant, wenn Pleje dort als App
+läuft (`/app/<slug>`), sonst `null`. `bereich` ist, was der benutzte Schlüssel darf
+(`null` bei einer Sitzung). `funktionen` sagt, was eingerichtet ist, nicht ob es gerade
+antwortet.
+
+**`GET /api/v1/heute`**
+
+```json
+{ "heute": "2026-12-22",
+  "zahlen": { "ueberfaellig": 1, "woche": 2, "bald": 4, "spaeter": 50, "unbekannt": 1, "jetzt": 3 },
+  "wichtig_ueberfaellig": 0,
+  "aufgaben": [ "… Aufgaben mit Stand ueberfaellig oder woche, dringend zuerst" ],
+  "naechste": { "…": "die nächste Aufgabe mit Termin, oder null" },
+  "batterien": { "bekannt": true, "alle": 43, "leer": 0, "bald": 2, "still": 3 },
+  "material": { "bestellen": 1, "unterwegs": 0 } }
+```
+
+`jetzt` = `ueberfaellig` + `woche`. `batterien.bekannt` ist falsch, wenn Home
+Assistant nicht verbunden ist oder nicht antwortet; die Zahlen sind dann 0.
+
+## Aufgaben
+
+Eine Aufgabe:
+
+```json
+{ "id": 9, "titel": "Filter tauschen", "art": "intervall", "wichtig": true,
+  "geraet": { "id": 6, "name": "Lüftung", "art": "luft" }, "raum": "Hauswirtschaft",
+  "stand": "spaeter", "faellig_am": "2027-04-25", "tage": 124,
+  "text": "25. April 2027", "rhythmus": "halbjährlich",
+  "letzte": null, "verschoben": false, "notiz": null,
+  "material": { "id": 1, "name": "Filterset", "menge": 1, "bestand": null, "unterwegs": 0, "fehlt": 1 },
+  "anleitung": { "schritte": ["Deckel öffnen"], "teilenummer": null, "url": null },
+  "auslassbar": true, "pfad": "/geraete/6" }
+```
+
+| Feld | Werte |
+|---|---|
+| `art` | `intervall`, `saison`, `zaehler`, `laeufe`, `vorlauf` |
+| `stand` | `ueberfaellig`, `woche` (in sieben Tagen oder jetzt dran), `bald` (30 Tage), `spaeter`, `unbekannt` (kein Wert aus Home Assistant) |
+| `faellig_am`, `tage` | `null` bei Aufgaben nach Zähler oder Läufen; `tage` negativ = überfällig |
+| `text` | fertig zum Anzeigen: „seit 6 Tagen“, „noch 34 Getränke“ |
+| `letzte` | Tag des letzten Erledigens oder `null` |
+| `material`, `raum`, `notiz` | dürfen `null` sein |
+
+- **`GET /api/v1/aufgaben`** (`?stand=ueberfaellig,woche`) → `{ "heute", "aufgaben": [Aufgabe] }`, dringend zuerst.
+- **`GET /api/v1/aufgaben/{id}`** → `{ "aufgabe": Aufgabe }`
+- **`POST /api/v1/aufgaben/{id}/erledigen`** mit `{ "am"?, "notiz"?, "kosten"?, "ausbuchen"? }`, alles freiwillig. `am` nie in der Zukunft, `kosten` in Euro als Zahl, `ausbuchen` (Standard `true`) zieht Material ab.
+  → `{ "erledigt_id": 7, "titel", "am", "naechste": { "stand", "faellig_am", "tage", "text" }, "material": "1 × Filter abgezogen." }`
+- **`POST /api/v1/aufgaben/{id}/verschieben`** mit `{ "bis": "2026-12-30" }`, `null` hebt es auf → `{ "aufgabe": Aufgabe }`
+- **`POST /api/v1/aufgaben/{id}/auslassen`** → `{ "erledigt_id": 8, "aufgabe": Aufgabe }`; **409**, wenn `auslassbar` falsch ist.
+- **`DELETE /api/v1/erledigt/{id}`** nimmt ein Erledigen (oder Auslassen) zurück → `{ "id": 7, "zurueckgenommen": true }`
+- **`GET /api/v1/erledigt`** (`?tage=7`, 1 bis 3650) → `{ "eintraege": [ { "id": 7, "art": "erledigt", "aufgabe_id": 9, "am", "titel", "geraet", "geraet_id", "notiz", "kosten": 38.9, "quelle": "hand", "wer": "Anna" } ] }`, neueste zuerst.
+  `wer` ist bei Erledigungen über einen Schlüssel dessen Name, etwa „Home Assistant“.
+  `art` ist `erledigt` oder `batterie` (dann `aufgabe_id: null`), `quelle` ist `hand`, `ha` (von Home Assistant erkannt) oder `uebersprungen`.
+- **`GET /api/v1/kalender`** (`?von=&bis=`, höchstens 400 Tage) → `{ "von", "bis", "eintraege": [ { "id": "9-2027-04-25", "aufgabe_id": 9, "datum", "titel", "geraet", "raum", "art": "faellig", "wichtig", "beschreibung" } ] }`.
+  Künftige Termine fortgeschrieben (`faellig`), Vergangenes als `erledigt`. Überfälliges steht auf heute. Zähler und Läufe haben keinen Tag und fehlen.
+- **`GET /api/v1/geraete`** → `{ "geraete": [ { "id", "name", "art", "raum", "aufgaben": 5, "faellig": 1, "naechste": { "id", "titel", "stand", "faellig_am", "text" }, "pfad" } ] }`
+
+## Batterien
+
+- **`GET /api/v1/batterien`** →
+  `{ "bekannt": true, "styr": true, "zahlen": { "alle", "leer", "bald", "still" }, "batterien": [ { "id": "…", "name", "stand": 7, "zelltyp": "CR2032", "anzahl": 1, "gewechselt_am", "leer", "bald", "still", "still_seit_tagen", "vorrat": 4, "auf_der_liste": false } ], "zettel": [ { "typ": "CR2032", "menge": 2, "vorrat": 1, "fehlt": 1, "auf_der_liste": false } ] }`.
+  `vorrat` zählt die Zellen dieses Typs in Styr und ist `null` ohne Styr.
+- **`POST /api/v1/batterien/gewechselt`** mit `{ "id", "am"? }` → `{ "wechsel_id": 3, "name", "hinweise": [] }`
+- **`DELETE /api/v1/batteriewechsel/{id}`** → `{ "id": 3, "zurueckgenommen": true }`
+- **`POST /api/v1/batterien/auf-die-liste`** setzt fehlende Zellen in Styr auf die Einkaufsliste → `{ "eingetragen": [ { "typ", "menge" } ] }`; **409** ohne Styr.
+
+## Material
+
+- **`GET /api/v1/material`** → `{ "material": [ { "id", "name", "bestand", "fehlt": 1, "unterwegs": [ { "id", "menge", "bestellt_am" } ], "aufgaben": [ { "titel", "geraet" } ], "teilenummer", "url" } ] }`, Fehlendes zuerst. `bestand: null` = noch nicht gezählt.
+- **`PATCH /api/v1/material/{id}`** mit `{ "bestand": 3 }` → `{ "id", "name", "bestand" }`
+- **`POST /api/v1/material/{id}/bestellen`** mit `{ "menge": 1 }` → `{ "bestellung_id": 4 }`
+- **`POST /api/v1/bestellungen/{id}/angekommen`** → `{ "id": 4, "angekommen": true }`
+
+## Ereignisse
+
+**`GET /api/v1/ereignisse`**: Server-Sent Events, alle 25 Sekunden
+`: herzschlag`.
+
+| Ereignis | Nutzlast | Wann |
+|---|---|---|
+| `pflege` | `{}` | Aufgaben, Geräte oder Erledigtes haben sich geändert |
+| `batterien` | `{}` | Wechsel eingetragen oder zurückgenommen |
+| `material` | `{}` | Bestand oder Bestellung geändert |
+| `verbund` | `{}` | eine Verbindung zu Home Assistant, Styr oder Vink ist dazugekommen, weg oder geändert |
+| `aufgabe_faellig` | `{aufgabe_id, titel, geraet, raum, stand, wichtig, faellig_am, text}` | eine Aufgabe wird `woche` oder `ueberfaellig` |
+| `aufgabe_erledigt` | `{erledigt_id, aufgabe_id, titel, geraet, am, quelle, wer}` | erledigt, von Hand oder von Home Assistant erkannt |
+| `batterie_gewechselt` | `{wechsel_id, name, zelltyp, am, quelle}` | Wechsel eingetragen |
+
+Nach dem Verbinden einmal alles neu laden: Verpasstes wird nicht nachgereicht.
+
+## Verbund
+
+Damit sich zwei Apps gegenseitig kennen, genügt eine Eingabe. Die eine meldet
+sich mit einem gültigen Schlüssel (Bereich `haushalt`) bei der anderen und
+stellt ihr dabei einen eigenen aus. Styr und Vink sprechen dasselbe Protokoll.
+
+**`POST /api/v1/verbund`**
+
+```json
+{ "app": "styr", "url": "https://styr.example.net", "schluessel": "styr_…",
+  "link": "https://styr.example.net" }
+```
+
+| Feld | |
+|---|---|
+| `app` | `styr`, `vink` oder `home_assistant` (in Styr und Vink entsprechend `pleje`) |
+| `url`, `schluessel` | wie der Server die andere App erreicht |
+| `link` | Adresse für Browser, freiwillig |
+| `brauche_schluessel` | `true`: Der Absender hat sich mit einem geliehenen Schlüssel angemeldet. Die Antwort enthält einen eigenen für ihn (`schluessel`) |
+| `leihweise` | `true`: `schluessel` gehört jemand anderem, Home Assistant vermittelt. Pleje meldet sich damit bei der App an und lässt sich einen eigenen geben (`brauche_schluessel`) |
+| `deine_url` | nur mit `leihweise`: unter welcher Adresse der Absender Pleje erreicht. Pleje nennt sie der App als seine |
+| `ersetzen` | `true`: eine andere, schon verbundene Instanz ablösen |
+| `melden` | nur `vink`: ob Pleje seine Alarme dorthin meldet. Ohne Angabe bleibt es, wie es ist, anfangs an |
+
+Pleje fragt unter `url` nach und speichert nur, wenn dort die richtige App
+antwortet → `{ "app": "pleje", "instanz_id", "version", "link", "ha_pfad", "gegenseitig": true }`.
+`gegenseitig` sagt, ob die andere App Pleje jetzt auch kennt. **409**, wenn
+schon eine andere Instanz verbunden ist. **422**, wenn unter `url` nicht die
+richtige App antwortet. Auf `brauche_schluessel` folgt nie ein Rückruf, sonst
+riefen sich zwei Apps im Kreis.
+
+Was ein Schlüssel hier darf:
+
+- Den der Verbund für eine App ausgestellt hat, spricht nur für sie. Für eine
+  andere: **403**.
+- Jeder, der im Verbund entsteht, hängt an der Person oder dem Schlüssel, über
+  den verbunden wurde: Wer die Adresse bestimmt oder die Antwort bekommt, kennt
+  ihn. Endet die Herkunft, endet er auch, und Pleje meldet sich dort nicht von
+  selbst neu an.
+- Ein abgelöster gilt weiter, bis die App den neuen benutzt (`/api/v1/info`
+  zählt nicht dazu). Kommt eine Antwort nicht an oder melden sich beide im selben
+  Moment, bleibt so niemand mit einem toten Schlüssel zurück.
+
+- **`GET /api/v1/verbund`** → `{ "home_assistant": { "stand", "url", "gegenseitig" }, "styr": {…}, "vink": {…, "melden": true } }`; `stand` ist `verbunden`, `aus` oder `fehler`.
+- **`DELETE /api/v1/verbund/{app}`** trennt. Pleje trennt erst bei sich und sagt dann der anderen App Bescheid, außer der Aufruf kam mit deren eigenem Schlüssel. Ist der inzwischen abgelöst, galt das Trennen der Verbindung davor und ändert nichts.
+
+## Alarme an Vink
+
+Ist Vink verbunden, schickt Pleje alle fünf Minuten und nach jeder Änderung den
+ganzen Stand: `PUT {vink}/api/v1/alarme` mit `{ "alarme": [ … ] }`. Was fehlt,
+gilt als behoben. Der Schlüssel in Vink braucht dafür nur den Bereich `melden`.
+
+| Alarm | Labels | Wann |
+|---|---|---|
+| `PflegeUeberfaellig` | `severity`, `quelle: "pleje"`, `aufgabe_id` | eine wichtige Aufgabe ist überfällig |
+| `BatterieOhneErsatz` | `severity`, `quelle: "pleje"`, `zelltyp` | leere Batterie, und weder Zellen im Vorrat noch ein Eintrag auf der Einkaufsliste (nur mit Styr) |

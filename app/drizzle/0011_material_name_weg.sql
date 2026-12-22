@@ -1,0 +1,1 @@
+ALTER TABLE "aufgabe" DROP COLUMN "material_name";

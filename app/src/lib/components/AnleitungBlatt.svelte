@@ -1,0 +1,272 @@
+<script lang="ts">
+	/**
+	 * Anleitung einer Aufgabe: ansehen und bearbeiten. Text sichert
+	 * „Sichern“, Fotos werden sofort gesichert.
+	 */
+	import { invalidate } from '$app/navigation';
+	import Formblatt from './Formblatt.svelte';
+	import { aktion } from '#lib/aktion';
+	import { FOTOS_MAX, hat_anleitung, schritte, type Anleitung } from '#lib/anleitung';
+	import { verkleinern } from '#lib/foto';
+	import { pfad } from '#lib/pfad';
+
+	let {
+		offen,
+		aufgabe,
+		onschliessen
+	}: {
+		offen: boolean;
+		aufgabe: { id: number; titel: string; geraet: { name: string }; anleitung: Anleitung } | null;
+		onschliessen: () => void;
+	} = $props();
+
+	let bearbeiten = $state(false);
+	let text = $state('');
+	let teilenummer = $state('');
+	let url = $state('');
+	let fehler = $state<string | null>(null);
+	let sendet = $state(false);
+	let gross = $state<number | null>(null);
+	let sicher = $state<number | null>(null);
+
+	// Jedes Öffnen beginnt beim Ansehen, ohne Anleitung gleich beim Bearbeiten.
+	let war_offen = false;
+	$effect(() => {
+		if (offen && !war_offen && aufgabe) {
+			fehler = null;
+			gross = null;
+			sicher = null;
+			if (hat_anleitung(aufgabe.anleitung)) bearbeiten = false;
+			else anfangen();
+		}
+		war_offen = offen;
+	});
+
+	function anfangen() {
+		if (!aufgabe) return;
+		text = aufgabe.anleitung.schritte ?? '';
+		teilenummer = aufgabe.anleitung.teilenummer ?? '';
+		url = aufgabe.anleitung.url ?? '';
+		fehler = null;
+		bearbeiten = true;
+	}
+
+	async function senden(ziel: string, felder: Record<string, string | Blob>) {
+		sendet = true;
+		fehler = null;
+		const r = await aktion(ziel, felder);
+		if (r.ok) await invalidate('app:pflege');
+		else fehler = r.fehler;
+		sendet = false;
+		return r.ok;
+	}
+
+	async function sichern(e: SubmitEvent) {
+		e.preventDefault();
+		if (!aufgabe || sendet) return;
+		if (await senden('/faellig?/anleitung', { aufgabe: String(aufgabe.id), schritte: text, teilenummer, url })) bearbeiten = false;
+	}
+
+	async function foto_neu(e: Event) {
+		const feld = e.currentTarget as HTMLInputElement;
+		const datei = feld.files?.[0];
+		feld.value = '';
+		if (!aufgabe || !datei || sendet) return;
+		sendet = true;
+		const klein = await verkleinern(datei);
+		if (!klein) {
+			fehler = 'Dieses Foto lässt sich nicht lesen.';
+			sendet = false;
+			return;
+		}
+		await senden('/faellig?/foto', { aufgabe: String(aufgabe.id), foto: klein });
+	}
+
+	async function foto_weg(id: number) {
+		if (sicher !== id) {
+			sicher = id;
+			return;
+		}
+		sicher = null;
+		await senden('/faellig?/foto_weg', { foto: String(id) });
+	}
+</script>
+
+<Formblatt {offen} titel="Anleitung" {onschliessen}>
+	{#snippet links()}
+		<button type="button" class="kopfknopf" onclick={onschliessen}>{bearbeiten ? 'Abbrechen' : 'Fertig'}</button>
+	{/snippet}
+	{#snippet rechts()}
+		{#if bearbeiten}
+			<button type="submit" form="anleitung" class="kopfknopf fett" disabled={sendet}>Sichern</button>
+		{/if}
+	{/snippet}
+
+	{#if aufgabe}
+		{@const a = aufgabe.anleitung}
+		<p class="blatt-fussnote worum">{aufgabe.titel} · {aufgabe.geraet.name}</p>
+		{#if fehler}<p class="blatt-fussnote blatt-fehler" aria-live="polite">{fehler}</p>{/if}
+
+		{#if bearbeiten}
+			<form id="anleitung" onsubmit={sichern} novalidate>
+				<h3 class="blatt-kopf">Schritte</h3>
+				<div class="blatt-karte">
+					<label class="blatt-zeile block">
+						<span class="nur-vorlesen">Schritte</span>
+						<textarea class="blatt-feld links" rows="7" bind:value={text} placeholder="Anlage ausschalten"></textarea>
+					</label>
+				</div>
+				<p class="blatt-fussnote">Eine Zeile je Schritt.</p>
+				<h3 class="blatt-kopf">Material</h3>
+				<div class="blatt-karte">
+					<label class="blatt-zeile">
+						<span>Teilenummer</span>
+						<input class="blatt-feld" type="text" bind:value={teilenummer} autocomplete="off" />
+					</label>
+					<label class="blatt-zeile">
+						<span>Link</span>
+						<input class="blatt-feld" type="url" bind:value={url} placeholder="https://" autocomplete="off" />
+					</label>
+				</div>
+			</form>
+		{:else}
+			{#if a.schritte}
+				<div class="blatt-karte">
+					<ol class="schritte">
+						{#each schritte(a.schritte) as s, i (i)}<li>{s}</li>{/each}
+					</ol>
+				</div>
+			{/if}
+			{#if a.teilenummer || a.url}
+				<h3 class="blatt-kopf">Material</h3>
+				<div class="blatt-karte">
+					{#if a.teilenummer}
+						<div class="blatt-zeile"><span>Teilenummer</span><span class="wert">{a.teilenummer}</span></div>
+					{/if}
+					{#if a.url}
+						<a class="blatt-zeile" href={a.url} target="_blank" rel="noopener noreferrer external"><span>Bezugsquelle</span><span class="auf">Öffnen ↗</span></a>
+					{/if}
+				</div>
+			{/if}
+		{/if}
+
+		{#if bearbeiten || a.fotos.length}
+			<h3 class="blatt-kopf">Fotos</h3>
+			<div class="blatt-karte">
+				{#if a.fotos.length}
+					<div class="fotos">
+						{#each a.fotos as id, i (id)}
+							<figure class:gross={gross === id}>
+								<button type="button" class="bild" onclick={() => (gross = gross === id ? null : id)} aria-label="Foto {i + 1} {gross === id ? 'kleiner' : 'größer'}">
+									<img src={pfad(`/foto/${id}`)} alt="Foto {i + 1} zur Anleitung" />
+								</button>
+								{#if bearbeiten}
+									<button type="button" class="weg blatt-rot" disabled={sendet} onclick={() => foto_weg(id)}>
+										{sicher === id ? 'Wirklich?' : 'Entfernen'}
+									</button>
+								{/if}
+							</figure>
+						{/each}
+					</div>
+				{/if}
+				{#if bearbeiten && a.fotos.length < FOTOS_MAX}
+					<label class="blatt-zeile neu">
+						<span>{sendet ? 'Sichert …' : 'Foto aufnehmen oder wählen'}</span>
+						<span class="wert">{a.fotos.length} von {FOTOS_MAX}</span>
+						<input class="nur-vorlesen" type="file" accept="image/*" onchange={foto_neu} disabled={sendet} />
+					</label>
+				{/if}
+			</div>
+			{#if bearbeiten}<p class="blatt-fussnote">Fotos werden sofort gesichert.</p>{/if}
+		{/if}
+
+		{#if !bearbeiten}
+			<div class="blatt-karte">
+				<button type="button" class="blatt-knopfzeile" onclick={anfangen}>Anleitung bearbeiten</button>
+			</div>
+		{/if}
+	{/if}
+</Formblatt>
+
+<style>
+	.worum {
+		margin-top: 0;
+	}
+
+	textarea {
+		width: 100%;
+		resize: vertical;
+		font: inherit;
+	}
+
+	.schritte {
+		margin: 0;
+		padding: var(--raum-3) var(--raum-4) var(--raum-3) calc(var(--raum-4) + 1.4em);
+	}
+
+	.schritte li {
+		padding: 3px 0;
+	}
+
+	.wert {
+		color: var(--text-zweit);
+		user-select: text;
+		-webkit-user-select: text;
+	}
+
+	a.blatt-zeile {
+		color: var(--text);
+		text-decoration: none;
+	}
+
+	.auf,
+	.neu > span:first-child {
+		color: var(--akzent);
+	}
+
+	.fotos {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--raum-3);
+		padding: var(--raum-3);
+	}
+
+	figure {
+		margin: 0;
+		width: calc((100% - 2 * var(--raum-3)) / 3);
+		text-align: center;
+	}
+
+	figure.gross {
+		width: 100%;
+		order: -1;
+	}
+
+	.bild {
+		display: block;
+		width: 100%;
+		padding: 0;
+		border: 0;
+		background: none;
+	}
+
+	img {
+		display: block;
+		width: 100%;
+		aspect-ratio: 4 / 3;
+		object-fit: cover;
+		border-radius: 8px;
+	}
+
+	.gross img {
+		aspect-ratio: auto;
+	}
+
+	.weg {
+		border: 0;
+		background: none;
+		min-height: var(--treffflaeche);
+		font: inherit;
+		font-size: var(--fussnote);
+	}
+</style>

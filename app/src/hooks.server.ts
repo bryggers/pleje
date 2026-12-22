@@ -1,0 +1,171 @@
+import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
+import { json, redirect } from '@sveltejs/kit';
+import { dev } from '$app/env';
+import { SCHEIN_BENUTZER } from '$app/env/private';
+import { SITZUNGS_COOKIE, benutzer_nach_namen, benutzer_uebernehmen, sitzung_pruefen, sitzungs_cookie_setzen } from '#lib/server/auth';
+import { anmeldung_konfig } from '#lib/server/anmeldung_konfig';
+import { abgleich_wenn_faellig, alle_wenn_faellig } from '#lib/server/abgleich';
+import { schluessel_aufloesen } from '#lib/server/api_schluessel';
+import { erkennen } from '#lib/server/erkennen';
+import { alle_stroeme_schliessen } from '#lib/server/ereignisse';
+import {
+	antwort_fuer_ingress,
+	csrf_erlaubt,
+	ha_benutzer_lesen,
+	ha_benutzer_zulassen,
+	ingress_konfig,
+	ingress_pfad_pruefen,
+	ist_vertraute_ip,
+	peer_ip_lesen,
+	pfad_mit_basis
+} from '#lib/server/ingress';
+import { fuers_log, grund } from '#lib/server/log';
+import { batterien_uebernehmen } from '#lib/server/pflege';
+import { metriken_starten } from '#lib/server/metriken';
+import { staende_nachziehen } from '#lib/server/staende';
+import { verbund_nachholen } from '#lib/server/verbund';
+import { alarme_melden, vink_starten } from '#lib/server/vink';
+import { faellige_melden } from '#lib/server/waechter';
+import { woche_starten } from '#lib/server/woche';
+
+const MINUTE = 60_000;
+
+/** Regelmäßig im Hintergrund; ein Fehler steht im Log und hält nichts auf. */
+function regelmaessig(was: string, lauf: () => Promise<unknown>, abstand: number, erster = 20_000) {
+	const tun = () => void lauf().catch((e) => console.warn(`Pleje: ${was} fehlgeschlagen:`, grund(e)));
+	setTimeout(tun, erster).unref();
+	setInterval(tun, abstand).unref();
+}
+
+export const init: ServerInit = () => {
+	// Wirft mit einer Anleitung, wenn niemand hineinkäme.
+	const anmeldung = anmeldung_konfig();
+	const ingress = ingress_konfig();
+	console.log(
+		`Pleje: Anmeldung ${[anmeldung.lokal && 'mit lokalen Konten', anmeldung.oidc && `über ${anmeldung.oidc.name} (${anmeldung.oidc.issuer})`, ingress.aktiv && 'über Home Assistant'].filter(Boolean).join(' und ')}.`
+	);
+	// Manche Pakete von Node bringen nur Englisch mit, dann hieße es „December“.
+	if (new Intl.DateTimeFormat('de-DE', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 11, 1))) !== 'Dezember') {
+		console.warn('Pleje: Diesem Node fehlen die deutschen Sprachdaten (ICU). Monate und Tage erscheinen auf Englisch.');
+	}
+	regelmaessig('Erkennen', erkennen, 60 * MINUTE);
+	regelmaessig('Zählerstände lesen', staende_nachziehen, 5 * MINUTE);
+	regelmaessig('Batteriewechsel übernehmen', batterien_uebernehmen, 5 * MINUTE);
+	regelmaessig('Fälliges melden', () => faellige_melden(), 5 * MINUTE, 30_000);
+	regelmaessig('Alarme an Vink melden', () => alarme_melden(), 5 * MINUTE, 35_000);
+	regelmaessig('Anmelden bei Styr und Vink', verbund_nachholen, 24 * 60 * MINUTE, 15_000);
+	vink_starten();
+	metriken_starten();
+	woche_starten();
+	// Offene Ereignisströme sofort schließen, sonst wartet der Server beim Beenden auf sie.
+	process.once('SIGTERM', alle_stroeme_schliessen);
+	process.once('SIGINT', alle_stroeme_schliessen);
+};
+
+/** Was niemand abgefangen hat. Ohne die Werte der Abfrage (lib/server/log.ts). */
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+	// Der Weg, nicht der Pfad: In dem stünden die Token aus /einladung/… und /passwort/….
+	if (kind === 'unknown') console.error(`Pleje: ${event.request.method} ${event.route.id ?? '?'}: ${fuers_log(error)}`);
+};
+
+/** Wege, die ohne Anmeldung erreichbar sein müssen. */
+const offen = [
+	'/anmelden',
+	'/abmelden',
+	'/abgemeldet',
+	'/einrichten',
+	'/einladung',
+	'/passwort',
+	'/gesundheit',
+	// Prüft seinen eigenen Schlüssel.
+	'/ha/ueberblick',
+	'/manifest.webmanifest',
+	// SvelteKit liefert den Service Worker unter diesem Namen aus.
+	'/service-worker.js'
+];
+
+export const handle: Handle = async ({ event, resolve }) => {
+	/*
+	 * Home Assistant Ingress (lib/server/ingress.ts): Nur wenn HA_INGRESS=an
+	 * UND die Gegenstelle in HA_INGRESS_VERTRAUT steht, gelten X-Ingress-Path
+	 * und X-Remote-User-*. Sonst bleiben alle diese Köpfe unbeachtet.
+	 */
+	const ingress = ingress_konfig();
+	const vertraut = ingress.aktiv && ist_vertraute_ip(peer_ip_lesen(event), ingress.vertraut);
+	const basis = vertraut ? ingress_pfad_pruefen(event.request.headers.get('x-ingress-path')) : '';
+	const ha_nutzer = vertraut ? ha_benutzer_lesen(event.request.headers) : null;
+	event.locals.ingressPfad = basis;
+
+	// Ersetzt die statische Prüfung von SvelteKit (vite.config.ts), damit Formulare auch hinter Ingress gehen.
+	if (!csrf_erlaubt(event.request, event.url, vertraut, basis)) {
+		return json({ fehler: 'Diese Anfrage kommt von einer fremden Seite.' }, { status: 403 });
+	}
+
+	const pfad = event.url.pathname;
+	// `/__data.json` nimmt SvelteKit vorher vom Pfad ab; daran erkennt man den Seitenwechsel also nicht.
+	const aktion_oder_daten = event.request.headers.get('x-sveltekit-action') === 'true' || event.isDataRequest;
+	const fertigen = (antwort: Response) => (basis ? antwort_fuer_ingress(antwort, basis, aktion_oder_daten) : antwort);
+
+	/*
+	 * Schnittstelle (docs/api.md): Ein Schlüssel öffnet nur `/api/`, keine
+	 * Seite, und mit Bereich `lesen` nur GET. Ohne Schlüssel gilt dort wie
+	 * überall die Sitzung.
+	 */
+	const ist_api = pfad.startsWith('/api/');
+	const bearer = ist_api ? event.request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i) : null;
+	if (bearer) {
+		const s = await schluessel_aufloesen(bearer[1], { probe: pfad === '/api/v1/info' });
+		if (!s) return json({ fehler: 'Dieser Schlüssel gilt nicht (mehr).' }, { status: 401 });
+		if (s.bereich === 'lesen' && event.request.method !== 'GET' && event.request.method !== 'HEAD') {
+			return json({ fehler: 'Dieser Schlüssel darf nur lesen.' }, { status: 403 });
+		}
+		event.locals.schluessel = s;
+		return fertigen(await resolve(event));
+	}
+
+	const sitzungs_id = event.cookies.get(SITZUNGS_COOKIE);
+	if (dev && SCHEIN_BENUTZER) {
+		// Lokal (npm run dev): angemeldet ohne Anmeldung. Im gebauten
+		// Server ist `dev` falsch, dort greift das nie.
+		event.locals.benutzer =
+			(await benutzer_nach_namen(SCHEIN_BENUTZER)) ??
+			(await benutzer_uebernehmen({
+				sub: `schein:${SCHEIN_BENUTZER}`,
+				benutzername: SCHEIN_BENUTZER,
+				anzeigename: SCHEIN_BENUTZER.charAt(0).toUpperCase() + SCHEIN_BENUTZER.slice(1),
+				email: null,
+				bild_url: null
+			}));
+	} else if (sitzungs_id) {
+		const ergebnis = await sitzung_pruefen(sitzungs_id);
+		if (ergebnis) {
+			event.locals.benutzer = ergebnis.benutzer;
+			// Profilbild und Name vom Anbieter, einmal am Tag im Hintergrund.
+			abgleich_wenn_faellig(ergebnis.benutzer);
+			alle_wenn_faellig();
+			// Rollierende Verlängerung: wer die App benutzt, bleibt drin.
+			if (ergebnis.verlaengert_bis) sitzungs_cookie_setzen(event.cookies, event.url, sitzungs_id);
+		} else {
+			event.cookies.delete(SITZUNGS_COOKIE, { path: '/' });
+		}
+	}
+
+	if (!event.locals.benutzer && ha_nutzer) {
+		const einladung = event.cookies.get('pleje_einladung') ?? null;
+		const b = await ha_benutzer_zulassen(ha_nutzer, einladung, ingress);
+		if (b) {
+			event.locals.benutzer = b;
+			if (einladung) event.cookies.delete('pleje_einladung', { path: '/' });
+		}
+	}
+
+	const ist_offen = offen.some((o) => pfad === o || pfad.startsWith(`${o}/`));
+	if (!event.locals.benutzer && !ist_offen) {
+		// Programme und Formular-Aktionen bekommen 401 statt einer Umleitung.
+		if (ist_api) return json({ fehler: 'Bitte mit einem Schlüssel aus Pleje › Einstellungen › Schlüssel.' }, { status: 401 });
+		if (event.request.headers.get('x-sveltekit-action')) return json({ fehler: 'Nicht angemeldet.' }, { status: 401 });
+		redirect(303, pfad_mit_basis(basis, `/anmelden?weiter=${encodeURIComponent(pfad + event.url.search)}`));
+	}
+
+	return fertigen(await resolve(event));
+};

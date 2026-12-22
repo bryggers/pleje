@@ -1,0 +1,23 @@
+import type { Benutzer } from '#lib/server/db/schema';
+import type { Treffer } from '#lib/server/api_schluessel';
+
+declare global {
+	namespace App {
+		interface Locals {
+			benutzer?: Benutzer;
+			/** Anfrage mit einem Schlüssel statt einer Sitzung (`/api/v1/`). */
+			schluessel?: Treffer;
+			/** `/api/hassio_ingress/<token>` hinter Home Assistant Ingress, sonst leer. */
+			ingressPfad?: string;
+		}
+		interface Error {
+			message: string;
+		}
+		interface PageState {
+			/** Einstellungsblatt offen (flaches Routing, EinstellungenBlatt.svelte). */
+			einstellungen?: boolean;
+		}
+	}
+}
+
+export {};

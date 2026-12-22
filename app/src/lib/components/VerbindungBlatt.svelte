@@ -1,0 +1,217 @@
+<script lang="ts">
+	/**
+	 * Verbindung zu Home Assistant, Styr oder Vink: Adresse und Schlüssel,
+	 * „Verbinden“ prüft und sichert nur, wenn die Gegenseite antwortet. Der
+	 * gesicherte Schlüssel kommt nie zurück in den Browser. Darunter die
+	 * Anleitung, wie man an den Schlüssel kommt; ausführlich steht sie in
+	 * docs/verbindungen.md.
+	 *
+	 * Die Namen der Menüs sind wörtlich aus den Oberflächen von Home
+	 * Assistant (2026-12, deutsch), Styr und Vink übernommen.
+	 */
+	import Formblatt from './Formblatt.svelte';
+	import HaOptionen from './HaOptionen.svelte';
+	import Schalter from './Schalter.svelte';
+	import { aktion } from '#lib/aktion';
+	import { hinweis_zeigen } from '#lib/hinweis.svelte';
+	import { adresse_glatt, type Dienst } from '#lib/zugang';
+
+	let {
+		dienst,
+		offen,
+		url,
+		gegenseitig,
+		meldet,
+		fest,
+		onschliessen,
+		ongeaendert
+	}: { dienst: Dienst; offen: boolean; url: string | null; gegenseitig: boolean; meldet: boolean; fest: boolean; onschliessen: () => void; ongeaendert: () => Promise<unknown> } = $props();
+
+	const DIENSTE = {
+		ha: { name: 'Home Assistant', schluessel: 'Token', beispiel: 'https://homeassistant.example.net', muster: 'eyJ…', seite: '/profile/security', wo: 'Seite „Sicherheit“' },
+		styr: { name: 'Styr', schluessel: 'Schlüssel', beispiel: 'https://styr.example.net', muster: 'styr_…', seite: '/einstellungen/kurzbefehle', wo: 'Seite „Kurzbefehle“' },
+		vink: { name: 'Vink', schluessel: 'Schlüssel', beispiel: 'https://vink.example.net', muster: 'vink_…', seite: '/einstellungen/schluessel', wo: 'Seite „Schlüssel“' }
+	} as const;
+	const d = $derived(DIENSTE[dienst]);
+
+	let adresse = $state('');
+	let schluessel = $state('');
+	let fehler = $state<string | null>(null);
+	let sendet = $state(false);
+	let sicher = $state(false);
+
+	/** Führt direkt auf die richtige Seite drüben, sobald die Adresse steht. */
+	const ziel = $derived.by(() => {
+		const a = adresse_glatt(adresse);
+		return a ? a + d.seite : null;
+	});
+
+	let war_offen = false;
+	$effect(() => {
+		if (offen && !war_offen) {
+			adresse = url ?? '';
+			schluessel = '';
+			fehler = null;
+			sicher = false;
+		}
+		war_offen = offen;
+	});
+
+	async function senden(was: 'verbinden' | 'trennen', felder: Record<string, string>) {
+		if (sendet) return;
+		sendet = true;
+		fehler = null;
+		const r = await aktion<{ gegenseitig?: boolean; grund?: string | null }>(`/einstellungen?/${dienst}_${was}`, felder);
+		if (r.ok) {
+			await ongeaendert();
+			onschliessen();
+			if (r.daten.gegenseitig) hinweis_zeigen({ text: `Verbunden. ${d.name} kennt Pleje jetzt auch.` });
+			else if (r.daten.grund) hinweis_zeigen({ text: `Verbunden, nur in eine Richtung: ${r.daten.grund}` });
+		} else fehler = r.fehler;
+		sendet = false;
+	}
+
+	function verbinden(e: SubmitEvent) {
+		e.preventDefault();
+		void senden('verbinden', { url: adresse, schluessel });
+	}
+
+	/** Nur Vink. Schaltet sofort; scheitert es, springt der Schalter zurück. */
+	let melden_neu = $state(0);
+	async function melden_schalten(an: boolean) {
+		const r = await aktion('/einstellungen?/vink_melden', { an: an ? 'an' : 'aus' });
+		if (!r.ok) {
+			fehler = r.fehler;
+			melden_neu++;
+		}
+		await ongeaendert();
+	}
+
+	function trennen() {
+		if (!sicher) sicher = true;
+		else void senden('trennen', {});
+	}
+</script>
+
+<Formblatt {offen} titel={d.name} {onschliessen}>
+	{#snippet links()}
+		<button type="button" class="kopfknopf" onclick={onschliessen}>{fest ? 'Fertig' : 'Abbrechen'}</button>
+	{/snippet}
+	{#snippet rechts()}
+		{#if !fest}<button type="submit" form="verbindung-{dienst}" class="kopfknopf fett" disabled={sendet}>{sendet ? 'Prüft …' : 'Verbinden'}</button>{/if}
+	{/snippet}
+
+	{#if fest}
+		<p class="blatt-fussnote">Pleje läuft als App in Home Assistant und ist von selbst verbunden. Hier gibt es nichts einzutragen.</p>
+		{#if offen}<HaOptionen />{/if}
+	{:else}
+	<form id="verbindung-{dienst}" onsubmit={verbinden} novalidate>
+		<div class="blatt-karte">
+			<label class="blatt-zeile">
+				<span>Server</span>
+				<input
+					class="blatt-feld"
+					type="url"
+					inputmode="url"
+					bind:value={adresse}
+					placeholder={d.beispiel}
+					autocapitalize="none"
+					autocorrect="off"
+					spellcheck="false"
+					autocomplete="off"
+				/>
+			</label>
+			<label class="blatt-zeile">
+				<span>{d.schluessel}</span>
+				<input class="blatt-feld" type="password" bind:value={schluessel} placeholder={url ? 'unverändert' : d.muster} autocomplete="off" />
+			</label>
+		</div>
+		<p class="blatt-fussnote" class:blatt-fehler={!!fehler} aria-live="polite">
+			{fehler ?? '„Verbinden“ prüft beides und sichert erst, wenn es passt.'}
+		</p>
+
+		{#if url && dienst === 'ha' && offen}<HaOptionen />{/if}
+		{#if url && dienst === 'vink'}
+			<div class="blatt-karte">
+				{#key melden_neu}<Schalter text="Überfälliges melden" checked={meldet} onchange={(an) => void melden_schalten(an)} />{/key}
+			</div>
+			<p class="blatt-fussnote">
+				Wichtige Aufgaben, die überfällig sind, und leere Batterien ohne Ersatz werden in Vink zu Alarmen. Ausschalten, wenn sie dort schon
+				auf anderem Weg ankommen, etwa über Alertmanager.
+			</p>
+		{/if}
+
+		<h3 class="blatt-kopf">So geht’s</h3>
+		<div class="blatt-karte">
+			<ol class="anleitung">
+				{#if dienst === 'ha'}
+					<li>Oben die Adresse eintragen, unter der du Home Assistant öffnest.</li>
+					<li>In Home Assistant das Menü öffnen, ganz unten auf deinen Namen tippen, dann oben auf <strong>Sicherheit</strong>.</li>
+					<li>Ganz unten bei <strong>Langlebige Zugriffstoken</strong> auf <strong>Token erstellen</strong>, als Name „Pleje“.</li>
+					<li>Den Token kopieren und oben einsetzen. Home Assistant zeigt ihn nur dieses eine Mal.</li>
+					<li>Auf <strong>Verbinden</strong> tippen.</li>
+				{:else if dienst === 'vink'}
+					<li>Oben die Adresse eintragen, unter der du Vink öffnest.</li>
+					<li>In Vink auf dein Profilbild tippen, dann auf <strong>Schlüssel</strong>.</li>
+					<li><strong>Neuer Schlüssel …</strong>, als Zweck <strong>Pleje</strong>, dann <strong>Anlegen</strong>. Kopieren, Vink zeigt ihn nur dieses eine Mal.</li>
+					<li>Oben einsetzen und auf <strong>Verbinden</strong> tippen.</li>
+				{:else}
+					<li>Oben die Adresse eintragen, unter der du Styr öffnest.</li>
+					<li>In Styr auf dein Profilbild tippen, dann auf <strong>Siri und Kurzbefehle</strong>.</li>
+					<li><strong>Neuer Schlüssel …</strong>, als Name „Pleje“, als Bereich <strong>Haushalt (API v1)</strong>, dann <strong>Anlegen</strong>.</li>
+					<li><strong>Schlüssel kopieren</strong> und oben einsetzen. Styr zeigt ihn nur dieses eine Mal.</li>
+					<li>Auf <strong>Verbinden</strong> tippen.</li>
+				{/if}
+			</ol>
+			{#if ziel}
+				<a class="blatt-zeile" href={ziel} target="_blank" rel="noopener noreferrer external"><span>{d.wo}</span><span class="auf">Öffnen ↗</span></a>
+			{/if}
+		</div>
+		<p class="blatt-fussnote">
+			{#if dienst === 'ha'}
+				Am besten als eigener Benutzer für Pleje ohne Administratorrechte: Ein Token darf alles, was sein Benutzer darf. Für Batterien
+				braucht Home Assistant die Integration Battery Notes.
+			{:else if dienst === 'vink'}
+				{gegenseitig ? 'Vink kennt Pleje auch: Am Alarm stehen Zelltyp und Vorrat, und Erledigtes lässt sich dort abhaken.' : 'Einmal genügt: Pleje meldet sich dabei auch bei Vink an.'}
+				Ein Schlüssel, der nur melden darf, geht auch, dann bleibt es bei der einen Richtung.
+			{:else}
+				{gegenseitig ? 'Styr kennt Pleje auch und zeigt auf „Heute“, was fällig ist.' : 'Einmal genügt: Pleje meldet sich dabei auch bei Styr an, dort musst du nichts eintragen.'}
+				Mit dem Bereich „Nur Einkaufsliste“ geht es nicht, Pleje braucht auch den Vorrat.
+			{/if}
+		</p>
+
+		{#if url}
+			<div class="blatt-karte">
+				<button type="button" class="blatt-knopfzeile blatt-rot" disabled={sendet} onclick={trennen}>
+					{sicher ? 'Wirklich trennen?' : 'Verbindung trennen'}
+				</button>
+			</div>
+		{/if}
+	</form>
+	{/if}
+</Formblatt>
+
+<style>
+	.anleitung {
+		margin: 0;
+		padding: var(--raum-3) var(--raum-4) var(--raum-3) calc(var(--raum-4) + 1.4em);
+		display: grid;
+		gap: var(--raum-2);
+	}
+
+	.anleitung li::marker {
+		color: var(--text-zweit);
+		font-variant-numeric: tabular-nums;
+	}
+
+	a.blatt-zeile {
+		color: var(--text);
+		text-decoration: none;
+	}
+
+	.auf {
+		flex: none;
+		white-space: nowrap;
+		color: var(--akzent);
+	}
+</style>
