@@ -2,6 +2,11 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-22: **`/metrics` für Prometheus.** Dieselben Zahlen, die Pleje an
+  `METRIK_URL` schickt, holt sich Prometheus jetzt auch selbst ab, mit einem
+  Schlüssel, der nur lesen darf ([monitoring.md](monitoring.md)). Pleje rechnet
+  dafür höchstens einmal je Minute, egal wie oft gefragt wird. Auf beiden Wegen
+  steht jetzt dabei, was jede Zahl bedeutet.
 - 2026-12-22: **Trennen, während sich eine App anmeldet.** Am Ende kennen sich
   beide oder keiner. Vorher hielt sich in seltenen Fällen eine Seite noch für
   verbunden, oder Pleje behielt einen Schlüssel für eine Verbindung, die es nicht

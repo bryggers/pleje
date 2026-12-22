@@ -55,6 +55,52 @@ describe('Einlass', () => {
 	});
 });
 
+describe('/metrics für Prometheus', () => {
+	const lesen = async () => (await schluessel_anlegen({ name: 'Prometheus', bereich: 'lesen' })).klartext;
+
+	it('ohne Schlüssel 401 statt der Anmeldeseite, auch mit Sitzung', async () => {
+		const [b] = await db.insert(benutzer).values({ benutzername: 'anna', anzeigename: 'Anna Beispiel' }).returning();
+		const { id } = await sitzung_anlegen(b.id);
+		for (const o of [{}, { token: 'pleje_' + 'x'.repeat(32) }, { cookies: { pleje_sitzung: id } }]) {
+			const r = await rufen('GET', '/metrics', o);
+			expect([r.status, typeof r.daten.fehler]).toEqual([401, 'string']);
+		}
+		expect((await rufen('GET', '/metrics')).kopf.get('www-authenticate')).toBe('Bearer');
+	});
+	it('mit „nur lesen“ die Zahlen als Text, schreiben geht nicht', async () => {
+		const g = await geraet_neu('USV');
+		await aufgabe_neu(g.id, { titel: 'Akku tauschen', startAm: '2020-01-01', wichtig: true });
+		const key = await lesen();
+		const r = await rufen('GET', '/metrics', { token: key });
+		expect([r.status, r.kopf.get('content-type')]).toEqual([200, 'text/plain; version=0.0.4; charset=utf-8']);
+		const text = await r.antwort.text();
+		expect(text).toContain('# TYPE pleje_aufgaben gauge\npleje_aufgaben{stand="ueberfaellig"} 1\n');
+		expect(text).toContain('aufgabe="Akku tauschen",geraet="USV"} 1\n');
+		expect((await rufen('POST', '/metrics', { token: key, body: {} })).status).toBe(403);
+		expect((await rufen('GET', '/metrics', { token })).status).toBe(200);
+	});
+	it('fragt Home Assistant höchstens einmal je Minute', async () => {
+		const { rufe } = welt({ states: { 'sensor.probe': '1' } });
+		await db.insert(zugang).values({ dienst: 'ha', url: HA, schluessel: TOKEN });
+		const key = await lesen();
+		const zustaende = () => rufe.filter((r) => r.url.endsWith('/api/states')).length;
+		vi.useFakeTimers({ toFake: ['Date'] });
+		try {
+			await rufen('GET', '/metrics', { token: key });
+			const erstes = zustaende();
+			expect(erstes).toBeGreaterThan(0);
+			vi.setSystemTime(Date.now() + 45_000);
+			await rufen('GET', '/metrics', { token: key });
+			expect(zustaende()).toBe(erstes);
+			vi.setSystemTime(Date.now() + 20_000);
+			await rufen('GET', '/metrics', { token: key });
+			expect(zustaende()).toBeGreaterThan(erstes);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});
+
 describe('Aufgaben', () => {
 	it('info: feste Kennung, was eingerichtet ist', async () => {
 		const a = (await rufen('GET', '/api/v1/info', { token })).daten;

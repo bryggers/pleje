@@ -172,7 +172,7 @@ export const variables = defineEnvVars({
 	},
 	VMALERT_URL: { description: 'vmalert: Alarme für stumme Funkgeräte werden zu „ohne Lebenszeichen“. Leer = nur, was Home Assistant als nicht verfügbar meldet.', schema: adresse },
 	METRIK_URL: {
-		description: 'Zahlen alle fünf Minuten im Prometheus-Textformat dorthin schicken, z. B. http://victoriametrics:8428/api/v1/import/prometheus. Leer = aus.',
+		description: 'Zahlen alle fünf Minuten im Prometheus-Textformat dorthin schicken, z. B. http://victoriametrics:8428/api/v1/import/prometheus. Leer = aus. Dieselben Zahlen holt sich Prometheus unter /metrics.',
 		schema: freiwillig
 	},
 	PAPERLESS_URL: { description: 'Paperless für die Links auf Belege, z. B. https://paperless.example.net. Leer = kein Link.', schema: adresse },

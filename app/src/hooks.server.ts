@@ -107,12 +107,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const fertigen = (antwort: Response) => (basis ? antwort_fuer_ingress(antwort, basis, aktion_oder_daten) : antwort);
 
 	/*
-	 * Schnittstelle (docs/api.md): Ein Schlüssel öffnet nur `/api/`, keine
-	 * Seite, und mit Bereich `lesen` nur GET. Ohne Schlüssel gilt dort wie
-	 * überall die Sitzung.
+	 * Schnittstelle (docs/api.md): Ein Schlüssel öffnet nur `/api/` und
+	 * `/metrics`, keine Seite, und mit Bereich `lesen` nur GET. Ohne Schlüssel
+	 * gilt unter `/api/` wie überall die Sitzung.
 	 */
 	const ist_api = pfad.startsWith('/api/');
-	const bearer = ist_api ? event.request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i) : null;
+	const ist_metrics = pfad === '/metrics';
+	const bearer = ist_api || ist_metrics ? event.request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i) : null;
 	if (bearer) {
 		const s = await schluessel_aufloesen(bearer[1], { probe: pfad === '/api/v1/info' });
 		if (!s) return json({ fehler: 'Dieser Schlüssel gilt nicht (mehr).' }, { status: 401 });
@@ -122,6 +123,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 		event.locals.schluessel = s;
 		return fertigen(await resolve(event));
 	}
+	// Prometheus soll merken, dass der Schlüssel fehlt, und nicht die Anmeldeseite lesen.
+	if (ist_metrics) return json({ fehler: 'Schlüssel fehlt (Authorization: Bearer …).' }, { status: 401, headers: { 'www-authenticate': 'Bearer' } });
 
 	const sitzungs_id = event.cookies.get(SITZUNGS_COOKIE);
 	if (dev && SCHEIN_BENUTZER) {

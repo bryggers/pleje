@@ -4,9 +4,28 @@ Alles hier ist freiwillig. Pleje kommt ohne aus.
 
 ## Zahlen aus Pleje
 
-Mit `METRIK_URL` schickt Pleje alle fünf Minuten Zahlen im
+Es gibt zwei Wege. Einer genügt, mit beiden steht alles doppelt da.
+
+**Pleje schickt sie.** Mit `METRIK_URL` gehen sie alle fünf Minuten im
 Prometheus-Textformat dorthin, etwa an VictoriaMetrics
-(`http://victoriametrics:8428/api/v1/import/prometheus`):
+(`http://victoriametrics:8428/api/v1/import/prometheus`). Leer heißt aus.
+
+**Prometheus holt sie ab**, unter `/metrics`. Dafür in Pleje unter
+**Einstellungen › Schlüssel** einen Schlüssel anlegen, der nur lesen darf:
+
+```yaml
+scrape_configs:
+  - job_name: pleje
+    scheme: https
+    authorization:
+      credentials: pleje_…
+    static_configs:
+      - targets: ['pleje.example.net']
+```
+
+Im selben Docker-Netz geht auch `pleje:3000` mit `scheme: http`. Ohne Schlüssel
+kommt nichts heraus, denn in den Zahlen stehen Namen von Aufgaben und Geräten.
+Pleje rechnet höchstens einmal je Minute neu, öfter abholen bringt nichts.
 
 | Metrik | |
 |---|---|
@@ -17,7 +36,7 @@ Prometheus-Textformat dorthin, etwa an VictoriaMetrics
 | `pleje_quelle_ok{quelle}` | 1, wenn Home Assistant (`ha`) und Styr (`styr`) zuletzt geantwortet haben |
 | `pleje_metriken_zeitstempel` | Frische dieser Zahlen |
 
-Regeln daraus für vmalert:
+Regeln daraus für vmalert oder Prometheus:
 
 ```yaml
 groups:

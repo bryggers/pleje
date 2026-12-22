@@ -12,12 +12,12 @@ Schlüssel**; Pleje speichert nur den SHA-256 und zeigt den Schlüssel einmal.
 
 | Bereich | Erlaubt |
 |---|---|
-| `haushalt` | alles unter `/api/v1/` |
-| `lesen` | nur `GET` |
+| `haushalt` | alles unter `/api/v1/`, `GET /metrics` |
+| `lesen` | nur `GET`, auch `/metrics` |
 
 - Ohne gültigen Schlüssel **401**, mit zu wenig Rechten **403**.
-- Ein Schlüssel öffnet nur `/api/`, keine Seite. Eine angemeldete Sitzung darf
-  `/api/v1/` ebenfalls benutzen.
+- Ein Schlüssel öffnet nur `/api/` und `/metrics`, keine Seite. Eine angemeldete
+  Sitzung darf `/api/v1/` ebenfalls benutzen, `/metrics` nicht.
 - Falsche Eingaben **400**, Unbekanntes **404**, „geht gerade nicht“ **409**.
 
 ## Überblick
@@ -167,6 +167,11 @@ Was ein Schlüssel hier darf:
 
 - **`GET /api/v1/verbund`** → `{ "home_assistant": { "stand", "url", "gegenseitig" }, "styr": {…}, "vink": {…, "melden": true } }`; `stand` ist `verbunden`, `aus` oder `fehler`.
 - **`DELETE /api/v1/verbund/{app}`** trennt. Pleje trennt erst bei sich und sagt dann der anderen App Bescheid, außer der Aufruf kam mit deren eigenem Schlüssel. Ist der inzwischen abgelöst, galt das Trennen der Verbindung davor und ändert nichts.
+
+## Zahlen für Prometheus
+
+**`GET /metrics`** liefert die Zahlen aus [monitoring.md](monitoring.md) im
+Textformat von Prometheus. Pleje rechnet sie höchstens einmal je Minute neu.
 
 ## Alarme an Vink
 

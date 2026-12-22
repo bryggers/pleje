@@ -1,8 +1,8 @@
 /**
- * Schlüssel für `/api/v1/` (docs/api.md), Muster aus Styr. Im Klartext
- * erscheint einer genau einmal, beim Anlegen; gespeichert ist der SHA-256
- * (bei 192 Bit Zufall genügt das). Ein Schlüssel öffnet nur `/api/`, keine
- * Seite (hooks.server.ts).
+ * Schlüssel für `/api/v1/` und `/metrics` (docs/api.md), Muster aus Styr. Im
+ * Klartext erscheint einer genau einmal, beim Anlegen; gespeichert ist der
+ * SHA-256 (bei 192 Bit Zufall genügt das). Eine Seite öffnet ein Schlüssel nie
+ * (hooks.server.ts).
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { and, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm';

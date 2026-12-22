@@ -26,8 +26,8 @@ export async function aufgabe_neu(geraetId: number, werte: Partial<typeof aufgab
 }
 
 type Modul = Record<string, unknown>;
-/** Alle Wege unter `/api/`, wie SvelteKit sie findet: `[id]` wird ein Parameter. */
-const wege = Object.entries(import.meta.glob<Modul>('../src/routes/{api,ha}/**/+server.ts')).map(([datei, laden]) => {
+/** Alle Wege für Programme, wie SvelteKit sie findet: `[id]` wird ein Parameter. */
+const wege = Object.entries(import.meta.glob<Modul>('../src/routes/{api,ha,metrics}/**/+server.ts')).map(([datei, laden]) => {
 	const namen: string[] = [];
 	const muster = datei
 		.replace('../src/routes', '')

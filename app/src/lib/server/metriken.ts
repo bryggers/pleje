@@ -1,8 +1,14 @@
 /**
- * Zahlen nach VictoriaMetrics, alle fünf Minuten (Muster aus Vink). Daraus
- * werden die Alarme `BatterieOhneErsatz` und `PflegeUeberfaellig`
- * (docs/verbindungen.md). Ohne vmalert meldet Pleje dasselbe direkt an Vink
- * (vink.ts), dann nicht beides einschalten. Aus, wenn METRIK_URL leer ist.
+ * Zahlen über Pleje im Textformat von Prometheus (Muster aus Vink). Zwei Wege,
+ * einer genügt, sonst steht alles doppelt da:
+ *
+ * - Pleje schickt sie alle fünf Minuten an `METRIK_URL` (VictoriaMetrics nimmt
+ *   das so). Aus, wenn METRIK_URL leer ist.
+ * - Prometheus holt sie unter `/metrics` ab, mit Schlüssel (hooks.server.ts).
+ *
+ * Daraus werden die Alarme `BatterieOhneErsatz` und `PflegeUeberfaellig`
+ * (docs/monitoring.md). Ohne vmalert oder Prometheus meldet Pleje dasselbe
+ * direkt an Vink (vink.ts), dann nicht beides einschalten.
  *
  * pleje_aufgaben{stand}                          Aufgaben je Stand
  * pleje_aufgabe_ueberfaellig{aufgabe,geraet}     1 je überfällige *wichtige* Aufgabe
@@ -17,7 +23,18 @@
  */
 import { METRIK_URL } from '$app/env/private';
 import { aufgaben_mit_stand, batterien_mit_stand, type AufgabeMitStand, type BatterieMitStand } from './pflege';
+import { gemerkt } from './abruf';
 import { grund } from './log';
+
+/** Für `# HELP`. Alles sind Momentwerte (`gauge`). */
+const HILFE = {
+	pleje_aufgaben: 'Aufgaben je Stand',
+	pleje_aufgabe_ueberfaellig: '1 je überfällige wichtige Aufgabe',
+	pleje_quelle_ok: '1, wenn Home Assistant (ha) und Styr (styr) zuletzt geantwortet haben',
+	pleje_batterien: 'Batterien: alle, leere, bald leere und stille',
+	pleje_batterie_ohne_ersatz: 'Zellen, die für leere Batterien fehlen, weder im Vorrat noch auf der Liste',
+	pleje_metriken_zeitstempel: 'Wann diese Zahlen entstanden, in Sekunden seit 1970'
+};
 
 /** Label-Wert für das Prometheus-Textformat. */
 const wert = (s: string) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, ' ');
@@ -61,13 +78,35 @@ export function zeilen(aufgaben: AufgabeMitStand[], b: Awaited<ReturnType<typeof
 	return z;
 }
 
+/** Der fertige Text: vor den Werten einer Metrik einmal, was sie ist. */
+export function als_text(werte: string[]): string {
+	let zuletzt = '';
+	const z = werte.flatMap((w) => {
+		const name = w.slice(0, w.search(/[{ ]/)) as keyof typeof HILFE;
+		if (name === zuletzt) return [w];
+		zuletzt = name;
+		return [`# HELP ${name} ${HILFE[name]}`, `# TYPE ${name} gauge`, w];
+	});
+	return z.join('\n') + '\n';
+}
+
+async function metriken_text(): Promise<string> {
+	const [aufgaben, b] = await Promise.all([aufgaben_mit_stand(), batterien_mit_stand()]);
+	return als_text(zeilen(aufgaben, b, Math.floor(Date.now() / 1000)));
+}
+
+/**
+ * Für `/metrics`. Prometheus fragt gern alle 15 Sekunden, und hinter den
+ * Zahlen stehen Home Assistant und Styr. Deshalb höchstens einmal je Minute neu.
+ */
+export const metriken_abholen = () => gemerkt('metriken', metriken_text, 60_000);
+
 async function schicken() {
 	if (!METRIK_URL) return;
 	try {
-		const [aufgaben, b] = await Promise.all([aufgaben_mit_stand(), batterien_mit_stand()]);
 		const antwort = await fetch(METRIK_URL, {
 			method: 'POST',
-			body: zeilen(aufgaben, b, Math.floor(Date.now() / 1000)).join('\n') + '\n',
+			body: await metriken_text(),
 			signal: AbortSignal.timeout(10_000)
 		});
 		if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);

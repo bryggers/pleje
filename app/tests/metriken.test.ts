@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('$app/env/private', () => ({}));
 vi.mock('#lib/server/db', () => ({ db: {} }));
-const { ohne_ersatz, zeilen } = await import('#lib/server/metriken');
+const { als_text, ohne_ersatz, zeilen } = await import('#lib/server/metriken');
 
 const leer = (zelltyp: string, anzahl = 1) => ({ leer: true, zelltyp, anzahl });
 
@@ -20,6 +20,37 @@ describe('Batterie ohne Ersatz', () => {
 	});
 	it('ohne Styr keine Aussage', () => {
 		expect(ohne_ersatz([leer('AAA')], null)).toBeNull();
+	});
+});
+
+describe('Text für Prometheus', () => {
+	it('je Metrik einmal Beschreibung und Art, direkt vor ihren Werten', () => {
+		const b = {
+			ok: true,
+			styr: true,
+			liste: [leer('AAA', 2), leer('CR2032')],
+			zettel: [],
+			lager: [],
+			zahl: { alle: 5, leer: 2, bald: 1, still: 0 },
+			alter_mittel_monate: null
+		};
+		const a = (id: number) => ({ id, titel: `Aufgabe ${id}`, wichtig: true, faellig: { stand: 'ueberfaellig' }, geraet: { name: 'USV' } });
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		const text = als_text(zeilen([a(1), a(2)] as any, b as any, 100));
+		expect(text.endsWith('pleje_metriken_zeitstempel 100\n')).toBe(true);
+		expect(text).not.toContain('undefined');
+		let gerade = '';
+		const gesehen: string[] = [];
+		for (const z of text.trimEnd().split('\n')) {
+			const kopf = z.match(/^# (HELP|TYPE) (\w+) (.+)$/);
+			if (kopf?.[1] === 'HELP') {
+				gerade = kopf[2];
+				gesehen.push(gerade);
+			} else if (kopf) expect([kopf[2], kopf[3]]).toEqual([gerade, 'gauge']);
+			else expect(z).toMatch(new RegExp(`^${gerade}(\\{(\\w+="[^"]*",?)+\\})? \\d+$`));
+		}
+		// Jede genau einmal: Zerrissene Gruppen nimmt Prometheus nicht an.
+		expect(gesehen).toEqual(['pleje_aufgaben', 'pleje_aufgabe_ueberfaellig', 'pleje_quelle_ok', 'pleje_batterien', 'pleje_batterie_ohne_ersatz', 'pleje_metriken_zeitstempel']);
 	});
 });
 
