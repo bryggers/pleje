@@ -566,14 +566,19 @@ export type BatterieMitStand = Batterie & {
  *
  * Wann Home Assistant den Stand bekam, genügt dafür nicht allein: Das springt
  * mit jedem Neustart, und wer abends wechselt, was mittags knapp wurde, hat
- * denselben Tag. Deshalb gilt ein knapper Stand auch dann als der alte,
- * außer das Gerät hat seit dem Wechsel schon etwas Höheres gemeldet. Das tut
- * es immer, wenn Home Assistant den Wechsel am Anstieg erkannt hat.
+ * denselben Tag. Ein knapper Stand gilt deshalb auch dann noch drei Tage als
+ * der alte. Danach hätte sich die neue gemeldet, und der Eintrag war wohl
+ * falsch. Hat das Gerät seit dem Wechsel schon etwas Höheres gemeldet, gilt
+ * sein Stand sofort. Das hat es immer, wenn Home Assistant den Wechsel am
+ * Anstieg erkannt hat.
  */
+const ALTER_STAND_TAGE = 14;
+const UNSICHERER_STAND_TAGE = 3;
 export function noch_die_alte(b: Pick<Batterie, 'stand' | 'stand_seit' | 'hoch_am'>, wechsel: { am: string; eingetragen: Date | null }, h: string): boolean {
-	if (tage_zwischen(wechsel.am, h) > 14) return false;
+	const her = tage_zwischen(wechsel.am, h);
+	if (her > ALTER_STAND_TAGE) return false;
 	if (b.stand === null || (b.stand_seit !== null && b.stand_seit.slice(0, 10) < wechsel.am)) return true;
-	if (b.stand > BALD_AB) return false;
+	if (b.stand > BALD_AB || her > UNSICHERER_STAND_TAGE) return false;
 	// Seit Pleje sie kennt, war sie immer knapp: Wer von Hand einträgt, hat wirklich gewechselt. Was Home Assistant erkannt haben will, war dann ein Messfehler.
 	if (!b.hoch_am) return wechsel.eingetragen !== null;
 	const hoch = new Date(b.hoch_am);

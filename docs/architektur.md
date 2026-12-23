@@ -153,7 +153,8 @@ getrennt. Meldet ein Gerät nach dem Wechsel noch den alten Stand, gilt die
 Batterie bis zu 14 Tage als voll (`noch_die_alte()`). Wann Home Assistant den Stand
 bekam, sagt das nicht sicher: Es springt mit jedem Neustart. Deshalb merkt sich Pleje,
 wann ein Gerät zuletzt mehr als 25 % meldete (`batterie_stand.hoch_am`). Kam seit dem
-Wechsel noch nichts Höheres, ist ein knapper Stand der alte. Setzt Home Assistant selbst
+Wechsel noch nichts Höheres, gilt ein knapper Stand auch dann als der alte, aber nur drei
+Tage lang. Setzt Home Assistant selbst
 ein neues Datum in Battery Notes, übernimmt Pleje es als Wechsel. Bis zu drei Tage auseinander ist es
 derselbe, denn das Gerät meldet sich oft erst am nächsten Morgen. Antwortet Styr dabei
 nicht, wartet Pleje einen Tag, damit die Zellen noch abgebucht werden. War eine Batterie knapp und

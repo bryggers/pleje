@@ -84,6 +84,16 @@ describe('Home Assistant startet neu, das Gerät hat sich seit dem Wechsel noch 
 		tuer.last_changed = '2026-12-11T07:30:00Z';
 		expect((await eine()).leer).toBe(false);
 	});
+	it('nach drei Tagen fällt sie wieder auf: Bis dahin hätte sich die neue gemeldet, der Eintrag war falsch', async () => {
+		tuer.last_changed = vor(1);
+		welt({ mehr: [tuer] });
+		await wechseln();
+		expect((await eine()).leer).toBe(false);
+		await vergehen(3);
+		expect((await eine()).leer).toBe(false);
+		await vergehen(1);
+		expect(await eine()).toMatchObject({ stand: 5, leer: true });
+	});
 });
 
 describe('Seit dem Wechsel wieder leer', () => {
