@@ -199,6 +199,11 @@ export function datum_lesbar(d: string, bezug: string): string {
 	return `${t.getUTCDate()}. ${MONATE[t.getUTCMonth()]}${jahr}`;
 }
 
+/** Monat eines Tages: „Dezember“, in einem anderen Jahr „Dezember 2025“. */
+export function monat_lesbar(d: string, bezug: string): string {
+	return MONATE[tag(d).getUTCMonth()] + (d.slice(0, 4) === bezug.slice(0, 4) ? '' : ` ${d.slice(0, 4)}`);
+}
+
 /** Rechts in der Zeile, nach Tagen bis zur Fälligkeit. */
 export function rechts_nach_tagen(t: number, faellig_am: string, bezug: string): string {
 	if (t < -1) return `seit ${-t} Tagen`;

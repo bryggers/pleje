@@ -17,7 +17,7 @@
 	import ErledigenBlatt from '#lib/components/ErledigenBlatt.svelte';
 	import { schnell_erledigen } from '#lib/erledigen';
 	import { art } from '#lib/arten';
-	import { datum_lesbar, heute } from '#lib/faellig';
+	import { datum_lesbar, heute, monat_lesbar } from '#lib/faellig';
 	import { euro } from '#lib/geld';
 
 	let { data } = $props();
@@ -155,7 +155,7 @@
 							<div class="inhalt">
 								<div class="haupt">{e.titel}</div>
 								<div class="neben">
-									{[e.wer, e.quelle === 'ha' ? 'aus Home Assistant' : null, e.quelle === 'uebersprungen' ? 'Übersprungen' : null, e.kosten_cent ? euro(e.kosten_cent) : null].filter(Boolean).join(' · ')}
+									{[(e.mal ?? 1) > 1 ? `${e.mal}-mal im ${monat_lesbar(e.am, heute())}` : null, e.wer, e.quelle === 'ha' ? 'aus Home Assistant' : null, e.quelle === 'uebersprungen' ? 'Übersprungen' : null, e.kosten_cent ? euro(e.kosten_cent) : null].filter(Boolean).join(' · ')}
 									{#if e.notiz}<span class="block">{e.notiz}</span>{/if}
 								</div>
 							</div>

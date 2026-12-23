@@ -2,6 +2,11 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-23: **Tägliches im Verlauf gebündelt.** Was täglich abgehakt wird, steht je
+  Monat in einer Zeile, etwa „23-mal“. Einzeln wären es 365 Zeilen im Jahr, und beim
+  Gerät, das die letzten 50 zeigt, stünde nach sieben Wochen nichts anderes mehr. Mit
+  Notiz oder Kosten bleibt es eine eigene Zeile. Die Schnittstelle liefert weiter jedes
+  einzelne Mal.
 - 2026-12-23: **Wochentag für Wöchentliches, und abends, was noch offen ist.**
   Aufgaben mit einem Abstand in Wochen können jetzt an einem festen Tag dran sein,
   etwa samstags. Bisher rechnete jede Verspätung weiter, und der Termin wanderte

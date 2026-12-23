@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Verlauf, die dritte Ansicht in „Fällig“ (bis 2026-12-22 ein Tab): was wann gemacht wurde, nach Monat, neueste
-	 * zuerst; Batteriewechsel stehen mit drin. Oben die Kosten des Jahres.
+	 * zuerst; Batteriewechsel stehen mit drin, Tägliches je Monat in einer Zeile. Oben die Kosten des Jahres.
 	 * Ein Tipp auf eine Pflege öffnet das Gerät.
 	 */
 	import Seite from '#lib/components/Seite.svelte';
@@ -35,6 +35,7 @@
 
 	const jahr = heute().slice(0, 4);
 	const im_jahr = $derived(data.eintraege.filter((e) => e.am.startsWith(jahr) && e.quelle !== 'uebersprungen'));
+	const zahl_jahr = $derived(im_jahr.reduce((s, e) => s + (e.mal ?? 1), 0));
 	const kosten_jahr = $derived(im_jahr.reduce((s, e) => s + (e.kosten_cent ?? 0), 0));
 </script>
 
@@ -45,7 +46,7 @@
 	<div class="inhalt">
 		<div class="haupt">{e.titel}</div>
 		<div class="neben">
-			{[e.quelle === 'uebersprungen' ? 'Übersprungen' : null, e.neben, e.wer, e.kosten_cent ? euro(e.kosten_cent) : null].filter(Boolean).join(' · ')}
+			{[e.quelle === 'uebersprungen' ? 'Übersprungen' : null, e.neben, (e.mal ?? 1) > 1 ? `${e.mal}-mal` : null, e.wer, e.kosten_cent ? euro(e.kosten_cent) : null].filter(Boolean).join(' · ')}
 		</div>
 		{#if e.notiz}<div class="notiz">{e.notiz}</div>{/if}
 	</div>
@@ -61,7 +62,7 @@
 		<p class="leer">Noch nichts erledigt. Was hier landet, steht auch beim Gerät.</p>
 	{:else}
 		<p class="jahr">
-			{jahr}: {im_jahr.length === 1 ? 'ein Eintrag' : `${im_jahr.length} Einträge`}{kosten_jahr ? `, zusammen ${euro(kosten_jahr)}` : ''}.
+			{jahr}: {zahl_jahr === 1 ? 'ein Eintrag' : `${zahl_jahr} Einträge`}{kosten_jahr ? `, zusammen ${euro(kosten_jahr)}` : ''}.
 		</p>
 	{/if}
 

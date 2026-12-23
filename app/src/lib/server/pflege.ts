@@ -247,7 +247,7 @@ export async function geraet_lesen(id: number) {
 	const [z] = await db.select({ g: geraet, r: raum }).from(geraet).leftJoin(raum, eq(geraet.raumId, raum.id)).where(eq(geraet.id, id));
 	if (!z || !z.g.aktiv) return null;
 	// Alle Aufgaben, nicht nur seine: Was vom Material fehlt, hängt auch am Bedarf der anderen Geräte.
-	const [alle, verlauf] = await Promise.all([aufgaben_mit_stand(), verlauf_lesen({ geraet_id: id, grenze: 50 })]);
+	const [alle, verlauf] = await Promise.all([aufgaben_mit_stand(), verlauf_lesen({ geraet_id: id, grenze: 50, buendeln: true })]);
 	const aufgaben = alle.filter((a) => a.geraet.id === id);
 	const material = await material_mit_stand(alle, (m) => am_geraet(m, id, aufgaben));
 	return { geraet: z.g, raum: z.r?.name ?? null, aufgaben, material, verlauf };
@@ -361,10 +361,26 @@ export type VerlaufEintrag = {
 	aufgabe_id: number | null;
 	geraet_id: number | null;
 	geraet_art: string;
+	/** Tägliches, je Monat gebündelt: wie oft. `am` ist dann das letzte Mal. */
+	mal?: number;
 };
 
-/** Erledigtes und Batteriewechsel, neueste zuerst. */
-export async function verlauf_lesen(o: { geraet_id?: number; grenze?: number; ab?: string } = {}): Promise<VerlaufEintrag[]> {
+/** Tägliches, das jemand nur abgehakt hat. Mit Notiz oder Kosten ist es eine Zeile wert. */
+const nur_abgehakt = and(
+	eq(aufgabe.art, 'intervall'),
+	eq(aufgabe.intervallWert, 1),
+	eq(aufgabe.intervallEinheit, 'tage'),
+	eq(erledigt.quelle, 'hand'),
+	isNull(erledigt.notiz),
+	isNull(erledigt.kostenCent)
+)!;
+
+/**
+ * Erledigtes und Batteriewechsel, neueste zuerst. Mit `buendeln` (für die
+ * Ansichten) steht nur Abgehaktes je Monat in einer Zeile und zählt nicht zur
+ * `grenze`: Tägliches verdrängte sonst nach wenigen Wochen alles andere.
+ */
+export async function verlauf_lesen(o: { geraet_id?: number; grenze?: number; ab?: string; buendeln?: boolean } = {}): Promise<VerlaufEintrag[]> {
 	const grenze = o.grenze ?? 300;
 	const e = await db
 		.select({ e: erledigt, a: aufgabe, g: geraet, wer: benutzer.anzeigename })
@@ -372,7 +388,7 @@ export async function verlauf_lesen(o: { geraet_id?: number; grenze?: number; ab
 		.innerJoin(aufgabe, eq(erledigt.aufgabeId, aufgabe.id))
 		.innerJoin(geraet, eq(aufgabe.geraetId, geraet.id))
 		.leftJoin(benutzer, eq(erledigt.benutzerId, benutzer.id))
-		.where(and(o.geraet_id === undefined ? undefined : eq(aufgabe.geraetId, o.geraet_id), o.ab ? gte(erledigt.am, o.ab) : undefined))
+		.where(and(o.geraet_id === undefined ? undefined : eq(aufgabe.geraetId, o.geraet_id), o.ab ? gte(erledigt.am, o.ab) : undefined, o.buendeln ? sql`(${nur_abgehakt}) is not true` : undefined))
 		.orderBy(desc(erledigt.am), desc(erledigt.id))
 		.limit(grenze);
 	const liste: VerlaufEintrag[] = e.map((z) => ({
@@ -417,7 +433,47 @@ export async function verlauf_lesen(o: { geraet_id?: number; grenze?: number; ab
 			});
 		}
 	}
-	return liste.sort((x, y) => (x.am < y.am ? 1 : x.am > y.am ? -1 : y.id - x.id)).slice(0, grenze);
+	const neueste_zuerst = (x: VerlaufEintrag, y: VerlaufEintrag) => (x.am < y.am ? 1 : x.am > y.am ? -1 : y.id - x.id);
+	const einzeln = liste.sort(neueste_zuerst).slice(0, grenze);
+	return o.buendeln ? [...einzeln, ...(await abgehakt_je_monat(o.geraet_id))].sort(neueste_zuerst) : einzeln;
+}
+
+async function abgehakt_je_monat(geraet_id?: number): Promise<VerlaufEintrag[]> {
+	const monat = sql<string>`to_char(${erledigt.am}, 'YYYY-MM')`;
+	const zeilen = await db
+		.select({
+			aufgabe_id: aufgabe.id,
+			titel: aufgabe.titel,
+			geraet: geraet.name,
+			geraet_id: geraet.id,
+			geraet_art: geraet.art,
+			aktiv: geraet.aktiv,
+			monat,
+			mal: sql<number>`count(*)::int`,
+			am: sql<string>`max(${erledigt.am})::text`,
+			id: sql<number>`max(${erledigt.id})::int`
+		})
+		.from(erledigt)
+		.innerJoin(aufgabe, eq(erledigt.aufgabeId, aufgabe.id))
+		.innerJoin(geraet, eq(aufgabe.geraetId, geraet.id))
+		.where(and(nur_abgehakt, geraet_id === undefined ? undefined : eq(aufgabe.geraetId, geraet_id)))
+		.groupBy(aufgabe.id, geraet.id, monat);
+	return zeilen.map((z) => ({
+		schluessel: `t${z.aufgabe_id}-${z.monat}`,
+		art: 'erledigt',
+		id: z.id,
+		am: z.am,
+		titel: z.titel,
+		neben: z.geraet,
+		notiz: null,
+		kosten_cent: null,
+		quelle: 'hand',
+		wer: null,
+		aufgabe_id: z.aufgabe_id,
+		geraet_id: z.aktiv ? z.geraet_id : null,
+		geraet_art: z.geraet_art,
+		mal: z.mal
+	}));
 }
 
 /** „CR2032“, „AAA × 2“. */
