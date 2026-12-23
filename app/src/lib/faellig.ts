@@ -129,7 +129,8 @@ function iso(d: Date): string {
 
 /** Ein Kalendertag, den es gibt: Der 30. Februar rutschte sonst still in den März. */
 export function ist_tag(w: unknown): w is string {
-	if (typeof w !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(w)) return false;
+	// Von 1900 bis 2199: „20.12.26“ wird in manchem Browser zum Jahr 26, und damit rechnet hier nichts richtig.
+	if (typeof w !== 'string' || !/^(19|20|21)\d{2}-\d{2}-\d{2}$/.test(w)) return false;
 	const d = tag(w);
 	return !Number.isNaN(d.getTime()) && iso(d) === w;
 }
@@ -183,14 +184,22 @@ const SAISON_VORLAUF_TAGE = 45;
  * näheren, nach vorn höchstens `SAISON_VORLAUF_TAGE`: Klingen für April, Juni
  * und August, Ende April gewechselt, sind im Juni trotzdem wieder dran.
  */
-function naechste_saison(letzte: string, monate: number[]): string {
+export function naechste_saison(letzte: string, monate: number[], vorlauf = SAISON_VORLAUF_TAGE): string {
 	const jahr = Number(letzte.slice(0, 4));
 	const erste = [jahr - 1, jahr, jahr + 1, jahr + 2].flatMap((j) => monate.map((m) => `${j}-${String(m).padStart(2, '0')}-01`));
 	const i = erste.findIndex((e) => e > letzte);
 	const bis = tage_zwischen(letzte, erste[i]);
 	// Im Monat selbst ist `seit` höchstens null.
 	const seit = tage_zwischen(monatsende(erste[i - 1]), letzte);
-	return seit > 0 && bis <= SAISON_VORLAUF_TAGE && bis < seit ? erste[i + 1] : erste[i];
+	return seit > 0 && bis <= vorlauf && bis < seit ? erste[i + 1] : erste[i];
+}
+/** Vor dem Frost gemacht, ab September: Das gilt auch für den Dezember. */
+const saison_vorlauf = (a: Pick<AufgabeRegel, 'wetter'>, letzte: string) => (a.wetter === 'frost' && letzte.slice(5, 7) >= '09' ? 91 : SAISON_VORLAUF_TAGE);
+
+/** Der Tag, unter dem ein Auslassen steht: im ausgelassenen Monat, auch wenn der erst kommt oder schon vorbei ist. */
+export function tag_des_auslassens(erster: string, h: string): string {
+	const ende = monatsende(erster);
+	return h < erster ? erster : h > ende ? ende : h;
 }
 
 /** „alle 6 Monate“, „jährlich“, „alle 2 Wochen“. */
@@ -370,7 +379,7 @@ function nach_regel(
 		const jahr0 = tag(h).getUTCFullYear() - 1;
 		const erster_seit_anlage = () =>
 			[0, 1, 2, 3].flatMap((n) => monate.map((m) => `${jahr0 + n}-${String(m).padStart(2, '0')}-01`)).find((e) => monatsende(e) >= a.angelegtAm);
-		const faellig_am = letzte ? naechste_saison(letzte, monate) : erster_seit_anlage();
+		const faellig_am = letzte ? naechste_saison(letzte, monate, saison_vorlauf(a, letzte)) : erster_seit_anlage();
 		if (!faellig_am) return unbekannt(rhythmus);
 		const t = tage_zwischen(h, faellig_am);
 		if (h > monatsende(faellig_am)) {

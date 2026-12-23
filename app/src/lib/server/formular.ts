@@ -31,7 +31,8 @@ export function kosten_feld(form: FormData, name: string): number | null | undef
 }
 
 export function text_feld(form: FormData, name: string, max = 2000): string | null {
-	const roh = String(form.get(name) ?? '').trim();
+	// Ein Nullzeichen nimmt Postgres nicht an.
+	const roh = String(form.get(name) ?? '').replaceAll('\0', '').trim();
 	return roh ? roh.slice(0, max) : null;
 }
 

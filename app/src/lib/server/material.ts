@@ -12,7 +12,7 @@ import { text_feld, zahl_feld } from './formular';
 import { EingabeFehler, als_aktion } from './fehler';
 import { geaendert } from './ereignisse';
 import { entity_gueltig } from './ha';
-import { zaehlerstaende, zaehlerstand_am } from './quelle';
+import { kurz_auf_null, zaehlerstaende, zaehlerstand_am } from './quelle';
 import { auf_die_liste, styr, von_der_liste } from './styr';
 import { grund } from './log';
 import { heute } from '#lib/faellig';
@@ -48,8 +48,8 @@ export async function lager_lesen(): Promise<Lager[]> {
 	}));
 }
 
-export const offene_bestellungen = () =>
-	db
+export const offene_bestellungen = (tx: Zugriff = db) =>
+	tx
 		.select({ id: bestellung.id, material_id: bestellung.materialId, menge: bestellung.menge, bestellt_am: bestellung.bestelltAm })
 		.from(bestellung)
 		.where(isNull(bestellung.angekommenAm))
@@ -70,40 +70,46 @@ const dazu = (id: number, menge: number, tx: Zugriff) =>
 		.where(eq(material.id, id))
 		.returning({ id: material.id, bestand: material.bestand });
 
+/** Rückgängig nach „dazu“. Inzwischen oder vorher „nicht gezählt“: Dabei bleibt es. */
+const wieder_weg = (id: number, menge: number, ungezaehlt: boolean, tx: Zugriff) =>
+	tx
+		.update(material)
+		// Ausdrücklich: `greatest(0, null)` ist in Postgres 0.
+		.set({ bestand: ungezaehlt ? null : sql`case when ${material.bestand} is null then null else greatest(0, ${material.bestand} - ${menge}::int) end` })
+		.where(eq(material.id, id));
+
 /**
  * Nach dem Erledigen: Das Material vom Bestand abziehen. Eine Kauf-Aufgabe
  * verbraucht nichts, ihr Erledigen heißt „bestellt“. Klappt es nicht,
  * bleibt die Aufgabe erledigt und der Text sagt warum.
  */
-export async function material_verbuchen(a: Aufgabe, erledigt_id: number, benutzer_id: string | null): Promise<string | null> {
+export async function material_verbuchen(a: Aufgabe, erledigt_id: number, benutzer_id: string | null, tx: Zugriff): Promise<string | null> {
 	const [q] =
 		a.materialId === null && a.art === 'vorlauf' && a.bezugAufgabeId
-			? await db.select().from(aufgabe).where(eq(aufgabe.id, a.bezugAufgabeId))
+			? await tx.select().from(aufgabe).where(eq(aufgabe.id, a.bezugAufgabeId))
 			: [a];
 	if (!q?.materialId) return null;
-	const [m] = await db.select().from(material).where(eq(material.id, q.materialId));
+	const [m] = await tx.select().from(material).where(eq(material.id, q.materialId));
 	if (!m) return null;
 	const menge = q.materialMenge ?? 1;
 
 	if (a.art === 'vorlauf') {
-		const unterwegs = (await offene_bestellungen()).filter((b) => b.material_id === m.id).reduce((s, b) => s + b.menge, 0);
+		const unterwegs = (await offene_bestellungen(tx)).filter((b) => b.material_id === m.id).reduce((s, b) => s + b.menge, 0);
 		const n = fehlmenge({ id: m.id, name: m.name, menge, bestand: m.bestand, unterwegs });
 		if (!n) return null;
-		await db.insert(bestellung).values({ materialId: m.id, menge: n, bestelltAm: heute(), erledigtId: erledigt_id, benutzerId: benutzer_id });
+		await tx.insert(bestellung).values({ materialId: m.id, menge: n, bestelltAm: heute(), erledigtId: erledigt_id, benutzerId: benutzer_id });
 		return `${n} × ${m.name} als bestellt eingetragen.`;
 	}
 
 	if (m.bestand === null) return `Bestand von „${m.name}“ ist nicht gezählt, nichts abgezogen.`;
-	return await db.transaction(async (tx) => {
-		const [ab] = await tx
-			.update(material)
-			.set({ bestand: sql`${material.bestand} - ${menge}::int` })
-			.where(and(eq(material.id, m.id), sql`${material.bestand} >= ${menge}::int`))
-			.returning({ bestand: material.bestand });
-		if (!ab) return `Zu wenig „${m.name}“ da, nichts abgezogen.`;
-		await tx.update(erledigt).set({ materialId: m.id, materialMenge: menge }).where(eq(erledigt.id, erledigt_id));
-		return `${menge} × ${m.name} abgezogen, noch ${ab.bestand} da.`;
-	});
+	const [ab] = await tx
+		.update(material)
+		.set({ bestand: sql`${material.bestand} - ${menge}::int` })
+		.where(and(eq(material.id, m.id), sql`${material.bestand} >= ${menge}::int`))
+		.returning({ bestand: material.bestand });
+	if (!ab) return `Zu wenig „${m.name}“ da, nichts abgezogen.`;
+	await tx.update(erledigt).set({ materialId: m.id, materialMenge: menge }).where(eq(erledigt.id, erledigt_id));
+	return `${menge} × ${m.name} abgezogen, noch ${ab.bestand} da.`;
 }
 
 /** Vor dem Löschen eines Erledigten: Material zurück, daraus Bestelltes weg. */
@@ -133,7 +139,7 @@ export async function verbrauch_nachziehen(jetzt = new Date()): Promise<number> 
 	let weniger = 0;
 	for (const [i, m] of alle.entries()) {
 		const { wert } = werte[i];
-		if (wert === null) continue;
+		if (wert === null || kurz_auf_null(`m${m.id}`, m.letzterWert, wert)) continue;
 		const n = m.bestand && m.letzterWert !== null && m.letzterWertAm ? neue_laeufe({ wert: m.letzterWert, am: m.letzterWertAm }, wert, jetzt) : 0;
 		const [neu] = await db
 			.update(material)
@@ -281,8 +287,7 @@ export const auffuellen_zurueck_aktion = als_aktion(async ({ request }) => {
 	const ok = await db.transaction(async (tx) => {
 		const [b] = await tx.delete(bestellung).where(and(eq(bestellung.id, id), isNotNull(bestellung.angekommenAm))).returning();
 		// Vorher „nicht gezählt“: Das ist es dann wieder, nicht „keins da“.
-		if (b && form.get('ungezaehlt')) await tx.update(material).set({ bestand: null }).where(eq(material.id, b.materialId));
-		else if (b) await dazu(b.materialId, -b.menge, tx);
+		if (b) await wieder_weg(b.materialId, b.menge, !!form.get('ungezaehlt'), tx);
 		return !!b;
 	});
 	if (!ok) throw new EingabeFehler('Das war schon zurückgenommen.', 409);
@@ -325,7 +330,8 @@ export const angekommen_aktion = als_aktion(async ({ request }) => {
 });
 
 export const angekommen_zurueck_aktion = als_aktion(async ({ request }) => {
-	const id = zahl_feld(await request.formData(), 'bestellung');
+	const form = await request.formData();
+	const id = zahl_feld(form, 'bestellung');
 	if (id === null) throw new EingabeFehler('Welche Bestellung?');
 	const ok = await db.transaction(async (tx) => {
 		const [b] = await tx
@@ -333,7 +339,7 @@ export const angekommen_zurueck_aktion = als_aktion(async ({ request }) => {
 			.set({ angekommenAm: null })
 			.where(and(eq(bestellung.id, id), isNotNull(bestellung.angekommenAm)))
 			.returning();
-		if (b) await dazu(b.materialId, -b.menge, tx);
+		if (b) await wieder_weg(b.materialId, b.menge, !!form.get('ungezaehlt'), tx);
 		return !!b;
 	});
 	if (!ok) throw new EingabeFehler('Das war schon zurückgenommen.', 409);
@@ -390,7 +396,7 @@ export const material_sichern_aktion = als_aktion(async ({ request }) => {
 export const material_entfernen_aktion = als_aktion(async ({ request }) => {
 	const id = zahl_feld(await request.formData(), 'id');
 	if (id === null) throw new EingabeFehler('Welches Material?');
-	const [noch] = await db.select({ id: aufgabe.id }).from(aufgabe).where(and(eq(aufgabe.materialId, id), eq(aufgabe.aktiv, true))).limit(1);
+	const [noch] = await db.select({ id: aufgabe.id }).from(aufgabe).innerJoin(geraet, eq(aufgabe.geraetId, geraet.id)).where(and(eq(aufgabe.materialId, id), eq(aufgabe.aktiv, true), eq(geraet.aktiv, true))).limit(1);
 	if (noch) throw new EingabeFehler('Eine Aufgabe braucht das noch.', 409);
 	await db.delete(material).where(eq(material.id, id));
 	geaendert('material');

@@ -3,7 +3,7 @@
  * Abstände werden so hochgerechnet, als würde immer pünktlich erledigt.
  * Überfälliges steht im laufenden Monat.
  */
-import { plus, type Einheit, type Faelligkeit } from './faellig.ts';
+import { naechste_saison, naechster_wochentag, plus, type Einheit, type Faelligkeit } from './faellig.ts';
 
 export type JahrAufgabe = {
 	id: number;
@@ -14,6 +14,7 @@ export type JahrAufgabe = {
 	felder: {
 		intervallWert: number | null;
 		intervallEinheit: string | null;
+		wochentag?: number | null;
 		monate: number[] | null;
 		pvMinKwh: number | null;
 		/** Bei `vorlauf`: Tage vorher. */
@@ -51,31 +52,40 @@ export function haeufig(wert: number, einheit: string): boolean {
  * Zähler und Läufe haben keinen Tag.
  */
 export function termine(a: JahrAufgabe, alle: Map<number, JahrAufgabe>, heute: string, bis: string): string[] {
+	const f = a.felder;
+	if (a.art === 'vorlauf') return vorlauf_termine(a, alle, heute, bis);
 	const naechster = a.faellig.faellig_am;
 	if (!naechster) return [];
-	const f = a.felder;
 	const erste = naechster < heute ? heute : naechster;
 	if (a.art === 'intervall') {
 		const liste: string[] = [];
-		for (let d = erste; d <= bis && liste.length < 400; d = plus(d, f.intervallWert ?? 1, (f.intervallEinheit ?? 'monate') as Einheit)) liste.push(d);
+		const [wert, einheit] = [f.intervallWert ?? 1, (f.intervallEinheit ?? 'monate') as Einheit];
+		const danach = (d: string) => (einheit === 'wochen' && f.wochentag ? naechster_wochentag(d, wert, f.wochentag) : plus(d, wert, einheit));
+		for (let d = erste; d <= bis && liste.length < 400; d = danach(d)) liste.push(d);
 		return liste;
 	}
 	if (a.art === 'saison') {
-		const liste = [erste];
-		for (let m = monat_plus(erste.slice(0, 7), 1); `${m}-01` <= bis; m = monat_plus(m, 1)) if ((f.monate ?? []).includes(Number(m.slice(5)))) liste.push(`${m}-01`);
-		return liste.filter((d) => d <= bis);
-	}
-	if (a.art === 'vorlauf') {
-		const bezug = f.bezugId ? alle.get(f.bezugId) : undefined;
-		if (!bezug) return [];
-		const vorher = f.schwelle ?? 14;
-		// Die Bezugsaufgabe darf später liegen als `bis`, der Vorlauf nicht.
-		const liste = termine(bezug, alle, heute, plus(bis, vorher, 'tage')).map((d) => plus(d, -vorher, 'tage'));
-		// Für diesen Durchgang schon erledigt.
-		if (['erledigt', 'liegt bereit', 'bestellt'].includes(a.faellig.rechts)) liste.shift();
-		return liste.map((d) => (d < heute ? heute : d)).filter((d) => d <= bis);
+		const monate = [...(f.monate ?? [])].sort((x, y) => x - y);
+		if (!monate.length) return erste <= bis ? [erste] : [];
+		// Mit Sonne einmal im Jahr.
+		const zaehlen = f.pvMinKwh != null ? monate.slice(0, 1) : monate;
+		const liste: string[] = [];
+		for (let d = erste; d <= bis && liste.length < 400; d = naechste_saison(d, zaehlen)) liste.push(d);
+		return liste;
 	}
 	return [];
+}
+
+function vorlauf_termine(a: JahrAufgabe, alle: Map<number, JahrAufgabe>, heute: string, bis: string): string[] {
+	const bezug = a.felder.bezugId ? alle.get(a.felder.bezugId) : undefined;
+	if (!bezug) return [];
+	const vorher = a.felder.schwelle ?? 14;
+	// Die Bezugsaufgabe darf später liegen als `bis`, der Vorlauf nicht.
+	const liste = termine(bezug, alle, heute, plus(bis, vorher, 'tage')).map((d) => plus(d, -vorher, 'tage'));
+	// Für diesen Durchgang schon erledigt, oder auf einen anderen Tag gelegt.
+	if (['erledigt', 'liegt bereit', 'bestellt'].includes(a.faellig.rechts)) liste.shift();
+	else if (a.faellig.verschoben && a.faellig.faellig_am) liste.splice(0, 1, a.faellig.faellig_am);
+	return liste.map((d) => (d < heute ? heute : d)).filter((d) => d <= bis);
 }
 
 export function jahresplan(aufgaben: JahrAufgabe[], heute: string): Jahresplan {

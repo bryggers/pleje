@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import { VAPID_PUBLIC_KEY } from '$app/env/public';
 import { db } from './db';
 import { versand } from './db/schema';
+import { ha } from './ha';
 import { ohne_ersatz } from './metriken';
 import { aufgaben_mit_stand, batterien_mit_stand, material_mit_stand, type AufgabeMitStand } from './pflege';
 import { verschicken, type Mitteilung } from './push';
@@ -70,9 +71,12 @@ export function versandfenster(jetzt: Date): string | null {
 }
 
 /** Die Mitteilung, wie sie jetzt aussähe (Probe in den Einstellungen). */
-export async function wochentext_jetzt(): Promise<Mitteilung | null> {
-	const [aufgaben, b] = await Promise.all([aufgaben_mit_stand(), batterien_mit_stand()]);
-	return wochentext(aufgaben, b, await material_mit_stand(aufgaben));
+export const wochentext_jetzt = async () => (await nachsehen()).m;
+
+/** `vollstaendig`: Home Assistant hat geantwortet, oder es gibt keins. */
+async function nachsehen(): Promise<{ m: Mitteilung | null; vollstaendig: boolean }> {
+	const [aufgaben, b, mit_ha] = await Promise.all([aufgaben_mit_stand(), batterien_mit_stand(), ha.bereit()]);
+	return { m: wochentext(aufgaben, b, await material_mit_stand(aufgaben)), vollstaendig: b.ok || !mit_ha };
 }
 
 export async function woche_pruefen(jetzt = new Date()) {
@@ -81,7 +85,9 @@ export async function woche_pruefen(jetzt = new Date()) {
 	const [schon] = await db.select({ s: versand.schluessel }).from(versand).where(eq(versand.schluessel, `woche-${tag}`));
 	if (schon) return;
 	// Vor dem Belegen: Scheitert das Nachsehen, versucht es der nächste Blick in fünf Minuten.
-	const m = await wochentext_jetzt();
+	const { m, vollstaendig } = await nachsehen();
+	// Home Assistant startet gerade neu: Die leere Batterie fehlte sonst eine ganze Woche. Die letzte Stunde nimmt, was da ist.
+	if (!vollstaendig && stunde_in_berlin(jetzt) < 11) return;
 	// Erst den Platz belegen, dann schicken.
 	const [frei] = await db
 		.insert(versand)

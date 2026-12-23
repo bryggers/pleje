@@ -72,6 +72,8 @@ let batterien_zuletzt: Alarm[] | null = null;
 /** Was Vink zuletzt bekommen hat, und ob es klappte (eine Störung steht nur einmal im Log). */
 let geschickt: string | null = null;
 let gestoert = false;
+/** Unter diesem Zugang steht in Vink etwas von Pleje. Bekommt Pleje einen anderen oder meldet nicht mehr, wird es dort zurückgenommen, notfalls beim nächsten Mal. */
+let offen_bei: Zugang | null = null;
 /** So lange wartet Pleje nach dem Start auf ein vollständiges Bild, bevor es das Unvollständige meldet. */
 const GEDULD_MS = 15 * 60_000;
 let seit = Date.now();
@@ -82,18 +84,22 @@ let seit = Date.now();
  * für Aufgaben mit einem Wert von außen: Bei allen anderen heißt
  * „unbekannt“, dass es nichts mehr zu tun gibt.
  */
-async function aufgaben_jetzt(adresse: string | null): Promise<Alarm[]> {
+async function aufgaben_jetzt(adresse: string | null): Promise<{ liste: Alarm[]; vollstaendig: boolean }> {
 	const [aufgaben, mit_ha] = await Promise.all([aufgaben_mit_stand(), ha.bereit()]);
 	const neu: typeof aufgaben_zuletzt = new Map();
+	let vollstaendig = true;
 	for (const a of aufgaben) {
 		const alt = aufgaben_zuletzt.get(a.id);
 		const [alarm] = pflege_alarme([a], adresse);
 		const quelle_da = a.felder.entity ? (a.felder.entity.startsWith('vm:') ? vm_bereit() : mit_ha) : false;
 		if (alarm) neu.set(a.id, { alarm, letzte: a.letzte });
-		else if (alt && quelle_da && a.wichtig && a.faellig.stand === 'unbekannt' && a.letzte === alt.letzte) neu.set(a.id, alt);
+		else if (quelle_da && a.wichtig && a.faellig.stand === 'unbekannt') {
+			if (alt && a.letzte === alt.letzte) neu.set(a.id, alt);
+			else if (!alt) vollstaendig = false;
+		}
 	}
 	aufgaben_zuletzt = neu;
-	return [...neu.values()].map((x) => x.alarm);
+	return { liste: [...neu.values()].map((x) => x.alarm), vollstaendig };
 }
 
 /** `null`, solange nach einem Neustart noch nie alles geantwortet hat. */
@@ -123,14 +129,24 @@ async function schicken(z: Zugang, liste: Alarm[]) {
 	if (!r.ok) throw new Error(`HTTP ${r.status}`);
 }
 
+/** Eins nach dem anderen: Sonst überholt ein kurzer Lauf einen langen, und Vink bekommt den alten Stand zuletzt. */
+let lauf: Promise<unknown> = Promise.resolve();
 /** `nur_neues`: nach einer Änderung in Pleje; ohne läuft die Wiederholung alle fünf Minuten. */
-export async function alarme_melden({ nur_neues = false } = {}): Promise<Alarm[] | null> {
-	if (!(await vink.bereit()) || !(await vink_meldet())) return null;
+export function alarme_melden(o: { nur_neues?: boolean } = {}): Promise<Alarm[] | null> {
+	const p = lauf.then(() => melden(o));
+	lauf = p.catch(() => undefined);
+	return p;
+}
+
+async function melden({ nur_neues = false }: { nur_neues?: boolean }): Promise<Alarm[] | null> {
+	const jetzt_z = (await vink_meldet()) ? await vink.lesen() : null;
+	if (offen_bei && (offen_bei.url !== jetzt_z?.url || offen_bei.schluessel !== jetzt_z.schluessel)) await alarme_zuruecknehmen(offen_bei);
+	if (!jetzt_z) return null;
 	const adresse = direkte_origin_lesen();
 	const [aufgaben, batterien] = await Promise.all([aufgaben_jetzt(adresse), batterien_jetzt(adresse)]);
 	// Vink behält, was es hat. Ein halber Stand hieße dort: Der Rest ist behoben.
-	if (batterien === null && Date.now() - seit < GEDULD_MS) return null;
-	const liste = [...aufgaben, ...(batterien ?? [])];
+	if ((batterien === null || !aufgaben.vollstaendig) && Date.now() - seit < GEDULD_MS) return null;
+	const liste = [...aufgaben.liste, ...(batterien ?? [])];
 	const jetzt = JSON.stringify(liste);
 	if (nur_neues && jetzt === geschickt) return liste;
 	// Das Sammeln kann dauern. Hat inzwischen jemand getrennt oder ausgeschaltet, ist in Vink schon alles zurückgenommen.
@@ -139,6 +155,7 @@ export async function alarme_melden({ nur_neues = false } = {}): Promise<Alarm[]
 	try {
 		await schicken(z, liste);
 		geschickt = jetzt;
+		offen_bei = liste.length ? z : null;
 		if (gestoert) console.log('Pleje: Vink nimmt wieder an.');
 		gestoert = false;
 	} catch (e) {
@@ -150,7 +167,14 @@ export async function alarme_melden({ nur_neues = false } = {}): Promise<Alarm[]
 
 /** Nach dem Trennen oder Ausschalten: Was Pleje gemeldet hat, soll in Vink nicht stehen bleiben. */
 export async function alarme_zuruecknehmen(z: Zugang | null) {
-	if (z) await schicken(z, []).catch((e) => console.warn('Pleje: Vink hat die Rücknahme nicht bekommen:', grund(e)));
+	if (z) {
+		try {
+			await schicken(z, []);
+			if (offen_bei?.url === z.url && offen_bei.schluessel === z.schluessel) offen_bei = null;
+		} catch (e) {
+			console.warn('Pleje: Vink hat die Rücknahme nicht bekommen:', grund(e));
+		}
+	}
 	geschickt = null;
 }
 
@@ -180,5 +204,6 @@ export function vink_vergessen(start = Date.now()) {
 	batterien_zuletzt = null;
 	geschickt = null;
 	gestoert = false;
+	offen_bei = null;
 	seit = start;
 }

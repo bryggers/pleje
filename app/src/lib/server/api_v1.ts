@@ -63,7 +63,7 @@ export function vergangener_tag(wert: unknown, name: string): string {
 export function text_wert(wert: unknown, name: string, max = 2000): string | null {
 	if (wert === undefined || wert === null) return null;
 	if (typeof wert !== 'string') throw new EingabeFehler(`„${name}“ bitte als Text.`);
-	return wert.trim().slice(0, max) || null;
+	return wert.replaceAll('\0', '').trim().slice(0, max) || null;
 }
 
 /** Zahl aus der Adresse (`?tage=7`) in Grenzen, sonst der Standard. */

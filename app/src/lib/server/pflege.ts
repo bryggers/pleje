@@ -3,13 +3,13 @@
  * Batteriewechsel. Die Fälligkeit rechnet lib/faellig.ts, die Werte aus
  * HA liefert lib/server/quelle.ts.
  */
-import { and, asc, desc, eq, gt, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, between, desc, eq, gt, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from './db';
 import { fotos_je_aufgabe } from './anleitung';
 import type { Anleitung } from '#lib/anleitung';
 import { aufgabe, batteriewechsel, benutzer, erledigt, geraet, raum, sprungVerworfen } from './db/schema';
 import type { Aufgabe, Geraet, Raum } from './db/schema';
-import { faelligkeit, heute, noch_offen, tage_zwischen, vergleichen, type Bezug, type Faelligkeit } from '#lib/faellig';
+import { faelligkeit, heute, noch_offen, plus, tag_des_auslassens, tage_zwischen, vergleichen, type Bezug, type Faelligkeit } from '#lib/faellig';
 import { batterien, laeufe_seit, pv_heute, wetter_tage, zaehlerstaende, zaehlerstand_am, type Batterie } from './quelle';
 import { HA_SCHREIBEN } from '$app/env/private';
 import { einstellung_lesen } from './einstellung';
@@ -18,9 +18,10 @@ import { geaendert, melden } from './ereignisse';
 import { ha, ha_dienst, batterie_ziel } from './ha';
 import { vergessen } from './abruf';
 import { auf_die_liste, buchung_zuruecknehmen, einkaufsliste, entnehmen, styr, zellvorrat } from './styr';
+import { HAND_NACH_SPRUNG_TAGE, SPRUNG_NACH_HAND_TAGE } from './sprung';
 import { lager_lesen, material_lesen, material_verbuchen, material_zurueck, offene_bestellungen } from './material';
 import { am_geraet, auf_vorrat, materialliste, mit_material, type Lager, type Material, type Posten } from '#lib/material';
-import { grund } from './log';
+import { fuers_log, grund } from './log';
 
 export type AufgabeMitStand = {
 	id: number;
@@ -32,6 +33,8 @@ export type AufgabeMitStand = {
 	faellig: Faelligkeit;
 	/** Heutige PV-Prognose, nur bei Sonnen-Aufgaben. */
 	pv: number | null;
+	/** Hängt am Wetter oder an der Sonne, und Home Assistant sagt dazu gerade nichts. */
+	ohne_vorhersage: boolean;
 	material: Material | null;
 	anleitung: Anleitung;
 	felder: {
@@ -127,9 +130,10 @@ export async function aufgaben_mit_stand(): Promise<AufgabeMitStand[]> {
 			wichtig: a.wichtig,
 			notiz: a.notiz,
 			letzte: l,
-			faellig: mit_material(a.art, faelligkeit({ ...regel(a, bezug.get(a.id)), pvHeute: pv, vorhersage }, l, messung), material),
+			faellig: mit_material(a.art, rechnen(a, () => faelligkeit({ ...regel(a, bezug.get(a.id)), pvHeute: pv, vorhersage }, l, messung)), material),
 			material,
 			pv: a.pvMinKwh != null ? pv : null,
+			ohne_vorhersage: (!!a.wetter && vorhersage.length === 0) || (a.pvMinKwh != null && pv === null),
 			anleitung: { schritte: a.anleitung, teilenummer: a.teilenummer, url: a.materialUrl, fotos: fotos.get(a.id) ?? [] },
 			// Für das Blatt „Bearbeiten“.
 			felder: {
@@ -151,6 +155,16 @@ export async function aufgaben_mit_stand(): Promise<AufgabeMitStand[]> {
 		};
 	});
 	return ergebnis.sort((x, y) => vergleichen(x.faellig, y.faellig) || x.titel.localeCompare(y.titel, 'de'));
+}
+
+/** Lässt sich eine nicht rechnen (ein Datum, das keins ist), steht sie auf „unbekannt“, statt jede Seite und jeden Alarm mitzureißen. */
+function rechnen(a: Aufgabe, f: () => Faelligkeit): Faelligkeit {
+	try {
+		return f();
+	} catch (e) {
+		console.error(`Pleje: Fälligkeit von „${a.titel}“ (${a.id}) nicht zu rechnen:`, fuers_log(e));
+		return { stand: 'unbekannt', faellig_am: null, tage: null, rechts: 'kein Wert', rhythmus: '' };
+	}
 }
 
 /** Eine aktive Aufgabe mit Stand, für die Schnittstelle. */
@@ -216,6 +230,13 @@ function regel(a: Aufgabe, bezug: Bezug | null = null) {
 	};
 }
 
+/** Der Tag, unter dem „Diesmal auslassen“ steht (lib/faellig.ts › tag_des_auslassens). */
+export async function auslassen_am(a: Aufgabe): Promise<string> {
+	if (a.art !== 'saison' || a.pvMinKwh != null) return heute();
+	const erster = faelligkeit(regel({ ...a, wetter: null, verschobenBis: null }), (await letzte_je_aufgabe()).get(a.id) ?? null).faellig_am;
+	return erster ? tag_des_auslassens(erster, heute()) : heute();
+}
+
 export type GeraetZeile = Geraet & { raum: string | null; aufgaben: number; faellig: number; naechste: AufgabeMitStand | null };
 
 /** Geräte nach Raum, mit Zahl der fälligen Aufgaben und der nächsten. */
@@ -278,7 +299,7 @@ async function stand_beim_erledigen(a: Aufgabe, am: string): Promise<number | nu
 }
 
 /** Zweimal getippt oder zwei zugleich: So kurz hintereinander am selben Tag ist es dasselbe Mal. */
-const DOPPELT = sql`now() - interval '2 minutes'`;
+export const DOPPELT = sql`now() - interval '2 minutes'`;
 
 export async function erledigen(f: {
 	aufgabe_id: number;
@@ -295,19 +316,28 @@ export async function erledigen(f: {
 	if (!z) return null;
 	const a = z.a;
 	const zaehlerStand = await stand_beim_erledigen(a, f.am);
-	const { neu, schon } = await db.transaction(async (tx) => {
+	const { neu, schon, gebucht } = await db.transaction(async (tx) => {
 		// Sperrt die Aufgabe: Der zweite Tipp wartet hier und sieht dann den ersten.
 		await tx.update(aufgabe).set({ verschobenBis: null }).where(eq(aufgabe.id, a.id));
 		const [schon] = await tx
 			.select({ id: erledigt.id })
 			.from(erledigt)
-			.where(and(eq(erledigt.aufgabeId, a.id), eq(erledigt.am, f.am), eq(erledigt.quelle, 'hand'), gt(erledigt.angelegtAm, DOPPELT)))
+			.where(
+				and(
+					eq(erledigt.aufgabeId, a.id),
+					or(
+						and(eq(erledigt.am, f.am), eq(erledigt.quelle, 'hand'), gt(erledigt.angelegtAm, DOPPELT)),
+						// Home Assistant war schneller: derselbe Zeitraum wie in erkennen.ts › deckt_ab, nur andersherum.
+						and(eq(erledigt.quelle, 'ha'), between(erledigt.am, plus(f.am, -HAND_NACH_SPRUNG_TAGE, 'tage'), plus(f.am, SPRUNG_NACH_HAND_TAGE, 'tage')))
+					)
+				)
+			)
 			.orderBy(desc(erledigt.id))
 			.limit(1);
 		if (schon) {
 			// Kam beim zweiten Mal eine Notiz oder ein Preis dazu, geht das nicht verloren.
 			if (f.notiz || f.kosten_cent !== null) await tx.update(erledigt).set({ ...(f.notiz ? { notiz: f.notiz } : {}), ...(f.kosten_cent !== null ? { kostenCent: f.kosten_cent } : {}) }).where(eq(erledigt.id, schon.id));
-			return { neu: schon, schon: true };
+			return { neu: schon, schon: true, gebucht: null };
 		}
 		const [neu] = await tx
 			.insert(erledigt)
@@ -323,7 +353,8 @@ export async function erledigen(f: {
 				verschobenBis: a.verschobenBis
 			})
 			.returning({ id: erledigt.id });
-		return { neu, schon: false };
+		// Im selben Zug: Scheitert das Abziehen, ist auch nichts erledigt, und der nächste Tipp holt beides nach.
+		return { neu, schon: false, gebucht: f.ausbuchen ? await material_verbuchen(a, neu.id, f.benutzer_id, tx) : null };
 	});
 	const alle_letzten = await letzte_je_aufgabe();
 	const letzte = alle_letzten.get(a.id) ?? f.am;
@@ -335,7 +366,6 @@ export async function erledigen(f: {
 		geaendert('pflege');
 		return { id: neu.id, titel: a.titel, naechste, material: null };
 	}
-	const gebucht = f.ausbuchen ? await material_verbuchen(a, neu.id, f.benutzer_id) : null;
 	const [person] = f.benutzer_id ? await db.select({ name: benutzer.anzeigename }).from(benutzer).where(eq(benutzer.id, f.benutzer_id)) : [];
 	melden({
 		art: 'aufgabe_erledigt',
@@ -348,6 +378,8 @@ export async function erledigen(f: {
 /** Rückgängig: Material zurück, „Später“ gilt wieder, und was HA erkannt hatte, trägt Pleje nicht noch einmal ein. */
 export async function erledigt_loeschen(id: number): Promise<boolean> {
 	const weg = await db.transaction(async (tx) => {
+		// Erst die Aufgabe, dann der Eintrag, wie beim Erledigen: Sonst warten zwei aufeinander.
+		await tx.execute(sql`select 1 from ${aufgabe} where ${aufgabe.id} = (select e.aufgabe_id from erledigt e where e.id = ${id}) for update`);
 		const [e] = await tx.select().from(erledigt).where(eq(erledigt.id, id)).for('update');
 		if (!e) return null;
 		await material_zurueck(e, tx);
@@ -541,9 +573,10 @@ export async function batterien_mit_stand() {
 		// Frisch gewechselt: Das Gerät meldet seinen neuen Stand oft erst Stunden
 		// später. Bis dahin gilt die Batterie als voll, höchstens 14 Tage lang –
 		// steht sie danach noch tief, ist etwas faul und sie soll auffallen.
-		const eigen_neuer = !!eigen.get(b.id) && eigen.get(b.id) === gewechselt && (!b.gewechselt_am || eigen.get(b.id)! > b.gewechselt_am);
-		const stand_alt = gewechselt !== null && b.stand_seit !== null && b.stand_seit.slice(0, 10) < gewechselt && tage_zwischen(gewechselt, h) <= 14;
-		const frisch = eigen_neuer || stand_alt;
+		// Knapp oder stumm heißt so kurz danach: noch der alte. `last_changed` allein
+		// genügt nicht, es springt mit jedem Neustart von Home Assistant.
+		const noch_der_alte = b.stand === null || b.stand <= BALD_AB || (b.stand_seit !== null && gewechselt !== null && b.stand_seit.slice(0, 10) < gewechselt);
+		const frisch = gewechselt !== null && tage_zwischen(gewechselt, h) <= 14 && noch_der_alte;
 		// Knapp gemeldet und dann verstummt: Die Batterie ist wohl ganz leer. Bis jemand sie wechselt.
 		const z = b.stand === null ? b.zuletzt : null;
 		const war_knapp = z && z.stand <= BALD_AB && (gewechselt === null || gewechselt < heute(new Date(z.am))) ? z.stand : null;
@@ -629,7 +662,13 @@ async function wechsel_eintragen(f: { id: string; am: string; benutzer_id: strin
 	const [da] = await db
 		.select({ id: batteriewechsel.id })
 		.from(batteriewechsel)
-		.where(and(eq(batteriewechsel.haGeraetId, b.id), eq(batteriewechsel.am, f.am), eq(batteriewechsel.verworfen, false)));
+		.where(
+			and(
+				eq(batteriewechsel.haGeraetId, b.id),
+				eq(batteriewechsel.verworfen, false),
+				or(eq(batteriewechsel.am, f.am), and(eq(batteriewechsel.quelle, 'ha'), between(batteriewechsel.am, plus(f.am, -GLEICHER_WECHSEL_TAGE, 'tage'), plus(f.am, GLEICHER_WECHSEL_TAGE, 'tage'))))
+			)
+		);
 	if (da) return { id: da.id, name: b.name, hinweise: ['Der Wechsel stand schon drin.'] };
 	const hinweise: string[] = [];
 
@@ -698,7 +737,10 @@ export async function fehlende_auf_die_liste(): Promise<{ typ: string; menge: nu
 	const vorrat = (await zellvorrat(fehlt.map((z) => z.typ))).je_typ;
 	const neu: { typ: string; menge: number }[] = [];
 	for (const z of fehlt) {
-		const r = await auf_die_liste(vorrat.get(z.typ)?.name ?? `Batterien ${z.typ}`, z.fehlt);
+		const r = await auf_die_liste(vorrat.get(z.typ)?.name ?? `Batterien ${z.typ}`, z.fehlt).catch((e) => {
+			console.warn('Pleje: Einkaufsliste in Styr nicht geändert:', grund(e));
+			throw new EingabeFehler('Styr hat das nicht angenommen.', 409);
+		});
 		if (!r.schon_drauf) neu.push({ typ: z.typ, menge: z.fehlt });
 	}
 	if (neu.length) geaendert('batterien');
@@ -713,6 +755,8 @@ export async function batterien_melden(): Promise<boolean> {
 
 /** So weit zurück übernimmt Pleje Wechsel aus Battery Notes (beim ersten Lauf nicht die ganze Geschichte). */
 export const UEBERNAHME_TAGE = 14;
+/** So nah beieinander ist es derselbe Wechsel: Das Gerät meldet seinen neuen Stand oft erst am nächsten Tag, und Home Assistant nimmt dessen Datum. */
+export const GLEICHER_WECHSEL_TAGE = 3;
 
 /**
  * Welche Wechsel aus Battery Notes neu sind: Datum in den letzten
@@ -724,7 +768,7 @@ export function zu_uebernehmen(liste: Batterie[], bekannt: Map<string, string>, 
 		const am = b.gewechselt_am;
 		if (!am || am > h || tage_zwischen(am, h) > UEBERNAHME_TAGE) return false;
 		const vorher = bekannt.get(b.id);
-		return !vorher || vorher < am;
+		return !vorher || tage_zwischen(vorher, am) > GLEICHER_WECHSEL_TAGE;
 	});
 }
 
@@ -755,6 +799,9 @@ async function wechsel_uebernehmen(): Promise<number> {
 	for (const b of zu_uebernehmen(liste, bekannt, heute())) {
 		const am = b.gewechselt_am!;
 		const vorher = bekannt.get(b.id);
+		// Styr antwortet gerade nicht: in fünf Minuten wieder, sonst fehlte die Buchung für immer. Das Datum bleibt in Battery Notes
+		// stehen. Ist Styr auch am Tag danach noch weg, kommt der Wechsel ohne Buchung.
+		if (b.zelltyp && tage_zwischen(am, heute()) <= 1 && (await styr.bereit()) && !(await zellvorrat([b.zelltyp])).ok) continue;
 		const hinweise: string[] = [];
 		const buchung = await zellen_ausbuchen(b, am, hinweise);
 		const [z] = await db
@@ -787,7 +834,9 @@ async function wechsel_uebernehmen(): Promise<number> {
  * die Zeile als verworfen stehen, sonst trüge die Übernahme den Wechsel in
  * fünf Minuten wieder ein.
  */
-export async function batteriewechsel_loeschen(id: number): Promise<boolean> {
+export const batteriewechsel_loeschen = (id: number) => wechsel_nacheinander(() => wechsel_zuruecknehmen(id));
+
+async function wechsel_zuruecknehmen(id: number): Promise<boolean> {
 	// Erst verwerfen: Tippen zwei gleichzeitig, kommt nur einer weiter.
 	const [w] = await db
 		.update(batteriewechsel)

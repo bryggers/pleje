@@ -54,6 +54,20 @@ export type Batterie = {
 	zuletzt?: { stand: number; am: string } | null;
 };
 
+/**
+ * Fällt ein Zähler auf 0, war es ein Austausch oder nur ein Aussetzer, etwa
+ * beim Neustart einer Integration. Das weiß erst der nächste Blick: Beim
+ * ersten gilt noch der gemerkte Wert (staende.ts, material.ts).
+ */
+const auf_null = new Set<string>();
+const aus_heiterem_himmel = (vorher: number | null, wert: number | null): vorher is number => wert === 0 && vorher !== null && vorher > 5;
+export function kurz_auf_null(wer: string, vorher: number | null, wert: number): boolean {
+	const erstes_mal = aus_heiterem_himmel(vorher, wert) && !auf_null.has(wer);
+	if (erstes_mal) auf_null.add(wer);
+	else auf_null.delete(wer);
+	return erstes_mal;
+}
+
 const teile = (e: string) => e.split(',').map((x) => x.trim()).filter(Boolean);
 
 /** So lange gilt ein gemerkter Wert, wenn der Zähler schweigt. */
@@ -78,10 +92,10 @@ async function fehlerfrei<T>(was: string, f: () => Promise<T>, sonst: T): Promis
  * Werte aus HA und ob der gemerkte einspringen darf: wenn HA verbunden ist,
  * aber nicht antwortet, oder die Entity da ist, aber gerade nichts meldet.
  */
-async function aus_ha(entities: string[]): Promise<{ werte: Map<string, number | null>; schweigt: (entity: string) => boolean }> {
-	if (!(await ha.bereit())) return { werte: new Map(), schweigt: () => false };
+async function aus_ha(entities: string[]): Promise<{ werte: Map<string, number | null>; schweigt: (entity: string) => boolean; fehlt: (entity: string) => boolean }> {
+	if (!(await ha.bereit())) return { werte: new Map(), schweigt: () => false, fehlt: () => false };
 	const werte = await fehlerfrei('HA', () => ha_zahlen(entities), null);
-	return { werte: werte ?? new Map(), schweigt: (e) => werte === null || werte.get(e) === null };
+	return { werte: werte ?? new Map(), schweigt: (e) => werte === null || werte.get(e) === null, fehlt: (e) => werte !== null && !werte.has(e) };
 }
 
 /**
@@ -96,13 +110,18 @@ export async function zaehlerstaende(anfragen: { entity: string; richtung: strin
 		return da.length ? (richtung === 'auf' ? Math.max(...da) : Math.min(...da)) : null;
 	};
 	if (PROBEDATEN) return anfragen.map((a) => ({ wert: einer(teile(a.entity).map((e) => PROBE_ZAEHLER[e]), a.richtung), vollstaendig: true }));
-	const { werte, schweigt } = await aus_ha(anfragen.filter((a) => !a.entity.startsWith('vm:')).flatMap((a) => teile(a.entity)));
+	const { werte, schweigt, fehlt } = await aus_ha(anfragen.filter((a) => !a.entity.startsWith('vm:')).flatMap((a) => teile(a.entity)));
 	return Promise.all(
 		anfragen.map(async (a) => {
 			if (a.entity.startsWith('vm:')) return { wert: await fehlerfrei('VictoriaMetrics', () => vm_wert(a.entity.slice(3)), null), vollstaendig: true };
 			const alle = teile(a.entity);
+			// Eine von mehreren gibt es nicht mehr: Der Wert der anderen verdeckte das.
+			if (alle.some(fehlt)) return { wert: null, vollstaendig: false };
 			const vollstaendig = !alle.some(schweigt);
-			return { wert: einer([...alle.map((e) => werte.get(e)), vollstaendig ? null : noch_gueltig(a.gemerkt)], a.richtung), vollstaendig };
+			const gemerkt = noch_gueltig(a.gemerkt);
+			const wert = einer([...alle.map((e) => werte.get(e)), vollstaendig ? null : gemerkt], a.richtung);
+			// Plötzlich 0: Bis staende.ts die 0 übernimmt, gilt noch der gemerkte Wert.
+			return { wert: aus_heiterem_himmel(gemerkt, wert) ? gemerkt : wert, vollstaendig };
 		})
 	);
 }
@@ -125,10 +144,13 @@ export async function laeufe_seit(
 				const abfrage = a.entity.slice(3).replaceAll('$DAUER', `${sekunden}s`);
 				return fehlerfrei('VictoriaMetrics', () => vm_wert(abfrage), null);
 			}
-			const nun = werte.get(a.entity) ?? (schweigt(a.entity) ? noch_gueltig(a.gemerkt) : null);
+			const gerade = werte.get(a.entity) ?? (schweigt(a.entity) ? noch_gueltig(a.gemerkt) : null);
+			const gemerkt = noch_gueltig(a.gemerkt);
+			const nun = aus_heiterem_himmel(gemerkt, gerade) ? gemerkt : gerade;
 			const damals = a.stand ?? (vm_bereit() ? await fehlerfrei('VictoriaMetrics', () => zaehler_am(a.entity, a.seit), null) : null) ?? a.basis ?? null;
-			// Zähler zurückgesetzt (neue Maschine, neue Integration): ab null zählen.
-			return nun !== null && damals !== null ? (nun >= damals ? nun - damals : nun) : null;
+			if (nun === null || damals === null) return null;
+			// Zähler zurückgesetzt (neue Maschine, neue Integration): ab null zählen. Ein, zwei Läufe zurück sind nur der alte Stand nach einem Absturz von Home Assistant.
+			return nun >= damals ? nun - damals : damals - nun <= 2 ? 0 : nun;
 		})
 	);
 }

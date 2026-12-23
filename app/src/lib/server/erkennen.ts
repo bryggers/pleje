@@ -20,6 +20,7 @@ import { reihe, vm_bereit, vm_verlauf } from './vm';
 import { heute, plus, tage_zwischen } from '#lib/faellig';
 import { material_verbuchen } from './material';
 import { grund } from './log';
+import { HAND_NACH_SPRUNG_TAGE, SPRUNG_NACH_HAND_TAGE } from './sprung';
 
 /** Höchstens so weit zurück wird gesucht. */
 const FENSTER_TAGE = 60;
@@ -29,8 +30,6 @@ const FENSTER_TAGE = 60;
  * Tag fallen: Die Maschine zählt oft erst nach dem nächsten Bezug neu, oder
  * jemand trägt es am Tag danach noch von Hand nach.
  */
-export const SPRUNG_NACH_HAND_TAGE = 7;
-export const HAND_NACH_SPRUNG_TAGE = 2;
 const deckt_ab = (am: string, sprung: string) => {
 	const t = tage_zwischen(am, sprung);
 	return t >= -HAND_NACH_SPRUNG_TAGE && t <= SPRUNG_NACH_HAND_TAGE;
@@ -49,7 +48,11 @@ export function spruenge(werte: [number, number][], richtung: string, mindestens
 		const vorher = werte[i - 1][1];
 		const d = werte[i][1] - vorher;
 		if (Number.isNaN(d)) continue;
-		if (richtung === 'auf' ? d <= -mindestens && vorher >= nahe : d >= mindestens && vorher <= nahe) treffer.push(werte[i][0]);
+		// Kurz auf 0 und zurück ist ein Aussetzer.
+		if (richtung === 'auf' && werte[i][1] === 0 && werte[i + 1]?.[1] >= nahe) continue;
+		if (richtung !== 'auf' && vorher === 0 && i > 1 && werte[i - 2][1] > nahe) continue;
+		// Danach muss er aus dem Bereich um die Fälligkeit heraus sein, sonst hat er nur geschwankt.
+		if (richtung === 'auf' ? d <= -mindestens && vorher >= nahe && werte[i][1] <= nahe : d >= mindestens && vorher <= nahe && werte[i][1] >= nahe) treffer.push(werte[i][0]);
 	}
 	return treffer;
 }
@@ -75,21 +78,26 @@ export const erkennbar = (a: Pick<Aufgabe, 'art' | 'entity'>) =>
 export async function spruenge_eintragen(a: Aufgabe, tage: string[]): Promise<number> {
 	if (!tage.length) return 0;
 	const ab = plus(heute(), -FENSTER_TAGE - SPRUNG_NACH_HAND_TAGE, 'tage');
-	const [schon, verworfen] = await Promise.all([
-		db.select({ am: erledigt.am }).from(erledigt).where(and(eq(erledigt.aufgabeId, a.id), gte(erledigt.am, ab))),
-		db.select({ am: sprungVerworfen.am }).from(sprungVerworfen).where(and(eq(sprungVerworfen.aufgabeId, a.id), gte(sprungVerworfen.am, ab)))
-	]);
 	const [g] = await db.select({ name: geraet.name }).from(geraet).where(eq(geraet.id, a.geraetId));
 	let neu = 0;
 	for (const t of tage) {
-		if (schon.some((s) => deckt_ab(s.am, t)) || verworfen.some((v) => Math.abs(tage_zwischen(v.am, t)) <= 1)) continue;
-		const [eintrag] = await db
-			.insert(erledigt)
-			.values({ aufgabeId: a.id, am: t, quelle: 'ha', notiz: 'Von Home Assistant erkannt.' })
-			.returning({ id: erledigt.id });
-		// Nur frisch Erkanntes verbraucht jetzt Material.
-		if (tage_zwischen(t, heute()) <= 7) await material_verbuchen(a, eintrag.id, null);
-		schon.push({ am: t });
+		const eintrag = await db.transaction(async (tx) => {
+			// Sperrt die Aufgabe wie das Abhaken (pflege.ts › erledigen): Wer zuerst kommt, trägt ein. Hat jemand den Zähler gewechselt, gehört der Sprung nicht mehr dazu.
+			const [jetzt] = await tx.select({ entity: aufgabe.entity, bis: aufgabe.verschobenBis }).from(aufgabe).where(eq(aufgabe.id, a.id)).for('update');
+			if (jetzt?.entity !== a.entity) return null;
+			const schon = await tx.select({ am: erledigt.am }).from(erledigt).where(and(eq(erledigt.aufgabeId, a.id), gte(erledigt.am, ab)));
+			const verworfen = await tx.select({ am: sprungVerworfen.am }).from(sprungVerworfen).where(and(eq(sprungVerworfen.aufgabeId, a.id), gte(sprungVerworfen.am, ab)));
+			if (schon.some((s) => deckt_ab(s.am, t)) || verworfen.some((v) => Math.abs(tage_zwischen(v.am, t)) <= 1)) return null;
+			const [e] = await tx
+				.insert(erledigt)
+				.values({ aufgabeId: a.id, am: t, quelle: 'ha', notiz: 'Von Home Assistant erkannt.', verschobenBis: jetzt.bis })
+				.returning({ id: erledigt.id });
+			await tx.update(aufgabe).set({ verschobenBis: null }).where(eq(aufgabe.id, a.id));
+			// Nur frisch Erkanntes verbraucht jetzt Material.
+			if (tage_zwischen(t, heute()) <= 7) await material_verbuchen(a, e.id, null, tx);
+			return e;
+		});
+		if (!eintrag) continue;
 		neu++;
 		melden({ art: 'aufgabe_erledigt', daten: { erledigt_id: eintrag.id, aufgabe_id: a.id, titel: a.titel, geraet: g?.name ?? '', am: t, quelle: 'ha', wer: null } });
 	}
@@ -103,7 +111,7 @@ export async function spruenge_eintragen(a: Aufgabe, tage: string[]): Promise<nu
 /** Stündlich, nur mit VictoriaMetrics: Dort steht auch, was während eines Neustarts geschah. */
 export async function erkennen(): Promise<number> {
 	if (PROBEDATEN || !vm_bereit()) return 0;
-	const aufgaben = (await db.select().from(aufgabe).where(eq(aufgabe.aktiv, true))).filter(erkennbar);
+	const aufgaben = (await db.select({ a: aufgabe }).from(aufgabe).innerJoin(geraet, eq(aufgabe.geraetId, geraet.id)).where(and(eq(aufgabe.aktiv, true), eq(geraet.aktiv, true)))).map((z) => z.a).filter(erkennbar);
 	const bis = Date.now() / 1000;
 	const von = bis - FENSTER_TAGE * 86400;
 	let neu = 0;
@@ -113,6 +121,8 @@ export async function erkennen(): Promise<number> {
 			const r = await reihe(a.entity!.split('.')[1]);
 			if (!r) continue;
 			werte = await vm_verlauf(`last_over_time(${r}[1d])`, von, bis);
+			// Steht er jetzt auf 0, weiß erst der nächste Lauf, ob er dort bleibt.
+			if (werte.at(-1)?.[1] === 0 && werte.at(-2)?.[1] !== 0) werte.pop();
 		} catch (e) {
 			console.warn('Pleje: Erkennen, VM nicht lesbar:', grund(e));
 			return neu;

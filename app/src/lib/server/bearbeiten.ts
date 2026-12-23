@@ -2,16 +2,17 @@
  * Geräte, Räume und Aufgaben anlegen, ändern, entfernen, verschieben und
  * auslassen. Entfernen blendet nur aus (`aktiv`), der Verlauf bleibt.
  */
-import { and, asc, eq, max, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, max, ne } from 'drizzle-orm';
 import type { RequestEvent } from '@sveltejs/kit';
 import { db } from './db';
 import { aufgabe, erledigt, geraet, raum } from './db/schema';
 import { falsch, text_feld, zahl_feld } from './formular';
 import { EingabeFehler, als_aktion } from './fehler';
 import { geaendert } from './ereignisse';
-import { heute, ist_tag } from '#lib/faellig';
+import { heute, ist_tag, plus } from '#lib/faellig';
 import { ARTEN } from '#lib/arten';
 import { material_finden } from './material';
+import { DOPPELT, auslassen_am } from './pflege';
 import { zaehlerstand_am } from './quelle';
 import { aufgabe_aus_form, auslassbar, verschieben_fehler } from '#lib/aufgabe_form';
 
@@ -29,7 +30,7 @@ export async function geraet_sichern_aktion({ request }: RequestEvent) {
 	const name = text_feld(form, 'name', 80);
 	if (!name) return falsch('Wie heißt das Gerät?');
 	const art = String(form.get('art') ?? '');
-	if (!(art in ARTEN)) return falsch('Bitte ein Symbol wählen.');
+	if (!Object.hasOwn(ARTEN, art)) return falsch('Bitte ein Symbol wählen.');
 	const handbuchUrl = text_feld(form, 'handbuch', 500);
 	if (handbuchUrl && !/^https?:\/\//i.test(handbuchUrl)) return falsch('Das Handbuch bitte als Adresse mit http.');
 
@@ -121,7 +122,10 @@ export async function aufgabe_sichern_aktion({ request }: RequestEvent) {
 	if (alt) {
 		// Eine andere Notiz oder ein Tippfehler im Titel holt nichts zurück, was jemand auf später gelegt hat. Ein anderer Rhythmus schon.
 		const anders = Object.entries(f).some(([k, w]) => JSON.stringify(w) !== JSON.stringify(alt[k as keyof typeof alt] ?? null));
-		await db.update(aufgabe).set({ ...neu, ...(anders ? { verschobenBis: null } : {}) }).where(eq(aufgabe.id, alt.id));
+		// Wichtiges ruht höchstens einen Monat, auch wenn es erst jetzt wichtig wird.
+		const hoechstens = plus(heute(), 1, 'monate');
+		const zu_lang = gemeinsam.wichtig && alt.verschobenBis !== null && alt.verschobenBis > hoechstens;
+		await db.update(aufgabe).set({ ...neu, ...(anders ? { verschobenBis: null } : zu_lang ? { verschobenBis: hoechstens } : {}) }).where(eq(aufgabe.id, alt.id));
 		// Der gemerkte Stand gehört zum alten Zähler oder zur alten Art zu zählen.
 		if (andere_messung) await db.update(erledigt).set({ zaehlerStand: null }).where(eq(erledigt.aufgabeId, alt.id));
 	} else {
@@ -178,11 +182,23 @@ export async function verschieben(id: number | null, bis: string | null) {
 export async function auslassen(id: number | null, wer: { benutzer_id: string | null; ueber?: string | null }): Promise<number> {
 	const a = await aufgabe_noetig(id);
 	if (!auslassbar(a.art)) throw new EingabeFehler('Zähler aus Home Assistant lassen sich nur verschieben.', 409);
-	const [n] = await db
-		.insert(erledigt)
-		.values({ aufgabeId: a.id, am: heute(), quelle: 'uebersprungen', benutzerId: wer.benutzer_id, ueber: wer.ueber ?? null, verschobenBis: a.verschobenBis })
-		.returning({ id: erledigt.id });
-	await db.update(aufgabe).set({ verschobenBis: null }).where(eq(aufgabe.id, a.id));
+	const am = await auslassen_am(a);
+	const n = await db.transaction(async (tx) => {
+		// Wie beim Erledigen: Der zweite Tipp wartet auf die Aufgabe und sieht dann den ersten.
+		await tx.update(aufgabe).set({ verschobenBis: null }).where(eq(aufgabe.id, a.id));
+		const [schon] = await tx
+			.select({ id: erledigt.id })
+			.from(erledigt)
+			.where(and(eq(erledigt.aufgabeId, a.id), eq(erledigt.quelle, 'uebersprungen'), gt(erledigt.angelegtAm, DOPPELT)))
+			.orderBy(desc(erledigt.id))
+			.limit(1);
+		if (schon) return schon;
+		const [neu] = await tx
+			.insert(erledigt)
+			.values({ aufgabeId: a.id, am, quelle: 'uebersprungen', benutzerId: wer.benutzer_id, ueber: wer.ueber ?? null, verschobenBis: a.verschobenBis })
+			.returning({ id: erledigt.id });
+		return neu;
+	});
 	geaendert('pflege');
 	return n.id;
 }

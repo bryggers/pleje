@@ -234,10 +234,16 @@ export function ingress_pfad_pruefen(roh: string | null | undefined): string {
 
 /** Liest die HA-Supervisor-Benutzerköpfe aus einer Anfrage. */
 export function ha_benutzer_lesen(headers: Headers): HaBenutzer | null {
-	const id = headers.get('x-remote-user-id')?.trim();
+	/** Home Assistant schickt UTF-8, Node liest Kopfzeilen als Latin-1: Aus „Jörg“ wurde „JÃ¶rg“. */
+	const lies = (n: string) => {
+		const roh = headers.get(n) ?? '';
+		const t = Buffer.from(roh, 'latin1').toString('utf8');
+		return (t.includes('\ufffd') ? roh : t).trim();
+	};
+	const id = lies('x-remote-user-id');
 	if (!id || id.length > 128) return null;
-	const name = headers.get('x-remote-user-name')?.trim() || id;
-	const anzeige = headers.get('x-remote-user-display-name')?.trim() || name;
+	const name = lies('x-remote-user-name') || id;
+	const anzeige = lies('x-remote-user-display-name') || name;
 	return {
 		id,
 		benutzername: name.slice(0, 60),

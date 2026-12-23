@@ -13,33 +13,37 @@
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { PROBEDATEN } from '$app/env/private';
 import { db } from './db';
-import { aufgabe } from './db/schema';
+import { aufgabe, geraet } from './db/schema';
 import { erkennbar, sprung_tage, spruenge_eintragen } from './erkennen';
-import { zaehlerstaende } from './quelle';
+import { kurz_auf_null, zaehlerstaende } from './quelle';
 import { vm_bereit } from './vm';
 
 export async function staende_nachziehen(jetzt = new Date()): Promise<number> {
 	if (PROBEDATEN) return 0;
 	const aufgaben = (
 		await db
-			.select()
+			.select({ a: aufgabe })
 			.from(aufgabe)
-			.where(and(eq(aufgabe.aktiv, true), inArray(aufgabe.art, ['zaehler', 'laeufe']), isNotNull(aufgabe.entity)))
-	).filter((a) => !a.entity!.startsWith('vm:'));
+			.innerJoin(geraet, eq(aufgabe.geraetId, geraet.id))
+			.where(and(eq(aufgabe.aktiv, true), eq(geraet.aktiv, true), inArray(aufgabe.art, ['zaehler', 'laeufe']), isNotNull(aufgabe.entity)))
+	)
+		.map((z) => z.a)
+		.filter((a) => !a.entity!.startsWith('vm:'));
 	if (!aufgaben.length) return 0;
 	const werte = await zaehlerstaende(aufgaben.map((a) => ({ entity: a.entity!, richtung: a.richtung })));
 	let neu = 0;
 	for (const [i, a] of aufgaben.entries()) {
 		const { wert, vollstaendig } = werte[i];
 		// Schweigt eine von mehreren, wäre es der Wert der anderen. Den nicht merken.
-		if (wert === null || !vollstaendig) continue;
+		if (wert === null || !vollstaendig || kurz_auf_null(`a${a.id}`, a.letzterWert, wert)) continue;
 		if (!vm_bereit() && erkennbar(a) && a.letzterWert !== null && a.letzterWertAm) {
 			neu += await spruenge_eintragen(a, sprung_tage(a, [[a.letzterWertAm.getTime() / 1000, a.letzterWert], [jetzt.getTime() / 1000, wert]]));
 		}
 		await db
 			.update(aufgabe)
 			.set({ letzterWert: wert, letzterWertAm: jetzt, ...(a.art === 'laeufe' && a.zaehlerBasis === null ? { zaehlerBasis: wert } : {}) })
-			.where(eq(aufgabe.id, a.id));
+			// Hat inzwischen jemand einen anderen Zähler gewählt, gehört der Wert nicht dazu.
+			.where(and(eq(aufgabe.id, a.id), eq(aufgabe.entity, a.entity!), eq(aufgabe.art, a.art)));
 	}
 	return neu;
 }
