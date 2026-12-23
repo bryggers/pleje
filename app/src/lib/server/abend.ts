@@ -62,6 +62,8 @@ export const abendtext_jetzt = async () => abendtext(await aufgaben_mit_stand())
 export async function abend_pruefen(jetzt = new Date()) {
 	const stunde = stunde_in_berlin(jetzt);
 	if (stunde < ABEND_VON || stunde >= ABEND_BIS || !push_bereit()) return;
+	// Erst nachsehen, dann den Platz belegen: Scheitert das Nachsehen, versucht es der nächste Blick in fünf Minuten.
+	let text: Promise<Mitteilung | null> | undefined;
 	const personen = await db
 		.selectDistinct({ id: benutzer.id, benutzername: benutzer.benutzername, anzeigename: benutzer.anzeigename, haBenutzerId: benutzer.haBenutzerId })
 		.from(pushAnmeldung)
@@ -73,10 +75,10 @@ export async function abend_pruefen(jetzt = new Date()) {
 		const [schon] = await db.select({ s: versand.schluessel }).from(versand).where(eq(versand.schluessel, schluessel));
 		// Unterwegs: beim nächsten Mal wieder nachsehen.
 		if (schon || (await ist_unterwegs(p))) continue;
+		const m = await (text ??= abendtext_jetzt());
 		// Erst den Platz belegen, dann schicken. Auch wenn nichts offen ist, gilt das für den ganzen Abend.
 		const [frei] = await db.insert(versand).values({ schluessel }).onConflictDoNothing().returning({ s: versand.schluessel });
 		if (!frei) continue;
-		const m = await abendtext_jetzt();
 		let ergebnis = 'alles abgehakt';
 		if (m) {
 			// Nach Mitternacht ist sie überholt.

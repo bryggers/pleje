@@ -2,6 +2,23 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-23: **Fehlerdurchgang am Server**, jeder Punkt mit Test:
+  - **Aufgaben mit mehreren Monaten** ließen einen aus: Wer die Klingen für „April, Juni
+    und August“ erst nach dem 17. April wechselte, sah den Juni nie. Ein Erledigen zählt
+    jetzt für den Monat, in dem es geschah, dazwischen für den näheren.
+  - **Zweimal getippt** ist einmal erledigt. Vorher standen zwei Einträge im Verlauf, und
+    das Material ging doppelt ab.
+  - **„Später“ gilt weiter**, wenn jemand nur Titel oder Notiz ändert.
+  - **Batteriewechsel** stand doppelt im Verlauf, wenn die Übernahme aus Home Assistant
+    genau dazwischen nachsah.
+  - **Wochen- und Abendmitteilung** fielen aus, wenn die Datenbank in diesem Moment hakte.
+    Jetzt kommt sie fünf Minuten später.
+  - Kauf-Aufgaben erinnern nicht mehr an Geräte, die es nicht mehr gibt. „noch 1 Tasse“
+    statt „noch 1 Tassen“.
+  - Konten: Als App in Home Assistant entsteht das erste Konto nur dort, nicht über den
+    offenen Port. Wer von außen Passwörter rät, sperrt niemanden mehr am Ändern seines
+    eigenen. Kopfzeilen gegen fremdes Einrahmen. Mitteilungen gehen nur an Push-Dienste
+    über https.
 - 2026-12-23: **Abendmitteilung.** Ist um 19 Uhr noch etwas Tägliches oder Wöchentliches
   offen, meldet sich Pleje. Ein Tipp öffnet es, ein zweiter hakt es ab
   ([architektur.md](architektur.md#mitteilungen)). Wer laut Home Assistant unterwegs ist,

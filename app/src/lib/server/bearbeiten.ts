@@ -87,7 +87,7 @@ export async function aufgabe_sichern_aktion({ request }: RequestEvent) {
 	};
 
 	const [alt] = id === null ? [] : await db.select().from(aufgabe).where(eq(aufgabe.id, id));
-	if (id !== null && !alt) return falsch('Diese Aufgabe gibt es nicht mehr.');
+	if (id !== null && !alt?.aktiv) return falsch('Diese Aufgabe gibt es nicht mehr.');
 
 	// Erst nach allen Prüfungen aufrufen: Es legt neues Material an.
 	const material_felder = async () => {
@@ -119,7 +119,9 @@ export async function aufgabe_sichern_aktion({ request }: RequestEvent) {
 		...(f.art === 'laeufe' && (andere_messung || alt?.startAm !== f.startAm) ? { zaehlerBasis: await zaehlerstand_am(f.entity!, f.startAm ?? heute()) } : {})
 	};
 	if (alt) {
-		await db.update(aufgabe).set({ ...neu, verschobenBis: null }).where(eq(aufgabe.id, alt.id));
+		// Eine andere Notiz oder ein Tippfehler im Titel holt nichts zurück, was jemand auf später gelegt hat. Ein anderer Rhythmus schon.
+		const anders = Object.entries(f).some(([k, w]) => JSON.stringify(w) !== JSON.stringify(alt[k as keyof typeof alt] ?? null));
+		await db.update(aufgabe).set({ ...neu, ...(anders ? { verschobenBis: null } : {}) }).where(eq(aufgabe.id, alt.id));
 		// Der gemerkte Stand gehört zum alten Zähler oder zur alten Art zu zählen.
 		if (andere_messung) await db.update(erledigt).set({ zaehlerStand: null }).where(eq(erledigt.aufgabeId, alt.id));
 	} else {

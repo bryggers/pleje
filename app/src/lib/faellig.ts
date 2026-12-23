@@ -174,6 +174,25 @@ function monatsende(d: string): string {
 	return iso(new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)));
 }
 
+/** So viele Tage vor einem Monat zählt ein Erledigen schon für ihn. */
+const SAISON_VORLAUF_TAGE = 45;
+
+/**
+ * Der Erste des Monats, der nach diesem Erledigen als Nächstes dran ist. Es
+ * zählt für den Monat, in dem es geschah. Dazwischen zählt es für den
+ * näheren, nach vorn höchstens `SAISON_VORLAUF_TAGE`: Klingen für April, Juni
+ * und August, Ende April gewechselt, sind im Juni trotzdem wieder dran.
+ */
+function naechste_saison(letzte: string, monate: number[]): string {
+	const jahr = Number(letzte.slice(0, 4));
+	const erste = [jahr - 1, jahr, jahr + 1, jahr + 2].flatMap((j) => monate.map((m) => `${j}-${String(m).padStart(2, '0')}-01`));
+	const i = erste.findIndex((e) => e > letzte);
+	const bis = tage_zwischen(letzte, erste[i]);
+	// Im Monat selbst ist `seit` höchstens null.
+	const seit = tage_zwischen(monatsende(erste[i - 1]), letzte);
+	return seit > 0 && bis <= SAISON_VORLAUF_TAGE && bis < seit ? erste[i + 1] : erste[i];
+}
+
 /** „alle 6 Monate“, „jährlich“, „alle 2 Wochen“. */
 export function rhythmus_intervall(wert: number, einheit: Einheit, wochentag?: number | null): string {
 	if (einheit === 'wochen' && wochentag) {
@@ -236,7 +255,7 @@ function zahl(n: number): string {
  *   Entity fehlt).
  */
 /** Einzahl der Einheiten, die Zähler zeigen („noch 1 Getränk“). */
-const EINZAHL: Record<string, string> = { Getränke: 'Getränk', Updates: 'Update', Tassen: 'Tasse', Waschladungen: 'Waschladung' };
+const EINZAHL: Record<string, string> = { Läufe: 'Lauf', Getränke: 'Getränk', Updates: 'Update', Tassen: 'Tasse', Waschladungen: 'Waschladung', Stunden: 'Stunde', Seiten: 'Seite' };
 export const einheit_text = (n: number, einheit: string) => (n === 1 ? (EINZAHL[einheit] ?? einheit) : einheit);
 
 /** So lange überstimmt ein Erledigen von Hand einen Zählerstand, der noch nicht nachgezogen hat. */
@@ -346,22 +365,12 @@ function nach_regel(
 		const monate = [...(a.monate ?? [])].sort((x, y) => x - y);
 		if (!monate.length) return unbekannt('ohne Monat');
 		const rhythmus = rhythmus_saison(a.monate ?? []);
-		// Erledigt kurz vor dem Monat zählt noch für ihn (45 Tage Vorlauf).
-		const sperre = letzte ? plus(letzte, 45, 'tage') : null;
-		const jahr0 = tag(letzte ?? h).getUTCFullYear() - 1;
-		let faellig_am: string | null = null;
-		for (let j = jahr0; j <= jahr0 + 3 && !faellig_am; j++) {
-			for (const m of monate) {
-				const erster = `${j}-${String(m).padStart(2, '0')}-01`;
-				// Ohne Erledigtes zählt der erste Monat seit dem Anlegen: Er wird
-				// überfällig und springt nicht still ins nächste Jahr.
-				const passt = sperre ? erster > sperre : monatsende(erster) >= a.angelegtAm;
-				if (passt) {
-					faellig_am = erster;
-					break;
-				}
-			}
-		}
+		// Ohne Erledigtes zählt der erste Monat seit dem Anlegen: Er wird
+		// überfällig und springt nicht still ins nächste Jahr.
+		const jahr0 = tag(h).getUTCFullYear() - 1;
+		const erster_seit_anlage = () =>
+			[0, 1, 2, 3].flatMap((n) => monate.map((m) => `${jahr0 + n}-${String(m).padStart(2, '0')}-01`)).find((e) => monatsende(e) >= a.angelegtAm);
+		const faellig_am = letzte ? naechste_saison(letzte, monate) : erster_seit_anlage();
 		if (!faellig_am) return unbekannt(rhythmus);
 		const t = tage_zwischen(h, faellig_am);
 		if (h > monatsende(faellig_am)) {
@@ -410,8 +419,7 @@ function nach_regel(
 		if (messung === null || !n) return unbekannt(rhythmus);
 		const rest = n - messung;
 		const stand: Stand = rest <= 0 ? 'ueberfaellig' : rest <= n * 0.2 ? 'woche' : rest <= n * 0.5 ? 'bald' : 'spaeter';
-		const rechts =
-			rest === 0 ? 'jetzt' : rest === -1 && e === 'Läufe' ? '1 Lauf drüber' : rest < 0 ? `${zahl(-rest)} ${e} drüber` : rest === 1 && e === 'Läufe' ? 'noch 1 Lauf' : `noch ${zahl(rest)} ${e}`;
+		const rechts = rest === 0 ? 'jetzt' : rest < 0 ? `${zahl(-rest)} ${einheit_text(-rest, e)} drüber` : `noch ${zahl(rest)} ${einheit_text(rest, e)}`;
 		return { stand, faellig_am: null, tage: null, rechts, rhythmus };
 	}
 

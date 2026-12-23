@@ -22,12 +22,14 @@ type Eingang = {
 export const POST: RequestHandler = async ({ request, locals }) => {
 	if (!locals.benutzer) error(401, 'Nicht angemeldet.');
 
-	const eingang = (await request.json().catch(() => ({}))) as Eingang;
+	const eingang = ((await request.json().catch(() => null)) ?? {}) as Eingang;
 	const endpunkt = eingang.anmeldung?.endpoint;
 	const p256dh = eingang.anmeldung?.keys?.p256dh;
 	const auth = eingang.anmeldung?.keys?.auth;
 
 	if (!endpunkt || !p256dh || !auth) error(400, 'Unvollständige Anmeldung.');
+	// Dorthin schickt Pleje später von selbst Anfragen: nur zu einem Push-Dienst im Netz, nie zu Nachbarn im Haus.
+	if (!URL.canParse(endpunkt) || new URL(endpunkt).protocol !== 'https:') error(400, 'Das ist kein Push-Dienst.');
 	const arten = {
 		...(typeof eingang.woche === 'boolean' ? { woche: eingang.woche } : {}),
 		...(typeof eingang.abend === 'boolean' ? { abend: eingang.abend } : {})
@@ -40,7 +42,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			endpunkt,
 			p256dh,
 			auth,
-			geraetename: eingang.geraetename?.slice(0, 60) ?? null,
+			geraetename: String(eingang.geraetename ?? '').slice(0, 60) || null,
 			zuletztBenutztAm: new Date(),
 			...arten
 		})
@@ -52,7 +54,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 				benutzerId: locals.benutzer.id,
 				p256dh,
 				auth,
-				geraetename: eingang.geraetename?.slice(0, 60) ?? null,
+				geraetename: String(eingang.geraetename ?? '').slice(0, 60) || null,
 				zuletztBenutztAm: new Date(),
 				...arten
 			}

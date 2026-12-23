@@ -177,11 +177,17 @@ export async function material_mit_stand(aufgaben?: AufgabeMitStand[], nur: (m: 
 async function bezuege(liste: Aufgabe[], letzte: Map<number, string>): Promise<Map<number, Bezug>> {
 	const ids = [...new Set(liste.filter((a) => a.art === 'vorlauf' && a.bezugAufgabeId).map((a) => a.bezugAufgabeId!))];
 	if (!ids.length) return new Map();
-	const b = new Map((await db.select().from(aufgabe).where(inArray(aufgabe.id, ids))).map((x) => [x.id, x]));
+	// Entfernt oder an einem entfernten Gerät: Davor ist nichts mehr zu kaufen.
+	const zeilen = await db
+		.select({ a: aufgabe })
+		.from(aufgabe)
+		.innerJoin(geraet, eq(aufgabe.geraetId, geraet.id))
+		.where(and(inArray(aufgabe.id, ids), eq(aufgabe.aktiv, true), eq(geraet.aktiv, true)));
+	const b = new Map(zeilen.map((x) => [x.a.id, x.a]));
 	const m = new Map<number, Bezug>();
 	for (const a of liste) {
 		const z = a.art === 'vorlauf' && a.bezugAufgabeId ? b.get(a.bezugAufgabeId) : undefined;
-		if (!z || !z.aktiv) continue;
+		if (!z) continue;
 		const l = letzte.get(z.id) ?? null;
 		m.set(a.id, { titel: z.titel, faellig_am: faelligkeit(regel(z), l).faellig_am, seit: l ?? z.startAm ?? heute(z.angelegtAm) });
 	}
@@ -271,6 +277,9 @@ async function stand_beim_erledigen(a: Aufgabe, am: string): Promise<number | nu
 	return l && l.stand !== null && (!a.letzterWertAm || l.eingetragen > a.letzterWertAm) ? l.stand : a.letzterWert;
 }
 
+/** Zweimal getippt oder zwei zugleich: So kurz hintereinander am selben Tag ist es dasselbe Mal. */
+const DOPPELT = sql`now() - interval '2 minutes'`;
+
 export async function erledigen(f: {
 	aufgabe_id: number;
 	am: string;
@@ -286,9 +295,21 @@ export async function erledigen(f: {
 	if (!z) return null;
 	const a = z.a;
 	const zaehlerStand = await stand_beim_erledigen(a, f.am);
-	const [neu] = await db.transaction(async (tx) => {
+	const { neu, schon } = await db.transaction(async (tx) => {
+		// Sperrt die Aufgabe: Der zweite Tipp wartet hier und sieht dann den ersten.
 		await tx.update(aufgabe).set({ verschobenBis: null }).where(eq(aufgabe.id, a.id));
-		return tx
+		const [schon] = await tx
+			.select({ id: erledigt.id })
+			.from(erledigt)
+			.where(and(eq(erledigt.aufgabeId, a.id), eq(erledigt.am, f.am), eq(erledigt.quelle, 'hand'), gt(erledigt.angelegtAm, DOPPELT)))
+			.orderBy(desc(erledigt.id))
+			.limit(1);
+		if (schon) {
+			// Kam beim zweiten Mal eine Notiz oder ein Preis dazu, geht das nicht verloren.
+			if (f.notiz || f.kosten_cent !== null) await tx.update(erledigt).set({ ...(f.notiz ? { notiz: f.notiz } : {}), ...(f.kosten_cent !== null ? { kostenCent: f.kosten_cent } : {}) }).where(eq(erledigt.id, schon.id));
+			return { neu: schon, schon: true };
+		}
+		const [neu] = await tx
 			.insert(erledigt)
 			.values({
 				aufgabeId: a.id,
@@ -302,6 +323,7 @@ export async function erledigen(f: {
 				verschobenBis: a.verschobenBis
 			})
 			.returning({ id: erledigt.id });
+		return { neu, schon: false };
 	});
 	const alle_letzten = await letzte_je_aufgabe();
 	const letzte = alle_letzten.get(a.id) ?? f.am;
@@ -309,6 +331,10 @@ export async function erledigen(f: {
 	// Gleich nach dem Erledigen stehen Läufe wieder bei null, Zähler bleiben,
 	// bis HA den neuen Stand meldet (Phase 2).
 	const naechste = faelligkeit(regel({ ...a, verschobenBis: null }, bezug), letzte, a.art === 'laeufe' ? 0 : null);
+	if (schon) {
+		geaendert('pflege');
+		return { id: neu.id, titel: a.titel, naechste, material: null };
+	}
 	const gebucht = f.ausbuchen ? await material_verbuchen(a, neu.id, f.benutzer_id) : null;
 	const [person] = f.benutzer_id ? await db.select({ name: benutzer.anzeigename }).from(benutzer).where(eq(benutzer.id, f.benutzer_id)) : [];
 	melden({
@@ -574,11 +600,25 @@ export async function batterien_mit_stand() {
 }
 
 /**
+ * Eintragen und Übernehmen nacheinander: Das Datum steht schon in Battery Notes,
+ * bevor Pleje seine Zeile schreibt. Wer genau dann nachsieht, trüge denselben
+ * Wechsel noch einmal ein.
+ */
+let wechsel_reihe: Promise<unknown> = Promise.resolve();
+function wechsel_nacheinander<T>(tun: () => Promise<T>): Promise<T> {
+	const p = wechsel_reihe.then(tun, tun);
+	wechsel_reihe = p.catch(() => undefined);
+	return p;
+}
+
+/**
  * Wechsel eintragen: bei uns, mit HA_SCHREIBEN auch in Battery Notes, und
  * mit Styr die Zellen aus dem Vorrat nehmen. Was davon nicht klappt, steht
  * in `hinweise`; der Wechsel selbst gilt trotzdem.
  */
-export async function batterie_gewechselt(f: { id: string; am: string; benutzer_id: string | null; ueber?: string | null }) {
+export const batterie_gewechselt = (f: { id: string; am: string; benutzer_id: string | null; ueber?: string | null }) => wechsel_nacheinander(() => wechsel_eintragen(f));
+
+async function wechsel_eintragen(f: { id: string; am: string; benutzer_id: string | null; ueber?: string | null }) {
 	const { liste } = await batterien();
 	const b = liste.find((x) => x.id === f.id);
 	if (!b) {
@@ -695,7 +735,9 @@ export function zu_uebernehmen(liste: Batterie[], bekannt: Map<string, string>, 
  * das Gerät kennt, trägt Pleje den Wechsel ein (Quelle `ha`) und bucht die
  * Zellen in Styr aus. Liefert die Zahl der neuen Wechsel.
  */
-export async function batterien_uebernehmen(): Promise<number> {
+export const batterien_uebernehmen = () => wechsel_nacheinander(wechsel_uebernehmen);
+
+async function wechsel_uebernehmen(): Promise<number> {
 	if (!(await ha.bereit())) return 0;
 	vergessen('ha:');
 	const { ok, liste } = await batterien();

@@ -199,12 +199,13 @@ export async function batterien(): Promise<{ ok: boolean; liste: Batterie[] }> {
 		]);
 		const zuletzt = new Map(gemerkte.map((g) => [g.haGeraetId, g]));
 		const liste = roh.map((b): Batterie => {
-				const zahl = Number(b.stand);
+				// Ein leerer Zustand ist keine Null, sonst gälte die Batterie als leer.
+				const zahl = b.stand === '' ? NaN : Number(b.stand);
 				const weg = b.stand === 'unavailable';
 				const z = Number.isNaN(zahl) ? zuletzt.get(b.id) : undefined;
 				return {
 					id: b.id,
-					name: (b.name ?? b.entity).replace(/ Batterie\+$/, ''),
+					name: (b.name ?? b.entity).replace(/ Batter(?:ie|y)\+$/, ''),
 					bereich: null,
 					stand: Number.isNaN(zahl) ? null : Math.round(zahl),
 					zelltyp: b.typ,

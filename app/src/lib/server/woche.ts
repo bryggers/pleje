@@ -78,6 +78,10 @@ export async function wochentext_jetzt(): Promise<Mitteilung | null> {
 export async function woche_pruefen(jetzt = new Date()) {
 	const tag = versandfenster(jetzt);
 	if (!tag || !VAPID_PUBLIC_KEY) return;
+	const [schon] = await db.select({ s: versand.schluessel }).from(versand).where(eq(versand.schluessel, `woche-${tag}`));
+	if (schon) return;
+	// Vor dem Belegen: Scheitert das Nachsehen, versucht es der nächste Blick in fünf Minuten.
+	const m = await wochentext_jetzt();
 	// Erst den Platz belegen, dann schicken.
 	const [frei] = await db
 		.insert(versand)
@@ -85,7 +89,6 @@ export async function woche_pruefen(jetzt = new Date()) {
 		.onConflictDoNothing()
 		.returning({ s: versand.schluessel });
 	if (!frei) return;
-	const m = await wochentext_jetzt();
 	let ergebnis = 'nichts fällig';
 	if (m) {
 		const r = await verschicken('woche', m);

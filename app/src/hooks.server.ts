@@ -98,6 +98,9 @@ const offen = [
 	'/service-worker.js'
 ];
 
+/** Niemand rahmt Pleje ein, um einen Tipp zu stehlen, und Links mit Token bleiben unter sich. In Home Assistant steht es unter derselben Adresse im Rahmen, das bleibt erlaubt. */
+const SCHUTZ = { 'content-security-policy': "frame-ancestors 'self'", 'x-frame-options': 'SAMEORIGIN', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' };
+
 export const handle: Handle = async ({ event, resolve }) => {
 	/*
 	 * Home Assistant Ingress (lib/server/ingress.ts): Nur wenn HA_INGRESS=an
@@ -118,7 +121,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const pfad = event.url.pathname;
 	// `/__data.json` nimmt SvelteKit vorher vom Pfad ab; daran erkennt man den Seitenwechsel also nicht.
 	const aktion_oder_daten = event.request.headers.get('x-sveltekit-action') === 'true' || event.isDataRequest;
-	const fertigen = (antwort: Response) => (basis ? antwort_fuer_ingress(antwort, basis, aktion_oder_daten) : antwort);
+	const fertigen = (antwort: Response) => {
+		for (const [k, w] of Object.entries(SCHUTZ)) if (!antwort.headers.has(k)) antwort.headers.set(k, w);
+		return basis ? antwort_fuer_ingress(antwort, basis, aktion_oder_daten) : antwort;
+	};
 
 	/*
 	 * Schnittstelle (docs/api.md): Ein Schlüssel öffnet nur `/api/` und

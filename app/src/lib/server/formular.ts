@@ -5,10 +5,14 @@
 import { fail } from '@sveltejs/kit';
 import { heute, ist_tag } from '#lib/faellig';
 
+/** Mehr passt nicht in eine Spalte (`integer`), und die Abfrage damit scheiterte. */
+const HOECHSTE_ZAHL = 2_147_483_647;
+
 export function zahl_feld(form: FormData, name: string): number | null {
 	const roh = String(form.get(name) ?? '').trim();
-	if (!/^\d+$/.test(roh)) return null;
-	return Number(roh);
+	if (!/^\d{1,10}$/.test(roh)) return null;
+	const n = Number(roh);
+	return n <= HOECHSTE_ZAHL ? n : null;
 }
 
 export function datum_feld(form: FormData, name: string): string | null {

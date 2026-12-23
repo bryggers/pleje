@@ -5,11 +5,11 @@ import { db } from '#lib/server/db';
 import { benutzer, sitzung } from '#lib/server/db/schema';
 import { konfig_bilden, konfig_setzen } from '#lib/server/anmeldung_konfig';
 import { schluessel_anlegen, schluessel_widerrufen } from '#lib/server/api_schluessel';
-import { sitzung_anlegen, sitzung_beenden, sitzung_pruefen, weiter_lesen } from '#lib/server/auth';
+import { ansprueche_lesen, sitzung_anlegen, sitzung_beenden, sitzung_pruefen, weiter_lesen } from '#lib/server/auth';
 import { einladung_anlegen } from '#lib/server/einladung';
 import { antwort_fuer_ingress, ingress_konfig_setzen, ingress_pfad_pruefen } from '#lib/server/ingress';
 import { erstes_konto_anlegen, konto_mit_einladung, oidc_zulassen, KontoFehler } from '#lib/server/konten';
-import { bremse_zuruecksetzen, lokal_anmelden } from '#lib/server/passwort';
+import { bremse_zuruecksetzen, lokal_anmelden, passwort_hashen } from '#lib/server/passwort';
 import { passwort_link_anlegen, passwort_link_lesen, passwort_neu_setzen, person_entfernen } from '#lib/server/personen';
 import { passwort_aendern } from '#lib/server/profil';
 import { load as einladung_laden } from '../src/routes/einladung/[token]/+page.server';
@@ -197,8 +197,8 @@ describe('Home Assistant Ingress', () => {
 		expect((await db.select().from(benutzer).where(eq(benutzer.haBenutzerId, 'ha-1'))).length).toBe(1);
 	});
 	it('eine Einladung, in Home Assistant geöffnet, gilt auch dort', async () => {
-		an();
 		const { anna } = await zwei();
+		an();
 		const { token } = await einladung_anlegen(anna.id);
 		const jar = new Map<string, string>();
 		const seite = await einladung_laden({
@@ -215,6 +215,14 @@ describe('Home Assistant Ingress', () => {
 		an('alle');
 		const r = await rufen('GET', '/faellig', { ip: SUPERVISOR, kopf: kopf(), daten: { type: 'redirect', location: '/geraete' } });
 		expect(r.daten).toEqual({ type: 'redirect', location: `${PFAD}/geraete` });
+	});
+	it('das erste Konto entsteht dort und nicht über den offenen Port', async () => {
+		an();
+		await expect(erstes_konto_anlegen(ANNA)).rejects.toThrow('Öffne es dort zuerst');
+		await expect(oidc_zulassen({ sub: 's', benutzername: 'x', anzeigename: 'X', email: null, email_bestaetigt: true, gruppen: [], bild_url: null })).rejects.toMatchObject({ grund: 'zuerst_in_ha' });
+		expect(await db.$count(benutzer)).toBe(0);
+		expect((await rufen('GET', '/faellig', { ip: SUPERVISOR, kopf: kopf() })).status).toBe(200);
+		expect(await db.$count(benutzer)).toBe(1);
 	});
 	it('gefälschte Köpfe von anderswo oder ohne Ingress zählen nicht', async () => {
 		an('alle');
@@ -239,5 +247,31 @@ describe('Home Assistant Ingress', () => {
 		const durch_ha = { ...kopf(), 'x-forwarded-host': 'ha.example.net', 'x-forwarded-proto': 'https' };
 		expect(await senden({ ip: SUPERVISOR, kopf: { ...durch_ha, origin: 'https://ha.example.net' } })).toBe(200);
 		expect(await senden({ ip: SUPERVISOR, kopf: { ...durch_ha, origin: 'https://boese.test' } })).toBe(403);
+	});
+});
+
+describe('Härtung', () => {
+	it('wer von außen rät, sperrt nicht den, der drinnen sein Passwort ändert', async () => {
+		const a = await erstes_konto_anlegen(ANNA);
+		for (let i = 0; i < 6; i++) await lokal_anmelden('anna', `geraten-${i}-xxxx`, `10.0.0.${i}`);
+		expect(await lokal_anmelden('anna', ANNA.passwort, '10.0.0.99')).toMatchObject({ ok: false, grund: 'gesperrt' });
+		expect(await passwort_aendern(a, ANNA.passwort, 'ganz-neues-passwort', undefined)).toBe(0);
+	});
+	it('erfundene Links und eine schon eingerichtete App kosten keinen Hash', async () => {
+		await erstes_konto_anlegen(ANNA);
+		const messen = async (tun: () => Promise<unknown>) => {
+			const start = performance.now();
+			await tun().catch(() => undefined);
+			return performance.now() - start;
+		};
+		const hash = await messen(() => passwort_hashen('ein-langes-passwort'));
+		// Zehn auf einmal, damit ein einzelner Ausreißer nichts entscheidet.
+		const zehn = (tun: () => Promise<unknown>) => messen(() => Promise.allSettled(Array.from({ length: 10 }, tun)));
+		expect(await zehn(() => erstes_konto_anlegen({ ...ANNA, benutzername: 'ben' }))).toBeLessThan(hash * 5);
+		expect(await zehn(() => passwort_neu_setzen('x'.repeat(32), 'ein-langes-passwort'))).toBeLessThan(hash * 5);
+	});
+	it('eine einzelne Gruppe kommt bei manchen Anbietern als Text', () => {
+		const g = (groups: unknown) => ansprueche_lesen({ sub: 's', groups }).gruppen;
+		expect([g(['a', 'b']), g('a'), g(''), g(undefined), g({ a: 1 }), g(7)]).toEqual([['a', 'b'], ['a'], [], [], [], []]);
 	});
 });

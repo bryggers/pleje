@@ -14,6 +14,7 @@ import { anmeldung_konfig, type OidcKonfig } from './anmeldung_konfig';
 import { AnmeldeFehler } from './anmeldefehler';
 import { benutzer_uebernehmen, type Ansprueche } from './auth';
 import { einladung_einloesen, einladung_lesen, EINLADUNG_TEXTE } from './einladung';
+import { ingress_konfig } from './ingress';
 import { benutzername_mangel, benutzername_vergeben, passwort_hashen, passwort_mangel } from './passwort';
 
 /** Schlüssel der Advisory-Sperre ums Anlegen von Konten ("plej"). */
@@ -78,14 +79,25 @@ async function lokal_einfuegen(tx: Tx, k: NeuesKonto, hash: string): Promise<Ben
 	}
 }
 
+/**
+ * Läuft Pleje als App in Home Assistant, gehört das erste Konto dem, der es dort
+ * öffnet (ingress.ts). Der Port steht im selben Netz auch jedem anderen Container
+ * offen, und einer davon könnte schneller sein.
+ */
+export const erstes_nur_in_ha = () => ingress_konfig().aktiv;
+const EINGERICHTET = 'Pleje ist schon eingerichtet. Bitte anmelden.';
+
 /** /einrichten mit lokalen Konten: das erste Konto. */
 export async function erstes_konto_anlegen(eingabe: NeuesKonto): Promise<Benutzer> {
+	if (erstes_nur_in_ha()) throw new KontoFehler('Pleje läuft in Home Assistant. Öffne es dort zuerst, damit entsteht das erste Konto.');
 	if (!anmeldung_konfig().lokal) throw new KontoFehler('Lokale Konten sind ausgeschaltet (LOKALE_KONTEN).');
 	const k = konto_pruefen(eingabe);
+	// Vor dem Rechnen: Sonst hielte diese Seite den Server beschäftigt, auch wenn sie längst nicht mehr gilt.
+	if (!(await ist_leer())) throw new KontoFehler(EINGERICHTET);
 	const hash = await passwort_hashen(k.passwort);
 	return db.transaction(async (tx) => {
 		await sperren(tx);
-		if ((await anzahl(tx)) > 0) throw new KontoFehler('Pleje ist schon eingerichtet. Bitte anmelden.');
+		if ((await anzahl(tx)) > 0) throw new KontoFehler(EINGERICHTET);
 		return lokal_einfuegen(tx, k, hash);
 	});
 }
@@ -159,7 +171,11 @@ export async function oidc_zulassen(a: Ansprueche, einladung_token: string | nul
 			}
 			return b;
 		}
-		if ((await anzahl(tx)) === 0 || (k && oidc_darf_anlegen(k, a))) return benutzer_uebernehmen(a, tx);
+		if ((await anzahl(tx)) === 0) {
+			if (erstes_nur_in_ha()) throw new AnmeldeFehler('zuerst_in_ha', 'Das erste Konto entsteht in Home Assistant.');
+			return benutzer_uebernehmen(a, tx);
+		}
+		if (k && oidc_darf_anlegen(k, a)) return benutzer_uebernehmen(a, tx);
 		throw new AnmeldeFehler(
 			'verboten',
 			`${a.benutzername} (${a.email ?? 'ohne E-Mail'}, Gruppen: ${a.gruppen.join(', ') || 'keine'}) hat kein Konto und keine Einladung.`

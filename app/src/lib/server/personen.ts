@@ -167,6 +167,9 @@ export async function passwort_neu_setzen(token: string, passwort: string): Prom
 	if (!MUSTER.test(token) || !anmeldung_konfig().lokal) throw new PersonFehler(LINK_TEXTE.unbekannt, 404);
 	const mangel = passwort_mangel(passwort);
 	if (mangel) throw new PersonFehler(mangel);
+	// Vor dem Rechnen: Sonst hielten erfundene Links den Server beschäftigt.
+	const { stand } = await passwort_link_lesen(token);
+	if (stand !== 'gueltig') throw new PersonFehler(LINK_TEXTE[stand], stand === 'unbekannt' ? 404 : 400);
 	const neu = await passwort_hashen(passwort);
 
 	const b = await db.transaction(async (tx) => {

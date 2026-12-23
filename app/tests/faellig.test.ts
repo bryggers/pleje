@@ -301,3 +301,102 @@ describe('Saison ohne Erledigtes', () => {
 		expect(f.faellig_am).toBe('2027-06-01');
 	});
 });
+
+describe('saison mit mehreren Monaten', () => {
+	const f = (monate: number[], letzte: string, jetzt: string) => faelligkeit({ art: 'saison', monate, angelegtAm: '2020-01-01' }, letzte, null, am(jetzt)).faellig_am;
+
+	it('kein Monat fällt aus, nur weil es im vorigen spät wurde', () => {
+		// Die Vorlage „Klingen tauschen“: April, Juni und August.
+		expect(f([4, 6, 8], '2027-04-28', '2027-05-01')).toBe('2027-06-01');
+		expect(f([4, 6, 8], '2027-06-30', '2027-07-01')).toBe('2027-08-01');
+		expect(f([4, 6, 8], '2027-08-15', '2027-09-01')).toBe('2028-04-01');
+		expect(f([3, 4, 5], '2027-03-10', '2027-03-11')).toBe('2027-04-01');
+		expect(f([12, 1], '2027-12-31', '2027-12-31')).toBe('2028-01-01');
+	});
+	it('zwischen zwei Monaten zählt es für den näheren', () => {
+		expect(f([4, 6], '2027-05-05', '2027-05-05')).toBe('2027-06-01');
+		expect(f([4, 6], '2027-05-25', '2027-05-25')).toBe('2028-04-01');
+		expect(f([10, 12], '2027-11-05', '2027-11-05')).toBe('2027-12-01');
+	});
+	it('kurz vorher zählt für genau einen Monat', () => {
+		expect(f([3, 4], '2027-02-20', '2027-02-20')).toBe('2027-04-01');
+	});
+	it('bei einem einzelnen Monat bleibt es bei den 45 Tagen vorher', () => {
+		const vorher = (letzte: string, m: number) => {
+			for (let j = Number(letzte.slice(0, 4)) - 1; ; j++) {
+				const erster = `${j}-${String(m).padStart(2, '0')}-01`;
+				if (erster > plus(letzte, 45, 'tage')) return erster;
+			}
+		};
+		for (let i = 0, d = '2027-01-01'; i < 731; i++, d = plus(d, 1, 'tage')) for (const m of [1, 2, 6, 10, 12]) expect(f([m], d, d), `${m}: ${d}`).toBe(vorher(d, m));
+	});
+	it('jeder Monat kommt dran, wenn man ihn irgendwann in ihm erledigt', () => {
+		for (const monate of [[1, 2, 3], [4, 6, 8], [5, 8], [4, 10], [1, 12], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]]) {
+			for (const tag of ['01', '15', '28']) {
+				let letzte = `2027-${String(monate[0]).padStart(2, '0')}-${tag}`;
+				const reihe = [Number(letzte.slice(5, 7))];
+				for (let i = 1; i < monate.length * 2; i++) {
+					const naechster = f(monate, letzte, letzte)!;
+					expect(naechster > letzte).toBe(true);
+					letzte = `${naechster.slice(0, 8)}${tag}`;
+					reihe.push(Number(letzte.slice(5, 7)));
+				}
+				expect(reihe).toEqual([...monate, ...monate]);
+			}
+		}
+	});
+});
+
+describe('Läufe mit Einheit', () => {
+	it('Einzahl, wo eins übrig oder darüber ist', () => {
+		const rechts = (einheit: string, messung: number) => faelligkeit({ art: 'laeufe', schwelle: 10, einheit, angelegtAm: '2026-01-01' }, null, messung).rechts;
+		expect([9, 8, 10, 11, 12].map((n) => rechts('Läufe', n))).toEqual(['noch 1 Lauf', 'noch 2 Läufe', 'jetzt', '1 Lauf drüber', '2 Läufe drüber']);
+		expect([9, 11].map((n) => rechts('Tassen', n))).toEqual(['noch 1 Tasse', '1 Tasse drüber']);
+		expect(rechts('Std.', 9)).toBe('noch 1 Std.');
+	});
+});
+
+/** Zufällige Regeln, immer dieselben: Was für jede Aufgabe gelten muss, egal wie krumm die Tage liegen. */
+describe('gilt immer', () => {
+	let saat = 20261223;
+	const zufall = (n: number) => (saat = (saat * 1103515245 + 12345) % 2147483648) % n;
+	const aus = <T>(l: readonly T[]) => l[zufall(l.length)];
+	const regeln = Array.from({ length: 4000 }, () => {
+		const jetzt = plus('2024-01-01', zufall(1500), 'tage');
+		const art = aus(['intervall', 'saison'] as const);
+		const monate = [...new Set(Array.from({ length: 1 + zufall(4) }, () => 1 + zufall(12)))];
+		const einheit = aus(['tage', 'wochen', 'monate', 'jahre'] as const);
+		return {
+			jetzt,
+			regel: { art, monate, intervallWert: 1 + zufall(einheit === 'tage' ? 400 : 12), intervallEinheit: einheit, wochentag: einheit === 'wochen' && zufall(2) ? 1 + zufall(7) : null, wichtig: zufall(3) === 0, angelegtAm: plus(jetzt, -zufall(900), 'tage') },
+			letzte: zufall(4) ? plus(jetzt, -zufall(1200), 'tage') : null
+		};
+	});
+
+	it('Stand, Tage und Termin passen zusammen', () => {
+		for (const { regel, letzte, jetzt } of regeln) {
+			const f = faelligkeit(regel, letzte, null, am(jetzt));
+			const wo = JSON.stringify({ regel, letzte, jetzt, f });
+			expect(f.faellig_am, wo).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+			if (f.stand === 'ueberfaellig') expect(f.tage!, wo).toBeLessThan(0);
+			else expect(f.tage!, wo).toBeGreaterThanOrEqual(0);
+			if (regel.art === 'intervall') expect(f.tage, wo).toBe(tage_zwischen(jetzt, f.faellig_am!));
+			expect(f.rechts, wo).not.toMatch(/NaN|undefined|null/);
+		}
+	});
+	it('frisch erledigt ist es an diesem Tag nicht noch einmal dran', () => {
+		for (const { regel, jetzt } of regeln) {
+			const f = faelligkeit(regel, jetzt, null, am(jetzt));
+			expect(f.faellig_am! > jetzt, JSON.stringify({ regel, jetzt, f })).toBe(true);
+			expect(f.stand).not.toBe('ueberfaellig');
+		}
+	});
+	it('später erledigt heißt nie früher wieder dran', () => {
+		for (const { regel, jetzt } of regeln) {
+			const [a, b] = [plus(jetzt, -1 - zufall(200), 'tage'), jetzt];
+			const spaeter = plus(jetzt, 3000, 'tage');
+			const f = (l: string) => faelligkeit({ ...regel, wichtig: true }, l, null, am(spaeter)).faellig_am!;
+			expect(f(a) <= f(b), JSON.stringify({ regel, a, b, fa: f(a), fb: f(b) })).toBe(true);
+		}
+	});
+});

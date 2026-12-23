@@ -15,8 +15,7 @@ import {
 
 export const load: PageServerLoad = async ({ params, depends }) => {
 	depends('app:pflege');
-	const id = Number(params.id);
-	const g = Number.isInteger(id) ? await geraet_lesen(id) : null;
+	const g = /^\d{1,9}$/.test(params.id) ? await geraet_lesen(Number(params.id)) : null;
 	if (!g) error(404, 'Dieses Gerät gibt es nicht (mehr).');
 	return {
 		...g,

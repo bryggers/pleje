@@ -69,9 +69,14 @@ const VERGESSEN_MS = 24 * 60 * 60 * 1000;
 
 const zaehler = new Map<string, Zaehler>();
 
+/** Getrennt gezählt: Wer von außen Passwörter rät, soll nicht die sperren, die drinnen ihr eigenes ändern wollen. */
+const k_anmelden = (name: string) => `name:${name.trim().toLowerCase()}`;
+const k_eigenes = (name: string) => `eigenes:${name.trim().toLowerCase()}`;
+
 /** Nach einem neu gesetzten Passwort gilt keine Sperre mehr für den Namen. */
 export function bremse_freigeben(name: string) {
-	zaehler.delete(`name:${name.trim().toLowerCase()}`);
+	zaehler.delete(k_anmelden(name));
+	zaehler.delete(k_eigenes(name));
 }
 
 /** Für Tests. */
@@ -120,12 +125,11 @@ function gesperrt(schluessel: string, jetzt: number): number {
  * auch noch Rechenzeit kostet. Stimmt das Passwort, ist der Name wieder frei.
  */
 async function gebremst(
-	name: string,
+	k_name: string,
 	adresse: string | null,
 	jetzt: number,
 	pruefen: () => Promise<boolean>
 ): Promise<{ ok: true } | { ok: false; warten_ms: number }> {
-	const k_name = `name:${name.trim().toLowerCase()}`;
 	const k_adresse = adresse === null ? null : `adresse:${adresse}`;
 	const sperre = () => Math.max(gesperrt(k_name, jetzt), k_adresse ? gesperrt(k_adresse, jetzt) : 0);
 	const warten = sperre();
@@ -147,9 +151,9 @@ async function gebremst(
 	return { ok: true };
 }
 
-/** Das eigene Passwort noch einmal abfragen, etwa vor dem Ändern: dieselbe Bremse wie beim Anmelden. */
+/** Das eigene Passwort noch einmal abfragen, etwa vor dem Ändern: gebremst wie beim Anmelden. */
 export const eigenes_passwort_pruefen = (name: string, passwort: string, hash: string, jetzt = Date.now()) =>
-	gebremst(name, null, jetzt, () => passwort_pruefen(passwort.slice(0, HOECHSTLAENGE), hash));
+	gebremst(k_eigenes(name), null, jetzt, () => passwort_pruefen(passwort.slice(0, HOECHSTLAENGE), hash));
 
 /** "einer Minute", "15 Minuten", "2 Stunden" – für „Bitte in … noch einmal versuchen“. */
 export function wartezeit_text(ms: number): string {
@@ -172,7 +176,7 @@ export async function lokal_anmelden(
 ): Promise<AnmeldeErgebnis> {
 	const n = name.trim().toLowerCase();
 	let b: Benutzer | undefined;
-	const r = await gebremst(n, adresse, jetzt, async () => {
+	const r = await gebremst(k_anmelden(n), adresse, jetzt, async () => {
 		if (n && passwort.length <= HOECHSTLAENGE) {
 			[b] = await db
 				.select()

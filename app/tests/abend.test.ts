@@ -98,8 +98,8 @@ describe('Wer', () => {
 	});
 	it('ein neues Gerät bekommt beides, danach zählt der Schalter', async () => {
 		const senden = (mehr: object) =>
-			anmelden({ request: new Request('http://pleje.test/push/anmelden', { method: 'POST', body: JSON.stringify({ anmeldung: { endpoint: 'iphone', keys: { p256dh: 'p', auth: 'a' } }, ...mehr }) }), locals: { benutzer: { id: anna } } } as never);
-		const arten = async () => (await db.select({ woche: pushAnmeldung.woche, abend: pushAnmeldung.abend }).from(pushAnmeldung).where(eq(pushAnmeldung.endpunkt, 'iphone')))[0];
+			anmelden({ request: new Request('http://pleje.test/push/anmelden', { method: 'POST', body: JSON.stringify({ anmeldung: { endpoint: 'https://push.example.net/iphone', keys: { p256dh: 'p', auth: 'a' } }, ...mehr }) }), locals: { benutzer: { id: anna } } } as never);
+		const arten = async () => (await db.select({ woche: pushAnmeldung.woche, abend: pushAnmeldung.abend }).from(pushAnmeldung).where(eq(pushAnmeldung.endpunkt, 'https://push.example.net/iphone')))[0];
 		await senden({});
 		expect(await arten()).toEqual({ woche: true, abend: true });
 		await senden({ woche: false, abend: true });

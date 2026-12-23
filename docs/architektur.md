@@ -39,7 +39,7 @@ Start.
 | Art | Felder | Rechnung |
 |---|---|---|
 | `intervall` | `intervallWert`, `intervallEinheit`, `startAm`, `wochentag` | ab dem letzten Erledigen, sonst ab `startAm`, sonst ab dem Anlegen. Nicht ab dem Plan, sonst stauen sich verspätete Aufgaben |
-| `saison` | `monate`, `wetter`, `pvMinKwh` | fällig ab dem 1. des Monats, überfällig nach Monatsende; Erledigtes bis 45 Tage vorher zählt |
+| `saison` | `monate`, `wetter`, `pvMinKwh` | fällig ab dem 1. des Monats, überfällig nach Monatsende. Erledigtes zählt für den Monat, in dem es geschah, dazwischen für den näheren, höchstens 45 Tage im Voraus |
 | `zaehler` | `entity`, `schwelle`, `richtung`, `vorwarnung`, `einheit` | Wert gegen Schwelle: `ab` = Countdown, `auf` = Verschleiß |
 | `laeufe` | `entity`, `schwelle`, `einheit` | Läufe oder Stunden seit dem letzten Erledigen |
 | `vorlauf` | `bezugAufgabeId`, `vorlaufTage` | so viele Tage vor dem nächsten Termin einer anderen Aufgabe |
@@ -66,7 +66,8 @@ Juni, solange Frost angesagt ist. Mit `pvMinKwh` erscheint sie nur an Tagen mit
 genug PV-Prognose und nie als überfällig. Ohne Vorhersage zählt allein der Monat.
 
 **Später** (`verschoben_bis`) lässt die Aufgabe bis zu dem Tag ruhen, wichtige
-höchstens einen Monat. **Auslassen** ist ein `erledigt` mit Quelle
+höchstens einen Monat. Es gilt weiter, wenn jemand nur Titel, Notiz oder Material
+ändert, und endet mit einem neuen Rhythmus. **Auslassen** ist ein `erledigt` mit Quelle
 `uebersprungen`. **Entfernen** setzt `aktiv = false`, der Verlauf bleibt.
 
 **Vorlauf:** Der Durchgang beginnt mit dem letzten Erledigen der Bezugsaufgabe.
@@ -120,7 +121,7 @@ gehen über Vink.
 - **Von allein verschwindet sie nicht:** iOS erlaubt keine unsichtbaren Pushes zum
   Aufräumen. Ist alles abgehakt, nimmt Pleje sie weg, sobald es auf dem Gerät aufgeht.
 - `versand` verhindert, dass eine doppelt kommt, auch nach einem Neustart. War Pleje zur
-  vollen Stunde aus, holt es sie nach.
+  vollen Stunde aus oder klappte das Nachsehen nicht, holt es sie nach.
 
 ## Quellen
 
