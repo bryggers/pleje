@@ -86,9 +86,17 @@ Mit `VMALERT_URL` gelten Batteriegeräte als „ohne Lebenszeichen“, für die 
 ein Alarm `ZigbeeGeraetStumm` oder `HomematicGeraetStumm` läuft (Label `device`
 = Name des Geräts). Ohne zählt, was Home Assistant als nicht verfügbar meldet.
 
-## Zeile für eine Morgenmeldung
+## Mitteilungen über Home Assistant
 
-`GET /ha/ueberblick` mit `Authorization: Bearer <UEBERBLICK_SCHLUESSEL>` liefert
-einen fertigen Satz zu Aufgaben, die heute wegen Frost oder Sonne dran sind, und
-zu Material, das zur Neige geht, sonst `keine`. Gedacht für einen REST-Sensor; mit der Integration für Home
-Assistant geht dasselbe über ihre Entitäten.
+`GET /ha/ueberblick` mit `Authorization: Bearer <UEBERBLICK_SCHLUESSEL>` liefert:
+
+| Feld | Was |
+|---|---|
+| `morgen` | ein fertiger Satz zu Aufgaben, die heute wegen Frost oder Sonne dran sind, zu Wöchentlichem an seinem Tag und zu Material, das zur Neige geht, sonst `keine`. Gedacht für einen REST-Sensor |
+| `abend` | Tägliches und Wöchentliches, das noch niemand abgehakt hat: `[{"id": 7, "titel": "Blumen gießen"}]` |
+
+Mit `abend` und der Integration baut man eine Erinnerung, die nur kommt, wenn noch
+etwas offen ist: abends mit `rest_command` holen, eine Mitteilung mit einem Knopf je
+Aufgabe schicken, auf den Knopf hin `pleje.complete_task` mit `task_id` aufrufen. Die
+App von Home Assistant kann solche Knöpfe auch auf dem iPhone, Mitteilungen aus dem
+Browser können es dort nicht.

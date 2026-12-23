@@ -9,7 +9,7 @@
 	import Schalter from './Schalter.svelte';
 	import WertSuche from './WertSuche.svelte';
 	import { aktion } from '#lib/aktion';
-	import { heute } from '#lib/faellig';
+	import { heute, WOCHENTAGE_WAHL } from '#lib/faellig';
 
 	type Vorhanden = {
 		id: number;
@@ -22,6 +22,7 @@
 			intervallWert: number | null;
 			intervallEinheit: string | null;
 			startAm: string | null;
+			wochentag: number | null;
 			monate: number[] | null;
 			pvMinKwh: number | null;
 			wetter: string | null;
@@ -57,6 +58,7 @@
 	let wert = $state('1');
 	let einheit = $state('monate');
 	let zuletzt = $state('');
+	let wochentag = $state('');
 	let monate = $state<number[]>([]);
 	let wetter = $state('');
 	const sonne = $derived(wetter === 'sonne');
@@ -95,6 +97,7 @@
 			wert = String(f?.intervallWert ?? 1);
 			einheit = f?.intervallEinheit ?? 'monate';
 			zuletzt = f?.startAm ?? '';
+			wochentag = String(f?.wochentag ?? '');
 			monate = [...(f?.monate ?? [])];
 			wetter = f?.pvMinKwh != null ? 'sonne' : (f?.wetter ?? '');
 			pv = String(f?.pvMinKwh ?? 20);
@@ -138,6 +141,7 @@
 			wert,
 			einheit,
 			zuletzt,
+			wochentag,
 			monate: monate.join(','),
 			sonne: sonne ? '1' : '',
 			wetter,
@@ -206,12 +210,27 @@
 							<option value="jahre">Jahre</option>
 						</select>
 					</label>
+					{#if einheit === 'wochen'}
+						<label class="blatt-zeile">
+							<span>Wochentag</span>
+							<select bind:value={wochentag}>
+								<option value="">egal</option>
+								{#each WOCHENTAGE_WAHL as w, i (w)}<option value={String(i + 1)}>{w}</option>{/each}
+							</select>
+						</label>
+					{/if}
 					<label class="blatt-zeile">
 						<span>Zuletzt gemacht</span>
 						<input type="date" bind:value={zuletzt} max={heute()} />
 					</label>
 				</div>
-				<p class="blatt-fussnote">Ohne Datum zählt der Abstand ab dem Anlegen. Später Erledigtes geht vor.</p>
+				<p class="blatt-fussnote">
+					{#if einheit === 'wochen' && wochentag}
+						Bis zu drei Tage früher oder später gemacht, bleibt es bei diesem Tag.
+					{:else}
+						Ohne Datum zählt der Abstand ab dem Anlegen. Später Erledigtes geht vor.
+					{/if}
+				</p>
 			{:else if art === 'laeufe'}
 				<div class="blatt-karte">
 					<WertSuche text="Zähler" {entity} platzhalter="etwa Spülmaschine" onwahl={wert_gewaehlt} />

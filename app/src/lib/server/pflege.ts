@@ -38,6 +38,7 @@ export type AufgabeMitStand = {
 		intervallWert: number | null;
 		intervallEinheit: string | null;
 		startAm: string | null;
+		wochentag: number | null;
 		monate: number[] | null;
 		pvMinKwh: number | null;
 		wetter: string | null;
@@ -135,6 +136,7 @@ export async function aufgaben_mit_stand(): Promise<AufgabeMitStand[]> {
 				intervallWert: a.intervallWert,
 				intervallEinheit: a.intervallEinheit,
 				startAm: a.startAm,
+				wochentag: a.wochentag,
 				monate: a.monate,
 				pvMinKwh: a.pvMinKwh,
 				wetter: a.wetter,
@@ -192,6 +194,8 @@ function regel(a: Aufgabe, bezug: Bezug | null = null) {
 		intervallWert: a.intervallWert,
 		intervallEinheit: a.intervallEinheit,
 		startAm: a.startAm,
+		wochentag: a.wochentag,
+		wichtig: a.wichtig,
 		monate: a.monate,
 		pvMinKwh: a.pvMinKwh,
 		wetter: a.wetter,

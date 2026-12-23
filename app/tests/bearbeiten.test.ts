@@ -15,6 +15,12 @@ describe('aufgabe_aus_form', () => {
 		expect(aufgabe_aus_form(form({ art: 'intervall', wert: '0', einheit: 'monate' }), H)).toBeTypeOf('string');
 		expect(aufgabe_aus_form(form({ art: 'intervall', wert: '1', einheit: 'jahre', zuletzt: '2027-01-01' }), H)).toBeTypeOf('string');
 	});
+	it('Wochentag nur bei Wochen, alles andere als 1 bis 7 heißt egal', () => {
+		const w = (f: Record<string, string>) => aufgabe_aus_form(form({ art: 'intervall', wert: '1', einheit: 'wochen', ...f }), H);
+		expect(w({ wochentag: '6' })).toMatchObject({ intervallEinheit: 'wochen', wochentag: 6 });
+		for (const wochentag of ['', '0', '8', 'Samstag']) expect(w({ wochentag })).toMatchObject({ wochentag: null });
+		expect(w({ einheit: 'monate', wochentag: '6' })).toMatchObject({ wochentag: null });
+	});
 	it('Monate und Sonne', () => {
 		expect(aufgabe_aus_form(form({ art: 'saison', monate: '10,4,4' }), H)).toMatchObject({ monate: [4, 10], pvMinKwh: null });
 		expect(aufgabe_aus_form(form({ art: 'saison', monate: '6', sonne: '1', pv: '20' }), H)).toMatchObject({ pvMinKwh: 20 });

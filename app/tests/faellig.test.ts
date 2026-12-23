@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { faelligkeit, heute, plus, rhythmus_intervall, rhythmus_saison, tage_zwischen } from '../src/lib/faellig';
+import { faelligkeit, heute, naechster_wochentag, plus, rhythmus_intervall, rhythmus_saison, tage_zwischen } from '../src/lib/faellig';
 
 /** Mittag in Berlin, damit die Zeitzone nichts verschiebt. */
 const am = (d: string) => new Date(`${d}T12:00:00+01:00`);
@@ -23,6 +23,9 @@ describe('Hilfen', () => {
 		expect(rhythmus_intervall(6, 'monate')).toBe('halbjährlich');
 		expect(rhythmus_intervall(1, 'jahre')).toBe('jährlich');
 		expect(rhythmus_intervall(2, 'jahre')).toBe('alle 2 Jahre');
+		expect(rhythmus_intervall(1, 'wochen', 6)).toBe('samstags');
+		expect(rhythmus_intervall(2, 'wochen', 1)).toBe('alle 2 Wochen montags');
+		expect(rhythmus_intervall(1, 'monate', 6)).toBe('monatlich');
 		expect(rhythmus_saison([10])).toBe('im Oktober');
 		expect(rhythmus_saison([3, 10])).toBe('im März und Oktober');
 	});
@@ -69,7 +72,16 @@ describe('intervall', () => {
 		const futter = alle(1, 'tage');
 		expect(stand(futter, '2026-12-23', '2026-12-23')).toEqual(['bald', 'morgen']);
 		expect(stand(futter, '2026-12-23', '2026-12-24')).toEqual(['woche', 'heute']);
-		expect(stand(futter, '2026-12-23', '2026-12-25')).toEqual(['ueberfaellig', 'seit gestern']);
+	});
+	it('täglich verpasst: am nächsten Tag wieder „heute“, nie überfällig', () => {
+		for (const d of ['2026-12-25', '2026-12-31', '2027-02-10']) {
+			expect(stand(alle(1, 'tage'), '2026-12-23', d)).toEqual(['woche', 'heute']);
+			expect(faelligkeit(alle(1, 'tage'), '2026-12-23', null, am(d))).toMatchObject({ faellig_am: d, tage: 0 });
+		}
+		expect(stand(alle(2, 'tage'), '2026-12-23', '2026-12-26')).toEqual(['ueberfaellig', 'seit gestern']);
+	});
+	it('als wichtig markiert wird auch Tägliches überfällig, sonst käme der Alarm nie', () => {
+		expect(faelligkeit({ ...alle(1, 'tage'), wichtig: true }, '2026-12-23', null, am('2026-12-25')).stand).toBe('ueberfaellig');
 	});
 	it('wöchentlich: erst am Tag selbst fällig, egal wie es eingetragen ist', () => {
 		for (const brunnen of [alle(1, 'wochen'), alle(7, 'tage')]) {
@@ -83,6 +95,44 @@ describe('intervall', () => {
 		expect(stand(alle(8, 'tage'), '2026-12-23', '2026-12-23')).toEqual(['bald', 'in 8 Tagen']);
 		expect(stand(alle(8, 'tage'), '2026-12-23', '2026-12-24')).toEqual(['woche', 'in 7 Tagen']);
 		expect(stand(alle(1, 'monate'), '2027-02-01', '2027-02-22')).toEqual(['woche', 'in 7 Tagen']);
+	});
+	describe('fester Wochentag', () => {
+		const samstags = { ...alle(1, 'wochen'), wochentag: 6 };
+
+		it('bis zu drei Tage daneben zählt für denselben Samstag', () => {
+			for (const l of ['2026-12-23', '2026-12-26', '2026-12-29']) expect([l, naechster_wochentag(l, 1, 6)]).toEqual([l, '2027-01-02']);
+			expect(naechster_wochentag('2026-12-22', 1, 6)).toBe('2026-12-26');
+			expect(naechster_wochentag('2026-12-30', 1, 6)).toBe('2027-01-09');
+			expect(naechster_wochentag('2026-12-27', 2, 6)).toBe('2027-01-09');
+		});
+		it('ein Jahr mit Verspätungen: Der Termin bleibt auf dem Samstag', () => {
+			let zuletzt = '2026-12-26';
+			for (let i = 0; i < 52; i++) {
+				const naechster = naechster_wochentag(zuletzt, 1, 6);
+				expect(new Date(`${naechster}T00:00:00Z`).getUTCDay()).toBe(6);
+				expect(tage_zwischen('2026-12-26', naechster)).toBe((i + 1) * 7);
+				zuletzt = plus(naechster, [0, 1, -2, 3, 0, 2, -3][i % 7], 'tage');
+			}
+		});
+		it('noch nie gemacht: am nächsten Samstag, auch wenn der heute ist', () => {
+			const am_tag = (angelegtAm: string) => faelligkeit({ ...samstags, angelegtAm }, null, null, am('2026-12-23')).faellig_am;
+			expect(am_tag('2026-12-23')).toBe('2026-12-26');
+			expect(am_tag('2026-12-26')).toBe('2026-12-26');
+			expect(am_tag('2026-12-27')).toBe('2027-01-02');
+		});
+		it('„Zuletzt gemacht“ zählt wie ein Erledigen', () => {
+			expect(faelligkeit({ ...samstags, startAm: '2026-12-23' }, null, null, am('2026-12-23')).faellig_am).toBe('2027-01-02');
+		});
+		it('am Tag selbst fällig, danach überfällig', () => {
+			expect(stand(samstags, '2026-12-27', '2027-01-01')).toEqual(['bald', 'morgen']);
+			expect(stand(samstags, '2026-12-27', '2027-01-02')).toEqual(['woche', 'heute']);
+			expect(stand(samstags, '2026-12-27', '2027-01-04')).toEqual(['ueberfaellig', 'seit 2 Tagen']);
+		});
+		it('sagt im Erledigen-Blatt nichts von „ab diesem Tag“, und gilt nur bei Wochen', () => {
+			expect(faelligkeit(samstags, '2026-12-26', null, am('2026-12-26'))).toMatchObject({ rhythmus: 'samstags', danach: 'Danach wieder samstags.' });
+			expect(faelligkeit({ ...alle(10, 'tage'), wochentag: 6 }, '2026-12-23', null, am('2026-12-23'))).toMatchObject({ faellig_am: '2027-01-02', rhythmus: 'alle 10 Tage' });
+			expect(faelligkeit({ ...alle(1, 'monate'), wochentag: 6 }, '2026-12-23', null, am('2026-12-23')).faellig_am).toBe('2027-01-23');
+		});
 	});
 	it('„Später“ geht auch bei täglichen vor', () => {
 		const f = faelligkeit({ ...alle(1, 'tage'), verschobenBis: '2026-12-27' }, '2026-12-23', null, am('2026-12-24'));

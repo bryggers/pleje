@@ -13,6 +13,7 @@ export type AufgabeFelder = {
 	intervallWert: number | null;
 	intervallEinheit: Einheit | null;
 	startAm: string | null;
+	wochentag: number | null;
 	monate: number[] | null;
 	pvMinKwh: number | null;
 	wetter: string | null;
@@ -28,6 +29,7 @@ const LEER: Omit<AufgabeFelder, 'art'> = {
 	intervallWert: null,
 	intervallEinheit: null,
 	startAm: null,
+	wochentag: null,
 	monate: null,
 	pvMinKwh: null,
 	wetter: null,
@@ -69,7 +71,7 @@ export function aufgabe_aus_form(form: FormData, heute: string, bisher: string |
 		if (wert === null || !EINHEITEN.includes(einheit)) return 'Bitte einen Abstand angeben, etwa 3 Monate.';
 		const zuletzt = tag('zuletzt');
 		if (zuletzt === undefined) return 'Das Datum stimmt nicht.';
-		return { ...LEER, art, intervallWert: wert, intervallEinheit: einheit, startAm: zuletzt };
+		return { ...LEER, art, intervallWert: wert, intervallEinheit: einheit, startAm: zuletzt, wochentag: einheit === 'wochen' ? ganz(lies('wochentag'), 1, 7) : null };
 	}
 	if (art === 'saison') {
 		const monate = [...new Set(lies('monate').split(',').map((m) => ganz(m, 1, 12)))].filter((m): m is number => m !== null);

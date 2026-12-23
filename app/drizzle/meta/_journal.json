@@ -141,6 +141,13 @@
       "when": 1797969556571,
       "tag": "0019_einheit_und_geraet",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798057512589,
+      "tag": "0020_wochentag",
+      "breakpoints": true
     }
   ]
 }

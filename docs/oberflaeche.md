@@ -24,7 +24,8 @@ Vorlagen, eigenes Gerät, Home Assistant. Vorlagen (`/geraete/vorlagen`) sind
 eine Liste zum Antippen mit einem Knopf, der die Zahl nennt.
 
 **Aufgabe anlegen** (`AufgabeBlatt`): „Dran“ ist ein Auswahlmenü, kein
-Segment, weil es fünf Rhythmen gibt. Den Wert aus Home Assistant sucht man wie
+Segment, weil es fünf Rhythmen gibt. Bei Wochen kommt der Wochentag dazu, „egal“
+rechnet ab dem letzten Mal. Den Wert aus Home Assistant sucht man wie
 in der Suche von iOS: tippen, Treffer mit heutigem Stand antippen.
 
 **In Home Assistant** (Ingress) fehlen Mitteilungen und Abmelden: Beides geht

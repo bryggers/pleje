@@ -2,6 +2,14 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-23: **Wochentag für Wöchentliches, und abends, was noch offen ist.**
+  Aufgaben mit einem Abstand in Wochen können jetzt an einem festen Tag dran sein,
+  etwa samstags. Bisher rechnete jede Verspätung weiter, und der Termin wanderte
+  durch die Woche. Tägliches wird nicht mehr überfällig, am nächsten Tag steht
+  wieder „heute“ da; nur als wichtig Markiertes wird es weiterhin, sonst käme sein
+  Alarm nie. Für Mitteilungen über Home Assistant liefert `/ha/ueberblick` dazu
+  Wöchentliches an seinem Tag und neu unter `abend`, was noch niemand abgehakt hat
+  ([monitoring.md](monitoring.md)). Migration 0020.
 - 2026-12-23: **Tägliches und Wöchentliches zählt erst am Tag selbst.** Solche
   Aufgaben standen immer unter „Diese Woche“, auch gleich nach dem Erledigen, und die
   Zahl am Tab ging nie auf null. Bei einem Abstand bis zu sieben Tagen stehen sie jetzt

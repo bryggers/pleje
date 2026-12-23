@@ -8,7 +8,9 @@
  *   letzten Erledigen, nicht ab dem Plan. Sonst stauen sich verspätete
  *   Aufgaben. Ohne Erledigen zählt `startAm` (z. B. das Herstelljahr
  *   eines Rauchmelders), sonst der Tag des Anlegens. Was alle sieben Tage
- *   oder öfter dran ist, zählt erst am Tag selbst als fällig.
+ *   oder öfter dran ist, zählt erst am Tag selbst als fällig. Tägliches
+ *   wird nicht überfällig, Abstände in Wochen können einen festen
+ *   Wochentag haben.
  * - `saison`: in festen Monaten, z. B. Oktober. Fällig ab dem Ersten,
  *   überfällig erst nach dem Monatsende.
  * - `zaehler`: ein Wert aus HA mit Schwelle, als Countdown (`ab`, etwa
@@ -32,6 +34,10 @@ export type AufgabeRegel = {
 	intervallWert?: number | null;
 	intervallEinheit?: string | null;
 	startAm?: string | null;
+	/** intervall in Wochen: fester Wochentag, 1 = Montag … 7 = Sonntag; leer = ab dem letzten Mal. */
+	wochentag?: number | null;
+	/** Wichtiges wird auch täglich überfällig, sonst käme sein Alarm nie. */
+	wichtig?: boolean | null;
 	monate?: number[] | null;
 	schwelle?: number | null;
 	richtung?: string | null;
@@ -94,6 +100,8 @@ export type Faelligkeit = {
 const ZONE = 'Europe/Berlin';
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const WOCHENTAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+/** In der Reihenfolge von `wochentag`: 1 = Montag … 7 = Sonntag. */
+export const WOCHENTAGE_WAHL = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 const TAG_MS = 24 * 3600 * 1000;
 
 /** Heute in Berlin als `JJJJ-MM-TT`. */
@@ -145,13 +153,33 @@ export function plus(d: string, wert: number, einheit: Einheit): string {
 	return iso(new Date(Date.UTC(ziel_j, ziel_m, Math.min(t.getUTCDate(), letzter))));
 }
 
+/** Der erste `wochentag` (1 = Montag … 7 = Sonntag) ab diesem Tag, ihn eingeschlossen. */
+function wochentag_ab(d: string, wochentag: number): string {
+	const ist = tag(d).getUTCDay() || 7;
+	return plus(d, (wochentag - ist + 7) % 7, 'tage');
+}
+
+/** So viele Tage früher oder später gemacht zählt noch für denselben Termin (steht auch im Blatt der Aufgabe). */
+const WOCHENTAG_SPIEL = 3;
+
+/** Der nächste Termin auf dem festen Wochentag nach einem Erledigen. */
+export function naechster_wochentag(letzte: string, wochen: number, wochentag: number): string {
+	return wochentag_ab(plus(letzte, wochen * 7 - WOCHENTAG_SPIEL, 'tage'), wochentag);
+}
+
+export const ist_taeglich = (wert: number | null | undefined, einheit: string | null | undefined) => wert === 1 && einheit === 'tage';
+
 function monatsende(d: string): string {
 	const t = tag(d);
 	return iso(new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)));
 }
 
 /** „alle 6 Monate“, „jährlich“, „alle 2 Wochen“. */
-export function rhythmus_intervall(wert: number, einheit: Einheit): string {
+export function rhythmus_intervall(wert: number, einheit: Einheit, wochentag?: number | null): string {
+	if (einheit === 'wochen' && wochentag) {
+		const am = `${WOCHENTAGE_WAHL[wochentag - 1].toLowerCase()}s`;
+		return wert === 1 ? am : `alle ${wert} Wochen ${am}`;
+	}
 	if (wert === 1) return { tage: 'täglich', wochen: 'wöchentlich', monate: 'monatlich', jahre: 'jährlich' }[einheit];
 	if (einheit === 'monate' && wert === 3) return 'vierteljährlich';
 	if (einheit === 'monate' && wert === 6) return 'halbjährlich';
@@ -285,16 +313,24 @@ function nach_regel(
 	if (a.art === 'intervall') {
 		const wert = a.intervallWert ?? 1;
 		const einheit = (a.intervallEinheit ?? 'monate') as Einheit;
-		const basis = letzte ?? a.startAm ?? a.angelegtAm;
-		const faellig_am = plus(basis, wert, einheit);
+		const gemacht = letzte ?? a.startAm;
+		const basis = gemacht ?? a.angelegtAm;
+		const fest = einheit === 'wochen' ? a.wochentag : null;
+		const nach_abstand = plus(basis, wert, einheit);
+		const kurz = tage_zwischen(basis, nach_abstand) <= KURZ_TAGE;
+		// Noch nie gemacht: am nächsten dieser Wochentage, nicht erst einen Abstand später.
+		let faellig_am = !fest ? nach_abstand : gemacht ? naechster_wochentag(gemacht, wert, fest) : wochentag_ab(basis, fest);
+		// Tägliches holt niemand nach: Am nächsten Tag ist es wieder „heute“.
+		if (ist_taeglich(wert, einheit) && !a.wichtig && faellig_am < h) faellig_am = h;
 		const t = tage_zwischen(h, faellig_am);
-		const kurz = tage_zwischen(basis, faellig_am) <= KURZ_TAGE;
+		const rhythmus = rhythmus_intervall(wert, einheit, fest);
 		return {
 			stand: kurz && t > 0 ? 'bald' : stand_nach_tagen(t),
 			faellig_am,
 			tage: t,
 			rechts: rechts_nach_tagen(t, faellig_am, h),
-			rhythmus: rhythmus_intervall(wert, einheit),
+			rhythmus,
+			...(fest ? { danach: `Danach wieder ${rhythmus}.` } : {}),
 			...(kurz ? { kurz } : {})
 		};
 	}

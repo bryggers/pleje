@@ -253,6 +253,8 @@ export const aufgabe = pgTable(
 		intervallEinheit: text('intervall_einheit'),
 		/** intervall: Bezugstag, solange nichts erledigt ist (z. B. Herstelljahr). */
 		startAm: date('start_am'),
+		/** intervall in Wochen: fester Wochentag, 1 = Montag … 7 = Sonntag. null = ab dem letzten Mal. */
+		wochentag: smallint('wochentag'),
 		/** saison: Monate 1–12, z. B. [10]. */
 		monate: smallint('monate').array(),
 		/** saison: nur an Tagen mit so viel PV-Prognose (kWh), nur im Sommer. */

@@ -38,7 +38,7 @@ Start.
 
 | Art | Felder | Rechnung |
 |---|---|---|
-| `intervall` | `intervallWert`, `intervallEinheit`, `startAm` | ab dem letzten Erledigen, sonst ab `startAm`, sonst ab dem Anlegen. Nicht ab dem Plan, sonst stauen sich verspätete Aufgaben |
+| `intervall` | `intervallWert`, `intervallEinheit`, `startAm`, `wochentag` | ab dem letzten Erledigen, sonst ab `startAm`, sonst ab dem Anlegen. Nicht ab dem Plan, sonst stauen sich verspätete Aufgaben |
 | `saison` | `monate`, `wetter`, `pvMinKwh` | fällig ab dem 1. des Monats, überfällig nach Monatsende; Erledigtes bis 45 Tage vorher zählt |
 | `zaehler` | `entity`, `schwelle`, `richtung`, `vorwarnung`, `einheit` | Wert gegen Schwelle: `ab` = Countdown, `auf` = Verschleiß |
 | `laeufe` | `entity`, `schwelle`, `einheit` | Läufe oder Stunden seit dem letzten Erledigen |
@@ -52,6 +52,13 @@ diese Woche.
 erst am Tag selbst, bis dahin `bald`. Sonst stünde die Aufgabe auch frisch erledigt
 unter „Diese Woche“, und die Zahl ginge nie auf null. In der Wochenmitteilung steht
 sie nur, wenn sie überfällig ist.
+
+- **Tägliches wird nicht überfällig:** Das Gießen von gestern holt niemand nach. Am
+  nächsten Tag ist es wieder „heute“. Ausnahme ist als wichtig Markiertes, sonst
+  käme sein Alarm nie.
+- **Fester Wochentag** (`wochentag`, nur bei Abständen in Wochen): Ohne ihn verschiebt
+  jede Verspätung den Termin für immer. Bis zu drei Tage früher oder später gemacht
+  zählt für denselben Termin. Noch nie gemacht, ist es am nächsten dieser Tage dran.
 
 **Wetter:** `frost` zieht die Aufgabe ab September vor die erste Frostnacht der
 Vorhersage, `trocken` nennt den nächsten trockenen Tag, `frostfrei` wartet bis
