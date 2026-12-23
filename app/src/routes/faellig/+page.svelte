@@ -9,7 +9,6 @@
 	 * Nach links wischen erledigt heute, mit Rückgängig; ein Tipp öffnet
 	 * das Gerät, dort gibt es „Erledigt …“ mit Datum, Kosten und Notiz.
 	 */
-	import { flip } from 'svelte/animate';
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import Seite from '#lib/components/Seite.svelte';
@@ -32,6 +31,7 @@
 	const zahl_jetzt = $derived(data.ueberfaellig.length + data.woche.length);
 	const vorname = $derived((data.benutzer?.anzeigename ?? '').split(' ')[0]);
 	const ruhig = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+	// Ohne animate:flip: Das nimmt die gehende Zeile sofort aus dem Fluss, und alles darunter springt.
 	const gleiten = { duration: ruhig ? 0 : 280, easing: cubicOut };
 
 	const gruppen = $derived([
@@ -119,7 +119,7 @@
 			<h2 class="kopf">{g.titel} <span class="anzahl">{g.liste.length}</span></h2>
 			<ul class="liste" style:--trenner-links="57px">
 				{#each g.liste as a (a.id)}
-					<li animate:flip={gleiten} transition:slide={gleiten}>
+					<li transition:slide={gleiten}>
 						<AufgabeZeile
 							{a}
 							von="/faellig"

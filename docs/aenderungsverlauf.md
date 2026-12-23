@@ -2,9 +2,12 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-23: **„Fällig“ springt nicht mehr.** Erledigt man eine Aufgabe, rückten nur
+  die Zeilen derselben Gruppe weich nach, die Gruppen darunter sprangen. Auch bei
+  „Rückgängig“ gleitet jetzt alles. Dafür fiel `animate:flip` weg wie bei den Batterien.
 - 2026-12-23: **Batterien gleiten in ihre neue Gruppe.** Nach „Gewechselt“ und nach
-  „Rückgängig“ sprang die Zeile bisher, jetzt sieht man, wohin sie geht. Anders als
-  unter „Fällig“ ohne `animate:flip`: Damit sprang die Gruppe darunter.
+  „Rückgängig“ sprang die Zeile bisher, jetzt sieht man, wohin sie geht. Ohne
+  `animate:flip`: Damit sprang die Gruppe darunter.
 - 2026-12-22: **Kaffee und Waschmittel mitzählen.** Material hat jetzt eine Einheit,
   etwa „Tassen“ oder „Waschladungen“, und ein Gerät, bei dem es steht. Bisher stand
   es nur dort, wenn eine Aufgabe des Geräts am selben Zähler hing. Wer einen Zähler
