@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { faelligkeit, heute, naechster_wochentag, plus, rhythmus_intervall, rhythmus_saison, tage_zwischen } from '../src/lib/faellig';
+import { faelligkeit, heute, ist_tag, naechster_wochentag, plus, rechts_nach_tagen, rhythmus_intervall, rhythmus_saison, stand_nach_tagen, tage_zwischen, vergleichen, type Faelligkeit, type Stand } from '../src/lib/faellig';
 
 /** Mittag in Berlin, damit die Zeitzone nichts verschiebt. */
 const am = (d: string) => new Date(`${d}T12:00:00+01:00`);
@@ -15,6 +15,10 @@ describe('Hilfen', () => {
 		expect(plus('2016-03-01', 10, 'jahre')).toBe('2026-03-01');
 		expect(plus('2026-12-20', 2, 'wochen')).toBe('2027-01-03');
 	});
+	it('ein Tag ist nur, was es im Kalender gibt', () => {
+		expect(['2026-12-20', '2028-02-29'].map(ist_tag)).toEqual([true, true]);
+		for (const w of ['2026-02-30', '2026-13-01', '2026-02-29', '2026-1-1', '20.12.2026', '2026-12-20T10:00', ' 2026-12-20', '', null, undefined, 20261220, ['2026-12-20']]) expect(ist_tag(w)).toBe(false);
+	});
 	it('tage_zwischen', () => {
 		expect(tage_zwischen('2026-12-20', '2026-12-27')).toBe(7);
 		expect(tage_zwischen('2026-12-20', '2026-12-14')).toBe(-6);
@@ -28,6 +32,22 @@ describe('Hilfen', () => {
 		expect(rhythmus_intervall(1, 'monate', 6)).toBe('monatlich');
 		expect(rhythmus_saison([10])).toBe('im Oktober');
 		expect(rhythmus_saison([3, 10])).toBe('im März und Oktober');
+	});
+});
+
+describe('Rechts in der Zeile und Stand, an jeder Grenze', () => {
+	const bezug = '2026-12-20';
+	const rechts = (t: number) => rechts_nach_tagen(t, plus(bezug, t, 'tage'), bezug);
+	it('zurück, heute, diese Woche, bis 30 Tage, danach das Datum', () => {
+		expect([-30, -2, -1, 0, 1, 2, 6, 7, 30, 31].map(rechts)).toEqual(['seit 30 Tagen', 'seit 2 Tagen', 'seit gestern', 'heute', 'morgen', 'Di', 'Sa', 'in 7 Tagen', 'in 30 Tagen', '20. Januar 2027']);
+	});
+	it('der Stand wechselt nach 0, 7 und 30 Tagen', () => {
+		expect([-1, 0, 7, 8, 30, 31].map(stand_nach_tagen)).toEqual(['ueberfaellig', 'woche', 'woche', 'bald', 'bald', 'spaeter']);
+	});
+	it('sortiert: dringend zuerst, darin die wenigsten Tage, ohne Tage ans Ende der Gruppe', () => {
+		const f = (stand: Stand, tage: number | null): Faelligkeit => ({ stand, tage, faellig_am: null, rechts: `${stand} ${tage}`, rhythmus: '' });
+		const reihe = [f('ueberfaellig', -9), f('ueberfaellig', -1), f('ueberfaellig', null), f('woche', 0), f('woche', 3), f('woche', null), f('bald', 9), f('spaeter', 400), f('unbekannt', null)];
+		for (let i = 0; i < reihe.length; i++) expect([...reihe.slice(i), ...reihe.slice(0, i)].sort(vergleichen).map((x) => x.rechts)).toEqual(reihe.map((x) => x.rechts));
 	});
 });
 
@@ -153,6 +173,15 @@ describe('saison', () => {
 		const f = faelligkeit(einwintern, null, null, am('2026-10-12'));
 		expect(f.stand).toBe('woche');
 		expect(f.rechts).toBe('diesen Monat');
+	});
+	it('vom Ersten bis zum Letzten des Monats „diesen Monat“, davor und danach nicht', () => {
+		const am_tag = (d: string) => faelligkeit({ art: 'saison', monate: [10], angelegtAm: '2026-01-01' }, null, null, am(d));
+		expect(['2026-09-30', '2026-10-01', '2026-10-31', '2026-11-01'].map((d) => [am_tag(d).stand, am_tag(d).rechts])).toEqual([
+			['woche', 'morgen'],
+			['woche', 'diesen Monat'],
+			['woche', 'diesen Monat'],
+			['ueberfaellig', 'seit gestern']
+		]);
 	});
 	it('nach dem Monat nicht erledigt: überfällig', () => {
 		const f = faelligkeit(einwintern, '2025-10-05', null, am('2026-11-04'));
@@ -348,6 +377,10 @@ describe('saison mit mehreren Monaten', () => {
 });
 
 describe('Läufe mit Einheit', () => {
+	it('der Stand wechselt bei der Hälfte, bei einem Fünftel und bei null', () => {
+		const stand = (messung: number) => faelligkeit({ art: 'laeufe', schwelle: 100, einheit: 'Std.', angelegtAm: '2026-01-01' }, null, messung).stand;
+		expect([0, 49, 50, 79, 80, 99, 100, 101].map(stand)).toEqual(['spaeter', 'spaeter', 'bald', 'bald', 'woche', 'woche', 'ueberfaellig', 'ueberfaellig']);
+	});
 	it('Einzahl, wo eins übrig oder darüber ist', () => {
 		const rechts = (einheit: string, messung: number) => faelligkeit({ art: 'laeufe', schwelle: 10, einheit, angelegtAm: '2026-01-01' }, null, messung).rechts;
 		expect([9, 8, 10, 11, 12].map((n) => rechts('Läufe', n))).toEqual(['noch 1 Lauf', 'noch 2 Läufe', 'jetzt', '1 Lauf drüber', '2 Läufe drüber']);
