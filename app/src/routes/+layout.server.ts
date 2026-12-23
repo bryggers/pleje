@@ -10,7 +10,7 @@ export const load: LayoutServerLoad = async ({ locals, depends, cookies }) => {
 	// Seitenleiste ab 1100 px offen oder eingeklappt (+layout.svelte), vom Gerät gemerkt.
 	const seitenleiste: 'auf' | 'zu' = cookies.get('pleje_seitenleiste') === 'zu' ? 'zu' : 'auf';
 	const basis = locals.ingressPfad ?? '';
-	if (!locals.benutzer) return { basis, benutzer: null, faellig: { jetzt: 0, ueberfaellig: 0 }, seitenleiste };
+	if (!locals.benutzer) return { basis, benutzer: null, faellig: { jetzt: 0, ueberfaellig: 0, abends: 0 }, seitenleiste };
 	const [bild] = await db
 		.select({ geholtAm: benutzerBild.geholtAm })
 		.from(benutzerBild)

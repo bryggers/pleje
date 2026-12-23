@@ -29,6 +29,7 @@
 	import { kapsel_gross, kapsel_rollen } from '#lib/kapsel';
 	import type { Symbolname } from '#lib/symbole';
 	import { cookie_pfad, ohne_basis, pfad } from '#lib/pfad';
+	import { mitteilung_schliessen } from '#lib/push';
 
 	let { data, children } = $props();
 
@@ -108,6 +109,12 @@
 		return () => window.removeEventListener('scroll', rollen);
 	});
 
+	// Startet Pleje über eine Mitteilung, hat noch niemand den Schirm berührt, und der erste
+	// Knopf im Blatt bekäme den Rahmen für die Tastatur. Mit Tab kommt der trotzdem (unten).
+	onMount(() => {
+		if (matchMedia('(pointer: coarse)').matches) document.documentElement.classList.add('zeiger');
+	});
+
 	// Code der Bereiche gleich laden, dann wartet ein Tab nur noch auf Daten.
 	onMount(() => {
 		if (!data.benutzer) return;
@@ -154,12 +161,16 @@
 		void navigator.serviceWorker.register('/service-worker.js', { type: dev ? 'module' : 'classic' }).catch(() => undefined);
 	});
 
-	/* Tipp auf eine Mitteilung, während Pleje schon offen ist (service-worker.ts, ab Phase 4). */
+	/*
+	 * Tipp auf eine Mitteilung, während Pleje schon offen ist (service-worker.ts).
+	 * Alles neu laden: Lag Pleje seit gestern im Hintergrund, weiß die Seite noch
+	 * nichts von dem, was heute offen ist.
+	 */
 	onMount(() => {
 		if (!('serviceWorker' in navigator)) return;
 		const nachricht = (e: MessageEvent) => {
 			const d = e.data as { art?: string; pfad?: string } | null;
-			if (d?.art === 'oeffnen' && typeof d.pfad === 'string' && d.pfad.startsWith('/')) void goto(pfad(d.pfad));
+			if (d?.art === 'oeffnen' && typeof d.pfad === 'string' && d.pfad.startsWith('/')) void goto(pfad(d.pfad), { invalidateAll: true });
 		};
 		navigator.serviceWorker.addEventListener('message', nachricht);
 		return () => navigator.serviceWorker.removeEventListener('message', nachricht);
@@ -216,6 +227,11 @@
 		const sichtbar = () => document.visibilityState === 'visible' && void invalidate('app:pflege');
 		document.addEventListener('visibilitychange', sichtbar);
 		return () => document.removeEventListener('visibilitychange', sichtbar);
+	});
+
+	// Abends alles abgehakt: Die Mitteilung dazu hat sich erledigt.
+	$effect(() => {
+		if (data.benutzer && data.faellig.abends === 0) void mitteilung_schliessen('abend');
 	});
 
 	// Die Zahl am App-Symbol: was jetzt dran ist (Badging API, iOS ab

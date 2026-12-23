@@ -2,6 +2,13 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-23: **Abendmitteilung.** Ist um 19 Uhr noch etwas Tägliches oder Wöchentliches
+  offen, meldet sich Pleje. Ein Tipp öffnet es, ein zweiter hakt es ab
+  ([architektur.md](architektur.md#mitteilungen)). Wer laut Home Assistant unterwegs ist,
+  bekommt sie beim Heimkommen, längstens bis 22 Uhr. In den Einstellungen gibt es dafür
+  einen eigenen Schalter. **Wer die Wochenmitteilung schon anhat, bekommt auch diese**,
+  bis er sie ausschaltet. Beide kommen jetzt zur vollen Stunde statt bis zu fünf Minuten
+  später. Migration 0021.
 - 2026-12-23: **Tägliches im Verlauf gebündelt.** Was täglich abgehakt wird, steht je
   Monat in einer Zeile, etwa „23-mal“. Einzeln wären es 365 Zeilen im Jahr, und beim
   Gerät, das die letzten 50 zeigt, stünde nach sieben Wochen nichts anderes mehr. Mit

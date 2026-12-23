@@ -148,6 +148,13 @@
       "when": 1798057512589,
       "tag": "0020_wochentag",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798059196607,
+      "tag": "0021_mitteilung_arten",
+      "breakpoints": true
     }
   ]
 }

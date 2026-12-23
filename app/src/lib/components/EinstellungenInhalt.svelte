@@ -4,7 +4,8 @@
 	 * Aufgebaut wie die iOS-Einstellungen (gruppierte Listen). Steht als
 	 * Seite (/einstellungen, iPad und Mac) und im Blatt vom Profilbild aus
 	 * (iPhone, EinstellungenBlatt.svelte) – wie in Styr und Vink.
-	 * Oben die Wochenmitteilung auf diesem Gerät (lib/push.ts, wie in Vink).
+	 * Oben die Mitteilungen auf diesem Gerät (lib/push.ts, wie in Vink), jede für
+	 * sich: samstags die Woche, abends, was noch offen ist.
 	 */
 	import type { EinstellungenDaten } from '#lib/einstellungen';
 	import { page } from '$app/state';
@@ -17,27 +18,31 @@
 	import PersonenBlatt from './PersonenBlatt.svelte';
 	import PasswortBlatt from './PasswortBlatt.svelte';
 	import type { Dienst } from '#lib/zugang';
-	import { abmelden, als_app_installiert, anmelden, probe_senden, zustand_lesen, type Zustand } from '#lib/push';
+	import { abmelden, als_app_installiert, anmelden, arten_lesen, probe_senden, zustand_lesen, type Arten, type Zustand } from '#lib/push';
 	import { pfad } from '#lib/pfad';
 
 	let { data, neu_laden }: { data: EinstellungenDaten; neu_laden?: () => Promise<unknown> } = $props();
 
 	let zustand = $state<Zustand | 'laedt'>('laedt');
+	let arten = $state<Arten>({ woche: false, abend: false });
 	let installiert = $state(true);
 	let meldung = $state<string | null>(null);
 	let beschaeftigt = $state(false);
 
 	async function lesen() {
 		installiert = als_app_installiert();
+		arten = await arten_lesen(data.push_geraete);
 		zustand = await zustand_lesen(data.push_bereit);
 	}
 	onMount(() => void lesen());
 
-	async function umschalten(an: boolean) {
+	/** Nach dem Umlegen eines Schalters: `arten` steht schon so, wie es werden soll. */
+	async function umschalten() {
 		beschaeftigt = true;
 		meldung = null;
 		try {
-			zustand = an ? await anmelden(data.push_schluessel ?? '') : await abmelden();
+			zustand = arten.woche || arten.abend ? await anmelden(data.push_schluessel ?? '', arten) : await abmelden();
+			if (zustand !== 'an') arten = { woche: false, abend: false };
 			if (zustand === 'verweigert') meldung = 'Mitteilungen sind in den Systemeinstellungen für Pleje verboten.';
 			await neu_laden?.();
 		} catch (f) {
@@ -53,12 +58,7 @@
 		meldung = null;
 		try {
 			const r = await probe_senden();
-			meldung =
-				r.zugestellt === 0
-					? 'Kein Gerät hat die Probe angenommen.'
-					: r.leer
-						? 'Probe geschickt. Gerade steht nichts an, am Samstag käme also keine.'
-						: 'Probe geschickt: so sähe die Mitteilung heute aus.';
+			meldung = r.zugestellt === 0 ? 'Kein Gerät hat die Probe angenommen.' : 'Probe geschickt: So sähe es jetzt aus.';
 		} catch (f) {
 			meldung = (f as Error).message;
 		} finally {
@@ -94,7 +94,7 @@
 
 {#if mit_mitteilungen}
 <section class="gruppe">
-	<h2>Wochenmitteilung auf diesem Gerät</h2>
+	<h2>Mitteilungen auf diesem Gerät</h2>
 	{#if zustand === 'laedt'}
 		<ul class="liste"><li><div class="zeile"><span class="neben">Einen Moment …</span></div></li></ul>
 	{:else if zustand === 'unmoeglich'}
@@ -114,14 +114,12 @@
 	{:else}
 		<ul class="liste">
 			<li>
-				<Schalter
-					text="Samstag, 9 Uhr"
-					checked={zustand === 'an'}
-					disabled={beschaeftigt || zustand === 'verweigert'}
-					onchange={(an) => void umschalten(an)}
-				/>
+				<Schalter text="Samstag, 9 Uhr" bind:checked={arten.woche} disabled={beschaeftigt || zustand === 'verweigert'} onchange={() => void umschalten()} />
 			</li>
-			{#if zustand === 'an'}
+			<li>
+				<Schalter text="Abends, 19 Uhr" bind:checked={arten.abend} disabled={beschaeftigt || zustand === 'verweigert'} onchange={() => void umschalten()} />
+			</li>
+			{#if arten.woche || arten.abend}
 				<li>
 					<button class="zeile knopf" type="button" disabled={beschaeftigt} onclick={() => void probe()}>Probe senden</button>
 				</li>
@@ -129,8 +127,8 @@
 		</ul>
 	{/if}
 	<p class="fuss" aria-live="polite">
-		{#if meldung}{meldung}{:else if zustand === 'verweigert'}Mitteilungen sind in den Systemeinstellungen für Pleje verboten.{:else}Eine
-			Mitteilung pro Woche, nur wenn etwas ansteht: was diese Woche fällig ist und welche Batterien leer sind.{/if}
+		{#if meldung}{meldung}{:else if zustand === 'verweigert'}Mitteilungen sind in den Systemeinstellungen für Pleje verboten.{:else}Samstags, was in der Woche ansteht. Abends, was
+			täglich oder wöchentlich dran und noch nicht abgehakt ist{data.ha.stand === 'verbunden' ? ', unterwegs erst beim Heimkommen' : ''}. Beides nur, wenn es etwas gibt.{/if}
 	</p>
 </section>
 {/if}

@@ -6,6 +6,9 @@ import { pushAnmeldung } from '#lib/server/db/schema';
 type Eingang = {
 	anmeldung?: { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
 	geraetename?: string;
+	/** Was dieses Gerät bekommen soll. Fehlt es, bleibt es, wie es ist, bei einem neuen beides. */
+	woche?: boolean;
+	abend?: boolean;
 };
 
 /**
@@ -25,6 +28,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const auth = eingang.anmeldung?.keys?.auth;
 
 	if (!endpunkt || !p256dh || !auth) error(400, 'Unvollständige Anmeldung.');
+	const arten = {
+		...(typeof eingang.woche === 'boolean' ? { woche: eingang.woche } : {}),
+		...(typeof eingang.abend === 'boolean' ? { abend: eingang.abend } : {})
+	};
 
 	await db
 		.insert(pushAnmeldung)
@@ -34,7 +41,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			p256dh,
 			auth,
 			geraetename: eingang.geraetename?.slice(0, 60) ?? null,
-			zuletztBenutztAm: new Date()
+			zuletztBenutztAm: new Date(),
+			...arten
 		})
 		.onConflictDoUpdate({
 			target: pushAnmeldung.endpunkt,
@@ -45,7 +53,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 				p256dh,
 				auth,
 				geraetename: eingang.geraetename?.slice(0, 60) ?? null,
-				zuletztBenutztAm: new Date()
+				zuletztBenutztAm: new Date(),
+				...arten
 			}
 		});
 

@@ -60,7 +60,7 @@ Bei uns läuft sie seit Dezember 2026. Ein fertiges Produkt ist sie nicht, und d
 
 | Vorhanden | Dann geht |
 |---|---|
-| nur Docker | Aufgaben nach Kalender, Material, Verlauf und die Mitteilung am Samstag |
+| nur Docker | Aufgaben nach Kalender, Material, Verlauf und Mitteilungen am Samstag und am Abend |
 | [Home Assistant](https://github.com/bryggers/pleje-homeassistant) | dazu Zählerstände, Wetter und mit [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) die Batterien. Die Aufgaben stehen auch dort, als To-do-Liste und im Kalender |
 | [Styr](https://github.com/sty-re/styr) | zeigt, wie viele Batterien noch da sind. Fehlende Batterien und Material mit „Erinnern ab“ kommen per Tipp auf die Einkaufsliste |
 | [Vink](https://github.com/bryggers/vink) | wichtiges Überfälliges als Alarm aufs Handy, abhaken geht gleich dort |
@@ -82,7 +82,7 @@ docker compose up -d
 
 Danach http://localhost:3100 öffnen und das erste Konto anlegen.
 
-Die App auf dem Home-Bildschirm und die Mitteilung am Samstag brauchen [HTTPS](docs/installation.md#https).
+Die App auf dem Home-Bildschirm und die Mitteilungen brauchen [HTTPS](docs/installation.md#https).
 
 ## Anleitungen
 

@@ -7,7 +7,7 @@
  *   geht. `keine`, wenn es nichts gibt.
  * - für den Abend, was an Täglichem und Wöchentlichem noch offen ist.
  */
-import { ist_taeglich } from '#lib/faellig';
+import { ist_taeglich, noch_offen } from '#lib/faellig';
 import { geht_zur_neige, type Knapp } from '#lib/material';
 import type { AufgabeMitStand } from './pflege';
 
@@ -17,7 +17,7 @@ export function morgenzeile(aufgaben: AufgabeMitStand[], material: Knapp[] = [])
 	return !zeile ? 'keine' : zeile.length > 250 ? `${zeile.slice(0, 249)}…` : zeile;
 }
 
-const aufzaehlen = (w: string[]) => (w.length < 2 ? (w[0] ?? '') : `${w.slice(0, -1).join(', ')} und ${w.at(-1)}`);
+export const aufzaehlen = (w: string[]) => (w.length < 2 ? (w[0] ?? '') : `${w.slice(0, -1).join(', ')} und ${w.at(-1)}`);
 
 /** „Entkalken (Kaffeemaschine)“, aber „Blumen gießen“, wenn das Gerät schon im Titel steckt. */
 const benannt = (a: AufgabeMitStand) =>
@@ -29,9 +29,8 @@ function heute_dran(aufgaben: AufgabeMitStand[]): string {
 	return dran.length ? `Heute dran: ${aufzaehlen(dran.map(benannt))}` : '';
 }
 
-/** Tägliches und Wöchentliches, das heute oder schon länger dran ist und noch niemand abgehakt hat. */
 export const abends_offen = (aufgaben: AufgabeMitStand[]): { id: number; titel: string }[] =>
-	aufgaben.filter((a) => a.faellig.kurz && (a.faellig.stand === 'woche' || a.faellig.stand === 'ueberfaellig')).map((a) => ({ id: a.id, titel: benannt(a) }));
+	aufgaben.filter((a) => noch_offen(a.faellig)).map((a) => ({ id: a.id, titel: benannt(a) }));
 
 /** Vor dem Frost vorgezogene Aufgaben, in einer Zeile. */
 function frost(aufgaben: AufgabeMitStand[]): string {

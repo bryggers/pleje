@@ -37,7 +37,7 @@ Passwort vergessen? Dort gibt es auch einen Link zum neuen Passwort.
 
 ## HTTPS
 
-Für die App auf dem Home-Bildschirm und die Wochenmitteilung braucht das
+Für die App auf dem Home-Bildschirm und die Mitteilungen braucht das
 iPhone HTTPS. Pleje gehört dafür hinter einen Reverse-Proxy (Caddy, Nginx
 Proxy Manager, Traefik) oder nimmt Tailscale wie im Beispiel. `ORIGIN` ist dann
 die öffentliche Adresse, etwa `https://pleje.example.net`.
@@ -58,7 +58,7 @@ demselben Rechner läuft: `PLEJE_PORT=127.0.0.1:3100`. Stehen zwei Proxys
 hintereinander, zusätzlich `XFF_DEPTH=2`.
 
 Auf dem iPhone dann in Safari **Teilen › Zum Home-Bildschirm**, Pleje von dort
-öffnen und unter **Einstellungen** die Wochenmitteilung einschalten.
+öffnen und unter **Einstellungen** die Mitteilungen einschalten.
 
 ## Anmeldung über OpenID Connect
 

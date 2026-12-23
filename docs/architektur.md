@@ -29,7 +29,7 @@ für Vink.
 | `zugang` | Adresse und Schlüssel von Home Assistant, Styr, Vink, und wer verbunden hat. Eine Zeile je Dienst |
 | `api_schluessel` | Schlüssel für `/api/v1/`, nur als Hash. `fuer` = vom Verbund ausgestellt; `angelegt_von`, `ueber_id` = Herkunft |
 | `einstellung`, `haushalt` | einzelne Einstellungen; Kennung der Instanz |
-| `push_anmeldung`, `versand` | Geräte für die Wochenmitteilung und was schon hinausging |
+| `push_anmeldung`, `versand` | Geräte für Mitteilungen, je Gerät `woche` und `abend`, und was schon hinausging |
 
 Migrationen in `app/drizzle/`, erzeugt mit `npm run db:generate`, laufen beim
 Start.
@@ -99,6 +99,28 @@ Mit `VM_URL` geht beides auch rückwirkend ([monitoring.md](monitoring.md)).
 
 **Zwei Tage Ruhe nach dem Erledigen:** Viele Geräte melden den neuen Stand erst
 bei der nächsten Benutzung. So lange gilt, was jemand eingetragen hat.
+
+## Mitteilungen
+
+Zwei, je Gerät einzeln einzuschalten, und beide nur, wenn es etwas gibt. Alarme
+gehen über Vink.
+
+| | Wann | Was |
+|---|---|---|
+| **Woche** (`woche.ts`) | Samstag, 9 Uhr | Fälliges und Überfälliges, was zur Neige geht, leere Batterien |
+| **Abend** (`abend.ts`) | täglich, 19 Uhr | Tägliches und Wöchentliches, das noch niemand abgehakt hat |
+
+- **Abends nur, was noch offen ist:** Eine Mitteilung, die jeden Tag kommt, liest nach
+  einer Woche niemand mehr. Wer tagsüber abhakt, hört nichts.
+- **Unterwegs wartet sie:** Kennt Home Assistant die Person (über ihr Konto, sonst über
+  den Namen) und ist sie nicht zu Hause, kommt die Mitteilung beim Heimkommen,
+  längstens bis 22 Uhr. Im Urlaub kommt also keine.
+- **Ein Tipp öffnet `/faellig?offen`:** ein Blatt mit dem, was offen ist, je Aufgabe ein
+  Tipp zum Abhaken. Knöpfe auf der Mitteilung selbst kann Web Push auf dem iPhone nicht.
+- **Von allein verschwindet sie nicht:** iOS erlaubt keine unsichtbaren Pushes zum
+  Aufräumen. Ist alles abgehakt, nimmt Pleje sie weg, sobald es auf dem Gerät aufgeht.
+- `versand` verhindert, dass eine doppelt kommt, auch nach einem Neustart. War Pleje zur
+  vollen Stunde aus, holt es sie nach.
 
 ## Quellen
 

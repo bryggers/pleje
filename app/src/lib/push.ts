@@ -86,11 +86,21 @@ export async function zustand_lesen(eingerichtet: boolean): Promise<Zustand> {
 	return (await anmeldung_holen()) ? 'an' : 'aus';
 }
 
+/** Welche Mitteilungen ein Gerät bekommt. */
+export type Arten = { woche: boolean; abend: boolean };
+
+/** Was dieses Gerät laut Server bekommt. Kennt er es nicht (mehr), nichts. */
+export async function arten_lesen(geraete: (Arten & { endpunkt: string })[]): Promise<Arten> {
+	const hier = (await anmeldung_holen())?.endpoint;
+	const g = geraete.find((x) => x.endpunkt === hier);
+	return { woche: g?.woche ?? false, abend: g?.abend ?? false };
+}
+
 /**
  * Erlaubnis holen und anmelden. Muss aus einem Tippen heraus laufen –
  * die Abfrage erscheint sonst nicht (auf iOS ist das zwingend).
  */
-export async function anmelden(oeffentlicher_schluessel: string): Promise<Zustand> {
+export async function anmelden(oeffentlicher_schluessel: string, arten: Arten): Promise<Zustand> {
 	if (!push_moeglich()) return 'unmoeglich';
 
 	const erlaubnis = await Notification.requestPermission();
@@ -113,7 +123,7 @@ export async function anmelden(oeffentlicher_schluessel: string): Promise<Zustan
 	const antwort = await fetch(pfad('/push/anmelden'), {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ anmeldung: anmeldung.toJSON(), geraetename: geraetename() })
+		body: JSON.stringify({ anmeldung: anmeldung.toJSON(), geraetename: geraetename(), ...arten })
 	});
 	if (!antwort.ok) throw new Error(`Pleje hat die Anmeldung nicht angenommen (${antwort.status}).`);
 
@@ -135,9 +145,19 @@ export async function abmelden(): Promise<Zustand> {
 	return 'aus';
 }
 
-/** Die Wochenmitteilung, wie sie jetzt aussähe, an die Geräte dieses Benutzers. */
-export async function probe_senden(): Promise<{ zugestellt: number; leer: boolean }> {
+/** Was eingeschaltet ist, wie es jetzt aussähe, an die Geräte dieses Benutzers. */
+export async function probe_senden(): Promise<{ zugestellt: number }> {
 	const antwort = await fetch(pfad('/push/probe'), { method: 'POST' });
 	if (!antwort.ok) throw new Error(`Der Versand hat nicht geklappt (${antwort.status}).`);
-	return (await antwort.json()) as { zugestellt: number; leer: boolean };
+	return (await antwort.json()) as { zugestellt: number };
+}
+
+/** Nimmt eine Mitteilung von diesem Gerät, die sich erledigt hat. Von allein verschwindet sie auf dem iPhone nicht. */
+export async function mitteilung_schliessen(marke: string): Promise<void> {
+	try {
+		const r = await navigator.serviceWorker?.getRegistration();
+		for (const n of (await r?.getNotifications?.({ tag: marke })) ?? []) n.close();
+	} catch {
+		// Kein Service Worker, keine Mitteilungen: nichts aufzuräumen.
+	}
 }

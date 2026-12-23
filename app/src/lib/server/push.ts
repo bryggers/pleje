@@ -1,11 +1,11 @@
 /**
- * Mitteilungen aufs Handy (Web Push), Muster aus Vink. Pleje schickt nur
- * die Wochenmitteilung (lib/server/woche.ts), an alle angemeldeten Geräte:
- * Pleje gehört dem Haushalt, und wer mag, schaltet sie auf seinem Gerät ein.
+ * Mitteilungen aufs Handy (Web Push), Muster aus Vink. Pleje schickt die
+ * Wochenmitteilung (woche.ts) und die Abendmitteilung (abend.ts). Pleje gehört
+ * dem Haushalt: Wer sie mag, schaltet sie auf seinem Gerät ein, jede für sich.
  *
  * Kein Aufruf hier wirft nach außen.
  */
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { sendNotification, setVapidDetails, WebPushError } from 'web-push';
 import { VAPID_PRIVATE_KEY, VAPID_SUBJECT } from '$app/env/private';
 import { VAPID_PUBLIC_KEY } from '$app/env/public';
@@ -33,14 +33,18 @@ export type Mitteilung = {
 	pfad?: string;
 	/** Gleiche Marke ersetzt die vorige Mitteilung. */
 	marke?: string;
+	/** So lange versucht es der Push-Dienst, wenn das Gerät aus ist. Danach ist sie überholt. */
+	gilt_stunden?: number;
 };
 
-async function an_geraet(g: PushAnmeldung, nutzlast: string): Promise<boolean> {
+/** Welche Mitteilung, zugleich die Spalte in `push_anmeldung`. */
+export type MitteilungArt = 'woche' | 'abend';
+
+async function an_geraet(g: PushAnmeldung, { gilt_stunden = 12, ...m }: Mitteilung): Promise<boolean> {
 	try {
-		// Die Woche gilt bis zum Abend; danach ist die Mitteilung überholt.
-		await sendNotification({ endpoint: g.endpunkt, keys: { p256dh: g.p256dh, auth: g.auth } }, nutzlast, {
+		await sendNotification({ endpoint: g.endpunkt, keys: { p256dh: g.p256dh, auth: g.auth } }, JSON.stringify(m), {
 			timeout: 8000,
-			TTL: 12 * 3600,
+			TTL: gilt_stunden * 3600,
 			urgency: 'normal'
 		});
 		await db.update(pushAnmeldung).set({ zuletztBenutztAm: new Date(), letzterFehler: null }).where(eq(pushAnmeldung.id, g.id));
@@ -64,18 +68,13 @@ async function an_geraet(g: PushAnmeldung, nutzlast: string): Promise<boolean> {
 	}
 }
 
-/** An alle angemeldeten Geräte; zurück kommt, wie viele angenommen haben. */
-export async function an_alle(m: Mitteilung): Promise<{ geraete: number; zugestellt: number }> {
+/** An alle Geräte, die diese Art eingeschaltet haben, oder nur an die einer Person. Zurück kommt, wie viele angenommen haben. */
+export async function verschicken(art: MitteilungArt, m: Mitteilung, benutzer_id?: string): Promise<{ geraete: number; zugestellt: number }> {
 	if (!einrichten()) return { geraete: 0, zugestellt: 0 };
-	const geraete = await db.select().from(pushAnmeldung);
-	const ergebnisse = await Promise.all(geraete.map((g) => an_geraet(g, JSON.stringify(m))));
+	const geraete = await db
+		.select()
+		.from(pushAnmeldung)
+		.where(and(eq(pushAnmeldung[art], true), benutzer_id === undefined ? undefined : eq(pushAnmeldung.benutzerId, benutzer_id)));
+	const ergebnisse = await Promise.all(geraete.map((g) => an_geraet(g, m)));
 	return { geraete: geraete.length, zugestellt: ergebnisse.filter(Boolean).length };
-}
-
-/** An die Geräte eines Benutzers (Probe aus den Einstellungen). */
-export async function an_benutzer(benutzer_id: string, m: Mitteilung): Promise<number> {
-	if (!einrichten()) return 0;
-	const geraete = await db.select().from(pushAnmeldung).where(eq(pushAnmeldung.benutzerId, benutzer_id));
-	const ergebnisse = await Promise.all(geraete.map((g) => an_geraet(g, JSON.stringify(m))));
-	return ergebnisse.filter(Boolean).length;
 }

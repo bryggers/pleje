@@ -9,18 +9,15 @@ import { db } from './db';
 import { versand } from './db/schema';
 import { ohne_ersatz } from './metriken';
 import { aufgaben_mit_stand, batterien_mit_stand, material_mit_stand, type AufgabeMitStand } from './pflege';
-import { an_alle, type Mitteilung } from './push';
-import { fuers_log } from './log';
+import { verschicken, type Mitteilung } from './push';
+import { aufzaehlen } from './ueberblick';
+import { heute } from '#lib/faellig';
 import { geht_zur_neige, type Knapp } from '#lib/material';
+import { stunde_in_berlin } from '#lib/zeit';
 
 const HOECHSTENS = 4;
 
 type Batterien = Awaited<ReturnType<typeof batterien_mit_stand>>;
-
-/** „A, B und C“ */
-function aufzaehlen(teile: string[]): string {
-	return teile.length < 2 ? (teile[0] ?? '') : `${teile.slice(0, -1).join(', ')} und ${teile.at(-1)}`;
-}
 
 /**
  * Was rausginge, oder null, wenn nichts ansteht. Rein, getestet. Tägliches und
@@ -67,22 +64,9 @@ export function wochentext(
 
 /** Samstag 9–12 Uhr in Berlin? Dann der Kalendertag als Schlüssel. */
 export function versandfenster(jetzt: Date): string | null {
-	const teile = Object.fromEntries(
-		new Intl.DateTimeFormat('en-CA', {
-			timeZone: 'Europe/Berlin',
-			weekday: 'short',
-			year: 'numeric',
-			month: '2-digit',
-			day: '2-digit',
-			hour: '2-digit',
-			hourCycle: 'h23'
-		})
-			.formatToParts(jetzt)
-			.map((t) => [t.type, t.value])
-	);
-	const stunde = Number(teile.hour);
-	if (teile.weekday !== 'Sat' || stunde < 9 || stunde >= 12) return null;
-	return `${teile.year}-${teile.month}-${teile.day}`;
+	const tag = heute(jetzt);
+	const stunde = stunde_in_berlin(jetzt);
+	return new Date(`${tag}T00:00:00Z`).getUTCDay() === 6 && stunde >= 9 && stunde < 12 ? tag : null;
 }
 
 /** Die Mitteilung, wie sie jetzt aussähe (Probe in den Einstellungen). */
@@ -104,18 +88,9 @@ export async function woche_pruefen(jetzt = new Date()) {
 	const m = await wochentext_jetzt();
 	let ergebnis = 'nichts fällig';
 	if (m) {
-		const r = await an_alle(m);
+		const r = await verschicken('woche', m);
 		ergebnis = `${r.zugestellt} von ${r.geraete} Geräten: ${m.text}`;
 	}
 	console.log(`Pleje: Wochenmitteilung ${tag}, ${ergebnis}`);
 	await db.update(versand).set({ ergebnis: ergebnis.slice(0, 500) }).where(eq(versand.schluessel, `woche-${tag}`));
-}
-
-let zeitgeber: NodeJS.Timeout | undefined;
-export function woche_starten() {
-	if (zeitgeber) return;
-	const lauf = () => void woche_pruefen().catch((f) => console.error('Pleje: Wochenmitteilung gescheitert:', fuers_log(f)));
-	setTimeout(lauf, 60_000).unref();
-	zeitgeber = setInterval(lauf, 300_000);
-	zeitgeber.unref();
 }

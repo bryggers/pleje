@@ -445,6 +445,9 @@ export const pushAnmeldung = pgTable(
 		p256dh: text('p256dh').notNull(),
 		auth: text('auth').notNull(),
 		geraetename: text('geraetename'),
+		/** Was dieses Gerät bekommt: samstags die Woche, abends, was noch offen ist. */
+		woche: boolean('woche').notNull().default(true),
+		abend: boolean('abend').notNull().default(true),
 		angelegtAm: timestamp('angelegt_am', { withTimezone: true }).notNull().defaultNow(),
 		zuletztBenutztAm: timestamp('zuletzt_benutzt_am', { withTimezone: true }),
 		letzterFehler: text('letzter_fehler')
@@ -454,9 +457,9 @@ export const pushAnmeldung = pgTable(
 export type PushAnmeldung = typeof pushAnmeldung.$inferSelect;
 
 /**
- * Einmalige Versände, z. B. `woche-2026-12-26`. Die Zeile wird *vor* dem
- * Schicken angelegt: Eine Wochenmitteilung lieber verlieren als doppelt
- * schicken (Neustart, zwei Läufe gleichzeitig).
+ * Einmalige Versände, z. B. `woche-2026-12-26` oder `abend-2026-12-24-<Person>`.
+ * Die Zeile wird *vor* dem Schicken angelegt: Eine Mitteilung lieber verlieren
+ * als doppelt schicken (Neustart, zwei Läufe gleichzeitig).
  */
 export const versand = pgTable('versand', {
 	schluessel: text('schluessel').primaryKey(),

@@ -461,6 +461,9 @@ function unbekannt(rhythmus: string): Faelligkeit {
 	return { stand: 'unbekannt', faellig_am: null, tage: null, rechts: 'kein Wert', rhythmus };
 }
 
+/** Tägliches und Wöchentliches, das heute oder schon länger dran ist und noch niemand abgehakt hat. */
+export const noch_offen = (f: Faelligkeit) => !!f.kurz && (f.stand === 'woche' || f.stand === 'ueberfaellig');
+
 /** Reihenfolge der Stände: dringend zuerst. */
 export const STAND_RANG: Record<Stand, number> = { ueberfaellig: 0, woche: 1, bald: 2, spaeter: 3, unbekannt: 4 };
 

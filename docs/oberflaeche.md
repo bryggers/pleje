@@ -13,7 +13,7 @@ mit Seitenleiste. Rahmen, Blätter und Wischzeile kommen aus
 | **Batterien** | Besorgen (Zettel), Ohne Lebenszeichen, Leer oder bald, Alle anderen; Balken mit Prozent |
 | **Material** | „Bestellen“ (Knopf „Bestellt“, dann „Angekommen“; was man auf Vorrat hält, erst „Auf die Liste“ in Styr, dann „Auffüllen“), darunter alles andere mit Bestand; ein Tipp öffnet Bestand, Nachschub und Verbrauch; ＋ legt neues an, auf Wunsch gleich mit Zähler oder an einer Aufgabe ohne Material |
 
-Einstellungen am Profilbild: Konto, Wochenmitteilung, Verbindungen, Schlüssel,
+Einstellungen am Profilbild: Konto, Mitteilungen, Verbindungen, Schlüssel,
 Personen, Aufkleber. Am iPhone fahren sie als Blatt vom Profilbild herunter, ab
 768 px sind sie eine Seite. Jede Verbindung hat dasselbe Blatt
 (`VerbindungBlatt`): Server und Schlüssel, „Verbinden“ prüft, darunter „So
@@ -30,6 +30,10 @@ in der Suche von iOS: tippen, Treffer mit heutigem Stand antippen.
 
 **In Home Assistant** (Ingress) fehlen Mitteilungen und Abmelden: Beides geht
 dort nicht oder gehört Home Assistant.
+
+**Heute noch offen** (`OffenBlatt`): geht nach einem Tipp auf die Abendmitteilung auf.
+Je Aufgabe eine Zeile mit Kreis wie in Erinnerungen: Ein Tipp hakt ab, noch einer nimmt
+es zurück. Ist alles abgehakt, schließt es sich von selbst.
 
 ## Gesten
 

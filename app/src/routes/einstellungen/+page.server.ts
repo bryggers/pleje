@@ -1,13 +1,13 @@
 import type { Actions, PageServerLoad } from './$types';
 import type { RequestEvent } from '@sveltejs/kit';
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { PROBEDATEN } from '$app/env/private';
 import { VAPID_PUBLIC_KEY } from '$app/env/public';
 import { anmeldung_konfig } from '#lib/server/anmeldung_konfig';
 import { ist_bereich, schluessel_anlegen, schluessel_liste, schluessel_widerrufen } from '#lib/server/api_schluessel';
 import { SITZUNGS_COOKIE } from '#lib/server/auth';
 import { db } from '#lib/server/db';
-import { benutzer } from '#lib/server/db/schema';
+import { benutzer, pushAnmeldung } from '#lib/server/db/schema';
 import { einladung_anlegen, einladung_widerrufen, einladungen_offen } from '#lib/server/einladung';
 import { EingabeFehler, als_aktion } from '#lib/server/fehler';
 import { text_feld } from '#lib/server/formular';
@@ -25,14 +25,17 @@ import { ist_uuid } from '#lib/uuid';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const k = anmeldung_konfig();
-	const [ha_stand, styr_stand, vink_stand, vink_melden, schluessel, personen, einladungen] = await Promise.all([
+	const [ha_stand, styr_stand, vink_stand, vink_melden, schluessel, personen, einladungen, push_geraete] = await Promise.all([
 		ha.stand(),
 		styr.stand(),
 		vink.stand(),
 		vink_meldet(),
 		schluessel_liste(),
 		db.select().from(benutzer).orderBy(asc(benutzer.angelegtAm)),
-		einladungen_offen()
+		einladungen_offen(),
+		locals.benutzer
+			? db.select({ endpunkt: pushAnmeldung.endpunkt, woche: pushAnmeldung.woche, abend: pushAnmeldung.abend }).from(pushAnmeldung).where(eq(pushAnmeldung.benutzerId, locals.benutzer.id))
+			: []
 	]);
 	const zeile = (p: (typeof personen)[number]) => ({
 		id: p.id,
@@ -53,6 +56,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		fassung: VERSION,
 		push_bereit: push_bereit(),
 		push_schluessel: VAPID_PUBLIC_KEY ?? null,
+		/** Die eigenen Geräte; welches davon dieses hier ist, weiß nur der Browser. */
+		push_geraete,
 		im_ingress: !!locals.ingressPfad,
 		/** Womit andere Pleje erreichen: für die Anleitung der HA-Integration. */
 		adresse: eigene_adressen(locals.ingressPfad ? null : url.origin)[0] ?? null,

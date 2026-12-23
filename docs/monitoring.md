@@ -95,8 +95,9 @@ ein Alarm `ZigbeeGeraetStumm` oder `HomematicGeraetStumm` läuft (Label `device`
 | `morgen` | ein fertiger Satz zu Aufgaben, die heute wegen Frost oder Sonne dran sind, zu Wöchentlichem an seinem Tag und zu Material, das zur Neige geht, sonst `keine`. Gedacht für einen REST-Sensor |
 | `abend` | Tägliches und Wöchentliches, das noch niemand abgehakt hat: `[{"id": 7, "titel": "Blumen gießen"}]` |
 
-Mit `abend` und der Integration baut man eine Erinnerung, die nur kommt, wenn noch
-etwas offen ist: abends mit `rest_command` holen, eine Mitteilung mit einem Knopf je
+Abends schickt Pleje selbst eine Mitteilung ([architektur.md](architektur.md#mitteilungen)).
+`abend` ist für alle, die sie lieber aus Home Assistant bekommen, etwa weil Pleje dort als
+App läuft: abends mit `rest_command` holen, eine Mitteilung mit einem Knopf je
 Aufgabe schicken, auf den Knopf hin `pleje.complete_task` mit `task_id` aufrufen. Die
 App von Home Assistant kann solche Knöpfe auch auf dem iPhone, Mitteilungen aus dem
 Browser können es dort nicht.

@@ -8,7 +8,11 @@
 	 *
 	 * Nach links wischen erledigt heute, mit Rückgängig; ein Tipp öffnet
 	 * das Gerät, dort gibt es „Erledigt …“ mit Datum, Kosten und Notiz.
+	 * `?offen` kommt vom Tipp auf die Abendmitteilung und öffnet, was heute
+	 * noch abzuhaken ist.
 	 */
+	import { afterNavigate, replaceState } from '$app/navigation';
+	import { page } from '$app/state';
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import Seite from '#lib/components/Seite.svelte';
@@ -18,7 +22,10 @@
 	import AufgabeZeile from '#lib/components/AufgabeZeile.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
 	import { schnell_erledigen } from '#lib/erledigen';
+	import { noch_offen } from '#lib/faellig';
+	import { hinweis_weg, hinweis_zeigen } from '#lib/hinweis.svelte';
 	import FaelligAnsicht from '#lib/components/FaelligAnsicht.svelte';
+	import OffenBlatt from '#lib/components/OffenBlatt.svelte';
 	import SpaeterBlatt from '#lib/components/SpaeterBlatt.svelte';
 	import { gruss } from '#lib/zeit';
 	import { pfad } from '#lib/pfad';
@@ -27,6 +34,19 @@
 
 	let spaeter = $state<(typeof data.ueberfaellig)[number] | null>(null);
 	let spaeter_offen = $state(false);
+
+	let abends = $state.raw<typeof data.woche>([]);
+	let abends_offen = $state(false);
+	afterNavigate(() => {
+		if (!page.url.searchParams.has('offen')) return;
+		abends = [...data.ueberfaellig, ...data.woche].filter((a) => noch_offen(a.faellig));
+		// Ein alter Hinweis läge hinter dem Blatt und schiene durch.
+		hinweis_weg();
+		if (abends.length) abends_offen = true;
+		else hinweis_zeigen({ text: 'Schon alles abgehakt.' });
+		// Erst nach dem Start der Seite, vorher kennt SvelteKit den Verlauf noch nicht.
+		setTimeout(() => replaceState(pfad('/faellig'), page.state));
+	});
 
 	const zahl_jetzt = $derived(data.ueberfaellig.length + data.woche.length);
 	/** Tägliches und Wöchentliches steht bis zum Tag selbst unter „Demnächst“. */
@@ -174,6 +194,7 @@
 	{/if}
 </Seite>
 
+<OffenBlatt aufgaben={abends} offen={abends_offen} onschliessen={() => (abends_offen = false)} />
 <SpaeterBlatt aufgabe={spaeter} offen={spaeter_offen} onschliessen={() => (spaeter_offen = false)} />
 
 <style>

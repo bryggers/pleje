@@ -27,7 +27,8 @@ import { staende_nachziehen } from '#lib/server/staende';
 import { verbund_nachholen } from '#lib/server/verbund';
 import { alarme_melden, vink_starten } from '#lib/server/vink';
 import { faellige_melden } from '#lib/server/waechter';
-import { woche_starten } from '#lib/server/woche';
+import { abend_pruefen } from '#lib/server/abend';
+import { woche_pruefen } from '#lib/server/woche';
 
 const MINUTE = 60_000;
 
@@ -36,6 +37,16 @@ function regelmaessig(was: string, lauf: () => Promise<unknown>, abstand: number
 	const tun = () => void lauf().catch((e) => console.warn(`Pleje: ${was} fehlgeschlagen:`, grund(e)));
 	setTimeout(tun, erster).unref();
 	setInterval(tun, abstand).unref();
+}
+
+/** Zu jeder vollen fünften Minute: Sonst käme „19 Uhr“ irgendwann bis 19:05 Uhr. */
+function im_takt(was: string, lauf: () => Promise<unknown>) {
+	const planen = () => setTimeout(tun, 5 * MINUTE - (Date.now() % (5 * MINUTE)) + 500).unref();
+	const tun = () => {
+		void lauf().catch((e) => console.error(`Pleje: ${was} gescheitert:`, fuers_log(e)));
+		planen();
+	};
+	planen();
 }
 
 export const init: ServerInit = () => {
@@ -58,7 +69,8 @@ export const init: ServerInit = () => {
 	regelmaessig('Anmelden bei Styr und Vink', verbund_nachholen, 24 * 60 * MINUTE, 15_000);
 	vink_starten();
 	metriken_starten();
-	woche_starten();
+	im_takt('Wochenmitteilung', () => woche_pruefen());
+	im_takt('Abendmitteilung', () => abend_pruefen());
 	// Offene Ereignisströme sofort schließen, sonst wartet der Server beim Beenden auf sie.
 	process.once('SIGTERM', alle_stroeme_schliessen);
 	process.once('SIGINT', alle_stroeme_schliessen);

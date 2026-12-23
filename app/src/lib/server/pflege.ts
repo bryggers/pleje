@@ -9,7 +9,7 @@ import { fotos_je_aufgabe } from './anleitung';
 import type { Anleitung } from '#lib/anleitung';
 import { aufgabe, batteriewechsel, benutzer, erledigt, geraet, raum, sprungVerworfen } from './db/schema';
 import type { Aufgabe, Geraet, Raum } from './db/schema';
-import { faelligkeit, heute, tage_zwischen, vergleichen, type Bezug, type Faelligkeit } from '#lib/faellig';
+import { faelligkeit, heute, noch_offen, tage_zwischen, vergleichen, type Bezug, type Faelligkeit } from '#lib/faellig';
 import { batterien, laeufe_seit, pv_heute, wetter_tage, zaehlerstaende, zaehlerstand_am, type Batterie } from './quelle';
 import { HA_SCHREIBEN } from '$app/env/private';
 import { einstellung_lesen } from './einstellung';
@@ -772,11 +772,12 @@ export async function batteriewechsel_loeschen(id: number): Promise<boolean> {
 	return true;
 }
 
-/** Für die Zahl am Tab und am App-Symbol: überfällig plus diese Woche. */
-export async function zahl_faellig(): Promise<{ jetzt: number; ueberfaellig: number }> {
+/** Für die Zahl am Tab und am App-Symbol: überfällig plus diese Woche. `abends`: was die Abendmitteilung nennen würde. */
+export async function zahl_faellig(): Promise<{ jetzt: number; ueberfaellig: number; abends: number }> {
 	const a = await aufgaben_mit_stand();
 	return {
 		jetzt: a.filter((x) => x.faellig.stand === 'ueberfaellig' || x.faellig.stand === 'woche').length,
-		ueberfaellig: a.filter((x) => x.faellig.stand === 'ueberfaellig').length
+		ueberfaellig: a.filter((x) => x.faellig.stand === 'ueberfaellig').length,
+		abends: a.filter((x) => noch_offen(x.faellig)).length
 	};
 }
