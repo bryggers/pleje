@@ -14,7 +14,8 @@ Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
   - **Zweimal getippt** ist einmal erledigt, und der zweite Tipp trifft nicht mehr die
     nächste Aufgabe, die unter den Finger rückt. Erkennt Home Assistant das Entkalken und
     hakt es danach jemand ab, zählt das auch nur einmal.
-  - **Eine abgebrochene Wischgeste** (Zurück-Geste, Anruf) erledigte die Aufgabe trotzdem.
+  - **Eine abgebrochene Wischgeste** (Zurück-Geste, Anruf) oder ein zweiter Finger daneben
+    erledigte die Aufgabe trotzdem.
   - **Rückgängig ohne Netz:** Der Knopf bleibt stehen, statt samt Seite zu verschwinden.
     Kommt die App aus dem Hintergrund, wartet sie, bis das Netz da ist. Getipptes und
     offene Blätter bleiben dabei stehen.
