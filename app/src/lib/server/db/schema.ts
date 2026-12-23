@@ -425,6 +425,8 @@ export const batterieStand = pgTable('batterie_stand', {
 	/** Letzter gemeldeter Stand in Prozent und wann. */
 	stand: smallint('stand').notNull(),
 	am: timestamp('am', { withTimezone: true }).notNull(),
+	/** Wann der Stand zuletzt nicht knapp war. Liegt das nach einem Wechsel, hat sich die neue Batterie schon gemeldet. */
+	hochAm: timestamp('hoch_am', { withTimezone: true }),
 	/** Zuletzt in Home Assistant gesehen, auch ohne Wert. */
 	gesehenAm: timestamp('gesehen_am', { withTimezone: true }).notNull()
 });

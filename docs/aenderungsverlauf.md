@@ -7,8 +7,8 @@ Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
     Browser lehnte den Service Worker ab. Der Schalter steht jetzt nur auf „an“, wenn
     Pleje das Gerät wirklich kennt, und wer sich abmeldet, bekommt dort keine mehr.
   - **Batterien** galten nach einem von Hand eingetragenen Wechsel für immer als voll.
-    Jetzt zwei Wochen lang, danach zählt, was das Gerät meldet. Ein Wechsel, den abends
-    jemand einträgt und morgens Home Assistant erkennt, ist einer.
+    Jetzt höchstens zwei Wochen lang, und nur, bis sich die neue meldet. Ein Wechsel, den
+    abends jemand einträgt und morgens Home Assistant erkennt, ist einer. Migration 0022.
   - **Ein vertipptes Jahr** („20.12.26“ wird in manchem Browser zum Jahr 26) legte jede
     Seite lahm, und eine Abfrage des Kalenders bis 9999 hielt den Server an.
   - **Zweimal getippt** ist einmal erledigt, und der zweite Tipp trifft nicht mehr die

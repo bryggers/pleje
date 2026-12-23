@@ -8,6 +8,10 @@ import { inArray, lt, sql } from 'drizzle-orm';
 import { db } from './db';
 import { batterieStand, type BatterieStand } from './db/schema';
 
+/** Unter diesem Stand gilt eine Batterie als leer bzw. bald leer. */
+export const LEER_AB = 10;
+export const BALD_AB = 25;
+
 type Gemeldet = { id: string; name: string; zelltyp: string | null; anzahl: number | null; stand: number | null };
 
 const MINUTE = 60_000;
@@ -24,7 +28,7 @@ export async function staende_merken(liste: Gemeldet[], gemerkt: Map<string, Bat
 		if (b.stand === null) continue;
 		const a = gemerkt.get(b.id);
 		if (a && a.stand === b.stand && a.name === b.name && a.zelltyp === b.zelltyp && a.anzahl === b.anzahl && jetzt.getTime() - a.am.getTime() < AUFFRISCHEN_MS) continue;
-		const werte = { name: b.name, zelltyp: b.zelltyp, anzahl: b.anzahl, stand: b.stand, am: jetzt, gesehenAm: jetzt };
+		const werte = { name: b.name, zelltyp: b.zelltyp, anzahl: b.anzahl, stand: b.stand, am: jetzt, gesehenAm: jetzt, ...(b.stand > BALD_AB ? { hochAm: jetzt } : {}) };
 		await db.insert(batterieStand).values({ haGeraetId: b.id, ...werte }).onConflictDoUpdate({ target: batterieStand.haGeraetId, set: werte });
 	}
 	const da = liste.map((b) => b.id).filter((id) => (gemerkt.get(id)?.gesehenAm.getTime() ?? Infinity) < jetzt.getTime() - 20 * MINUTE);

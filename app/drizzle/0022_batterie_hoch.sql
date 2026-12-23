@@ -1,0 +1,1 @@
+ALTER TABLE "batterie_stand" ADD COLUMN "hoch_am" timestamp with time zone;

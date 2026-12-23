@@ -86,6 +86,50 @@ describe('Home Assistant startet neu, das Gerät hat sich seit dem Wechsel noch 
 	});
 });
 
+describe('Seit dem Wechsel wieder leer', () => {
+	const meldet = async (stand: string, vor_stunden = 0) => {
+		tuer.state = stand;
+		tuer.last_changed = vor(vor_stunden);
+		return eine();
+	};
+	it('Home Assistant hielt einen Messfehler für einen Wechsel: Die leere Batterie bleibt leer', async () => {
+		welt({ mehr: [tuer] });
+		await eine();
+		await meldet('100');
+		tuer.attributes.battery_last_replaced = `${heute()}T06:00:00+00:00`;
+		vergessen('');
+		expect(await batterien_uebernehmen()).toBe(1);
+		expect((await eine()).stand).toBe(100);
+		expect(await meldet('5')).toMatchObject({ stand: 5, leer: true, gewechselt_am: heute() });
+	});
+	it('auch wenn der Eintrag von vorgestern stammt und Pleje nie einen höheren Stand sah', async () => {
+		welt({ mehr: [tuer] });
+		await db.insert(batteriewechsel).values({ haGeraetId: 'd1', name: 'Haustür', am: plus(heute(), -2, 'tage'), quelle: 'ha' });
+		expect(await meldet('5', 3)).toMatchObject({ stand: 5, leer: true });
+	});
+	it('von Hand gewechselt, die neue meldet sich und ist nach einer Woche leer: Das fällt auf', async () => {
+		welt({ mehr: [tuer] });
+		await eine();
+		await wechseln();
+		expect((await eine()).stand).toBe(100);
+		expect((await meldet('98')).stand).toBe(98);
+		expect(await meldet('4')).toMatchObject({ stand: 4, leer: true });
+	});
+	it('in Home Assistant auf „gewechselt“ getippt, das Gerät meldet noch den alten Stand: Sie gilt als voll', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-01T10:00:00Z') });
+		welt({ mehr: [tuer] });
+		await meldet('60');
+		vi.setSystemTime(new Date('2026-12-10T07:00:00Z'));
+		await meldet('5');
+		vi.setSystemTime(new Date('2026-12-10T18:00:00Z'));
+		tuer.attributes.battery_last_replaced = '2026-12-10T17:50:00+00:00';
+		vergessen('');
+		await batterien_uebernehmen();
+		expect(await eine()).toMatchObject({ stand: 100, leer: false });
+		expect((await meldet('97')).stand).toBe(97);
+	});
+});
+
 describe('Vorsorglich gewechselt', () => {
 	it('bei 40 %: Sie gilt als voll, bis das Gerät etwas Neues sagt', async () => {
 		tuer.state = '40';

@@ -52,6 +52,8 @@ export type Batterie = {
 	stand_seit: string | null;
 	/** Meldet das Gerät gerade keinen Stand: der letzte, den Pleje kennt, und wann (ISO). */
 	zuletzt?: { stand: number; am: string } | null;
+	/** Wann der Stand zuletzt nicht knapp war (ISO), so weit Pleje das weiß. */
+	hoch_am?: string | null;
 };
 
 /**
@@ -236,7 +238,8 @@ export async function batterien(): Promise<{ ok: boolean; liste: Batterie[] }> {
 					still_seit: stumm.get(b.name ?? '') ?? (weg ? b.seit : null),
 					stand_seit: b.seit,
 					entity: b.entity,
-					zuletzt: z ? { stand: z.stand, am: z.am.toISOString() } : null
+					zuletzt: z ? { stand: z.stand, am: z.am.toISOString() } : null,
+					hoch_am: zuletzt.get(b.id)?.hochAm?.toISOString() ?? null
 				};
 			});
 		await staende_merken(liste, zuletzt);

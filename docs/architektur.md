@@ -150,10 +150,11 @@ bald ab 25 %. Der Einkaufszettel zählt die Zellen von allem, was leer oder bald
 leer ist, abzüglich Vorrat in Styr. Zuordnung über den Namen: eine Zeile in
 Stück, deren Name den Zelltyp als ganzes Wort enthält, AA und AAA bleiben
 getrennt. Meldet ein Gerät nach dem Wechsel noch den alten Stand, gilt die
-Batterie bis zu 14 Tage als voll. Als alt gilt, was vor dem Wechsel gemeldet wurde, und
-jeder Stand bis 25 %: Wann er gemeldet wurde, stimmt nach einem Neustart von Home
-Assistant nicht mehr. Setzt Home Assistant selbst ein neues Datum
-in Battery Notes, übernimmt Pleje es als Wechsel. Bis zu drei Tage auseinander ist es
+Batterie bis zu 14 Tage als voll (`noch_die_alte()`). Wann Home Assistant den Stand
+bekam, sagt das nicht sicher: Es springt mit jedem Neustart. Deshalb merkt sich Pleje,
+wann ein Gerät zuletzt mehr als 25 % meldete (`batterie_stand.hoch_am`). Kam seit dem
+Wechsel noch nichts Höheres, ist ein knapper Stand der alte. Setzt Home Assistant selbst
+ein neues Datum in Battery Notes, übernimmt Pleje es als Wechsel. Bis zu drei Tage auseinander ist es
 derselbe, denn das Gerät meldet sich oft erst am nächsten Morgen. Antwortet Styr dabei
 nicht, wartet Pleje einen Tag, damit die Zellen noch abgebucht werden. War eine Batterie knapp und
 verstummt das Gerät dann, bleibt sie leer, bis jemand sie wechselt

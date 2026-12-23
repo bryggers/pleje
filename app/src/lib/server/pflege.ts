@@ -22,6 +22,7 @@ import { HAND_NACH_SPRUNG_TAGE, SPRUNG_NACH_HAND_TAGE } from './sprung';
 import { lager_lesen, material_lesen, material_verbuchen, material_zurueck, offene_bestellungen } from './material';
 import { am_geraet, auf_vorrat, materialliste, mit_material, type Lager, type Material, type Posten } from '#lib/material';
 import { fuers_log, grund } from './log';
+import { BALD_AB, LEER_AB } from './batterie_stand';
 
 export type AufgabeMitStand = {
 	id: number;
@@ -558,30 +559,44 @@ export type BatterieMitStand = Batterie & {
 	auf_der_liste: boolean;
 };
 
-/** Unter diesem Stand gilt eine Batterie als leer bzw. bald leer. */
-export const LEER_AB = 10;
-export const BALD_AB = 25;
+/**
+ * Meldet das Gerät nach dem Wechsel noch die alte Batterie? Dann gilt sie als
+ * voll, höchstens 14 Tage lang: Steht sie danach noch tief, ist etwas faul,
+ * und sie soll auffallen.
+ *
+ * Wann Home Assistant den Stand bekam, genügt dafür nicht allein: Das springt
+ * mit jedem Neustart, und wer abends wechselt, was mittags knapp wurde, hat
+ * denselben Tag. Deshalb gilt ein knapper Stand auch dann als der alte,
+ * außer das Gerät hat seit dem Wechsel schon etwas Höheres gemeldet. Das tut
+ * es immer, wenn Home Assistant den Wechsel am Anstieg erkannt hat.
+ */
+export function noch_die_alte(b: Pick<Batterie, 'stand' | 'stand_seit' | 'hoch_am'>, wechsel: { am: string; eingetragen: Date | null }, h: string): boolean {
+	if (tage_zwischen(wechsel.am, h) > 14) return false;
+	if (b.stand === null || (b.stand_seit !== null && b.stand_seit.slice(0, 10) < wechsel.am)) return true;
+	if (b.stand > BALD_AB) return false;
+	// Seit Pleje sie kennt, war sie immer knapp: Wer von Hand einträgt, hat wirklich gewechselt. Was Home Assistant erkannt haben will, war dann ein Messfehler.
+	if (!b.hoch_am) return wechsel.eingetragen !== null;
+	const hoch = new Date(b.hoch_am);
+	// Am selben Tag von Hand eingetragen: Dann steht auch die Uhrzeit fest.
+	const am_selben_tag = wechsel.eingetragen !== null && heute(wechsel.eingetragen) === wechsel.am;
+	return am_selben_tag ? hoch < wechsel.eingetragen! : heute(hoch) < wechsel.am;
+}
 
 export async function batterien_mit_stand() {
 	const { ok, liste } = await batterien();
 	// Der eigene Wechsel geht vor, solange Battery Notes ihn noch nicht kennt (Phase 2 schreibt ihn hin).
 	const eigene = await db
-		.select({ id: batteriewechsel.haGeraetId, am: sql<string>`max(${batteriewechsel.am})::text` })
+		.selectDistinctOn([batteriewechsel.haGeraetId], { id: batteriewechsel.haGeraetId, am: batteriewechsel.am, quelle: batteriewechsel.quelle, eingetragen: batteriewechsel.angelegtAm })
 		.from(batteriewechsel)
 		.where(eq(batteriewechsel.verworfen, false))
-		.groupBy(batteriewechsel.haGeraetId);
-	const eigen = new Map(eigene.map((z) => [z.id, z.am]));
+		.orderBy(batteriewechsel.haGeraetId, desc(batteriewechsel.am), desc(batteriewechsel.id));
+	const eigen = new Map(eigene.map((z) => [z.id, z]));
 	const h = heute();
 	const jetzt = Date.now();
 	const mit: BatterieMitStand[] = liste.map((b) => {
-		const gewechselt = [b.gewechselt_am, eigen.get(b.id)].filter(Boolean).sort().at(-1) ?? null;
-		// Frisch gewechselt: Das Gerät meldet seinen neuen Stand oft erst Stunden
-		// später. Bis dahin gilt die Batterie als voll, höchstens 14 Tage lang –
-		// steht sie danach noch tief, ist etwas faul und sie soll auffallen.
-		// Knapp oder stumm heißt so kurz danach: noch der alte. `last_changed` allein
-		// genügt nicht, es springt mit jedem Neustart von Home Assistant.
-		const noch_der_alte = b.stand === null || b.stand <= BALD_AB || (b.stand_seit !== null && gewechselt !== null && b.stand_seit.slice(0, 10) < gewechselt);
-		const frisch = gewechselt !== null && tage_zwischen(gewechselt, h) <= 14 && noch_der_alte;
+		const e = eigen.get(b.id);
+		const gewechselt = [b.gewechselt_am, e?.am].filter(Boolean).sort().at(-1) ?? null;
+		const frisch = gewechselt !== null && noch_die_alte(b, { am: gewechselt, eingetragen: e?.am === gewechselt && e.quelle === 'hand' ? e.eingetragen : null }, h);
 		// Knapp gemeldet und dann verstummt: Die Batterie ist wohl ganz leer. Bis jemand sie wechselt.
 		const z = b.stand === null ? b.zuletzt : null;
 		const war_knapp = z && z.stand <= BALD_AB && (gewechselt === null || gewechselt < heute(new Date(z.am))) ? z.stand : null;
