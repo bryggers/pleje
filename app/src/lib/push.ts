@@ -72,18 +72,54 @@ function schluessel_lesen(base64url: string): Uint8Array {
 	return Uint8Array.from([...roh].map((z) => z.charCodeAt(0)));
 }
 
+/**
+ * Einmal beim Start (routes/+layout.svelte). Der gebaute Worker beginnt mit
+ * `import`: Als `classic` angemeldet, lehnt ihn jeder Browser ab.
+ */
+export const worker_anmelden = () => navigator.serviceWorker.register('/service-worker.js', { type: 'module' });
+
+const DIENST_MS = 10_000;
+
+/**
+ * Der Service Worker, ohne den es keine Mitteilungen gibt. Ging das Anmelden
+ * beim Start schief, wartete `ready` für immer: deshalb notfalls noch einmal,
+ * und nicht länger als zehn Sekunden warten.
+ */
+async function dienst(): Promise<ServiceWorkerRegistration> {
+	const bereit = (async () => {
+		if (!(await navigator.serviceWorker.getRegistration())) await worker_anmelden();
+		return navigator.serviceWorker.ready;
+	})();
+	let frist: ReturnType<typeof setTimeout> | undefined;
+	const zu_lang = new Promise<never>((_, nein) => (frist = setTimeout(() => nein(new Error()), DIENST_MS)));
+	try {
+		return await Promise.race([bereit, zu_lang]);
+	} catch {
+		throw new Error('Keine Verbindung – später noch einmal versuchen.');
+	} finally {
+		clearTimeout(frist);
+	}
+}
+
 async function anmeldung_holen(): Promise<PushSubscription | null> {
-	if (!push_moeglich()) return null;
+	// Ohne erteilte Erlaubnis gibt es keine Anmeldung. Die Frage danach
+	// kann in WebKit hängen, deshalb gar nicht erst stellen.
+	if (!push_moeglich() || Notification.permission !== 'granted') return null;
 	const registrierung = await navigator.serviceWorker.getRegistration();
 	return (await registrierung?.pushManager.getSubscription()) ?? null;
 }
 
-/** Was auf diesem Geraet gerade gilt – ohne etwas zu veraendern. */
-export async function zustand_lesen(eingerichtet: boolean): Promise<Zustand> {
+/**
+ * Was auf diesem Geraet gerade gilt – ohne etwas zu veraendern. `bekannt` sind
+ * die Endpunkte, an die Pleje schickt: Hat der Push-Dienst das Geraet
+ * abgemeldet, weiß der Browser davon nichts, und es käme nie etwas an.
+ */
+export async function zustand_lesen(eingerichtet: boolean, bekannt: string[]): Promise<Zustand> {
 	if (!push_moeglich()) return 'unmoeglich';
 	if (!eingerichtet) return 'nicht_eingerichtet';
 	if (Notification.permission === 'denied') return 'verweigert';
-	return (await anmeldung_holen()) ? 'an' : 'aus';
+	const hier = (await anmeldung_holen())?.endpoint;
+	return hier && bekannt.includes(hier) ? 'an' : 'aus';
 }
 
 /** Welche Mitteilungen ein Gerät bekommt. */
@@ -100,25 +136,28 @@ export async function arten_lesen(geraete: (Arten & { endpunkt: string })[]): Pr
  * Erlaubnis holen und anmelden. Muss aus einem Tippen heraus laufen –
  * die Abfrage erscheint sonst nicht (auf iOS ist das zwingend).
  */
-export async function anmelden(oeffentlicher_schluessel: string, arten: Arten): Promise<Zustand> {
+export async function anmelden(oeffentlicher_schluessel: string, arten: Arten, bekannt: string[]): Promise<Zustand> {
 	if (!push_moeglich()) return 'unmoeglich';
 
 	const erlaubnis = await Notification.requestPermission();
 	if (erlaubnis !== 'granted') return erlaubnis === 'denied' ? 'verweigert' : 'aus';
 
-	// `ready` wartet, bis der von SvelteKit angemeldete Service Worker
-	// wirklich steht – `getRegistration()` kaeme beim ersten Besuch zu
-	// frueh zurueck.
-	const registrierung = await navigator.serviceWorker.ready;
+	// Warten, bis der Service Worker wirklich steht – `getRegistration()`
+	// kaeme beim ersten Besuch zu frueh zurueck.
+	const registrierung = await dienst();
 
-	const anmeldung =
-		(await registrierung.pushManager.getSubscription()) ??
-		(await registrierung.pushManager.subscribe({
-			// Ohne das verweigern alle Browser die Anmeldung: Jeder Push
-			// muss eine sichtbare Meldung zeigen.
-			userVisibleOnly: true,
-			applicationServerKey: schluessel_lesen(oeffentlicher_schluessel) as BufferSource
-		}));
+	let anmeldung = await registrierung.pushManager.getSubscription();
+	// Kennt Pleje sie nicht mehr, hat der Push-Dienst sie beendet. Noch einmal dieselbe wäre wieder tot.
+	if (anmeldung && !bekannt.includes(anmeldung.endpoint)) {
+		await anmeldung.unsubscribe().catch(() => false);
+		anmeldung = null;
+	}
+	anmeldung ??= await registrierung.pushManager.subscribe({
+		// Ohne das verweigern alle Browser die Anmeldung: Jeder Push
+		// muss eine sichtbare Meldung zeigen.
+		userVisibleOnly: true,
+		applicationServerKey: schluessel_lesen(oeffentlicher_schluessel) as BufferSource
+	});
 
 	const antwort = await fetch(pfad('/push/anmelden'), {
 		method: 'POST',
@@ -143,6 +182,24 @@ export async function abmelden(): Promise<Zustand> {
 	await anmeldung.unsubscribe();
 
 	return 'aus';
+}
+
+/**
+ * Beim Abmelden von Pleje: die Anmeldung im Browser beenden
+ * und den Endpunkt zurückgeben, damit der Server seine Zeile löscht.
+ * Hält das Abmelden nie auf: Nach zwei Sekunden geht es ohne weiter.
+ */
+export async function geraet_austragen(): Promise<string | null> {
+	if (!push_moeglich()) return null;
+	const versuch = (async () => {
+		const anmeldung = await anmeldung_holen();
+		if (!anmeldung) return null;
+		const endpunkt = anmeldung.endpoint;
+		await anmeldung.unsubscribe().catch(() => false);
+		return endpunkt;
+	})();
+	const zeit = new Promise<null>((fertig) => setTimeout(() => fertig(null), 2000));
+	return Promise.race([versuch, zeit]).catch(() => null);
 }
 
 /** Was eingeschaltet ist, wie es jetzt aussähe, an die Geräte dieses Benutzers. */

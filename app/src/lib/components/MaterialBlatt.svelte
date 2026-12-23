@@ -6,6 +6,7 @@
 	import { aktion } from '#lib/aktion';
 	import { zuletzt } from '#lib/zuletzt.svelte';
 	import { datum_lesbar, einheit_text, heute } from '#lib/faellig';
+	import { gelesen, nachfragen } from '#lib/tippen';
 	import { auf_vorrat, erinnern_text, type Bestellung, type GeraetWahl, type Posten } from '#lib/material';
 
 	let {
@@ -104,7 +105,8 @@
 		fehler = null;
 		const neu = angefasst();
 		if (Object.keys(neu).length) await senden('sichern', { id: String(p.id), name, ...neu }, false);
-		if (!fehler) tun(p);
+		// Mit dem neuen Bestand kann der Posten in die andere Liste gerutscht sein, dann steht hier noch der alte Stand.
+		if (!fehler) tun('bestand' in neu ? { ...p, bestand: neu.bestand.trim() ? Number(neu.bestand) : null } : p);
 	}
 
 	function mit_menge(tun: (p: Posten, menge: number) => void) {
@@ -114,10 +116,13 @@
 
 	/** Erst nachfragen, beim zweiten Tipp tun. */
 	function mit_nachfrage(was: string, tun: () => void) {
-		if (sicher === was) {
+		if (sicher !== was) {
+			sicher = was;
+			nachfragen();
+		} else if (gelesen()) {
 			sicher = null;
 			tun();
-		} else sicher = was;
+		}
 	}
 </script>
 
@@ -214,6 +219,11 @@
 </Formblatt>
 
 <style>
+	.blatt-zeile > span {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
 	.wert {
 		color: var(--text-zweit);
 		user-select: text;

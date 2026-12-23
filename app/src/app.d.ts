@@ -12,6 +12,8 @@ declare global {
 		}
 		interface Error {
 			message: string;
+			/** Die Anfrage kam nicht durch (hooks.client.ts). */
+			netz?: boolean;
 		}
 		interface PageState {
 			/** Einstellungsblatt offen (flaches Routing, EinstellungenBlatt.svelte). */

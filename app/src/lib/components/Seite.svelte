@@ -33,12 +33,17 @@
 		children: Snippet;
 	} = $props();
 
+	let unterwegs = false;
 	/** Kam man von genau dort? Dann zurück im Verlauf: Liste bleibt, wo sie war. */
 	function zurueck_tippen(e: MouseEvent) {
 		if (!zurueck || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
 		const davor = verlauf.davor?.split('?')[0];
 		if (davor !== zurueck.href.split('?')[0]) return;
 		e.preventDefault();
+		// Doppelt getippt ginge es zwei Seiten zurück.
+		if (unterwegs) return;
+		unterwegs = true;
+		setTimeout(() => (unterwegs = false), 1000);
 		zurueck_per_knopf();
 		history.back();
 	}

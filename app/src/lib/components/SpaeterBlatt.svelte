@@ -19,12 +19,15 @@
 	} = $props();
 
 	let datum = $state('');
+	/** Beim Öffnen frisch: Das Fenster kann seit Tagen offen sein. */
+	let tag = $state(heute());
 	let fehler = $state<string | null>(null);
 	let sendet = false;
 
 	$effect(() => {
 		if (offen) {
 			datum = '';
+			tag = heute();
 			fehler = null;
 		}
 	});
@@ -38,6 +41,8 @@
 		sendet = false;
 		if (!fehler) onschliessen();
 	}
+	/** Beim Tippen am Mac meldet das Feld jede Ziffer des Jahres, erst „0002“, dann „0020“. */
+	const jahr_fertig = (d: string) => d >= '1000';
 	const auf = (bis: string) => aufgabe && void tun(() => verschieben(aufgabe, bis, vorher));
 </script>
 
@@ -49,9 +54,9 @@
 	{#if aufgabe}
 		<p class="blatt-fussnote worum">{aufgabe.titel} · {aufgabe.geraet.name}</p>
 		<div class="blatt-karte">
-			{#each [['In 1 Woche', plus(heute(), 1, 'wochen')], ['In 1 Monat', plus(heute(), 1, 'monate')]] as [text, bis] (text)}
+			{#each [['In 1 Woche', plus(tag, 1, 'wochen')], ['In 1 Monat', plus(tag, 1, 'monate')]] as [text, bis] (text)}
 				<button type="button" class="blatt-zeile knopfzeile" onclick={() => auf(bis)}>
-					<span>{text}</span><span class="neben">{datum_lesbar(bis, heute())}</span>
+					<span>{text}</span><span class="neben">{datum_lesbar(bis, tag)}</span>
 				</button>
 			{/each}
 			<label class="blatt-zeile">
@@ -59,9 +64,9 @@
 				<input
 					type="date"
 					bind:value={datum}
-					min={plus(heute(), 1, 'tage')}
-					max={plus(heute(), aufgabe.wichtig ? 1 : 24, 'monate')}
-					onchange={() => datum && auf(datum)}
+					min={plus(tag, 1, 'tage')}
+					max={plus(tag, aufgabe.wichtig ? 1 : 24, 'monate')}
+					onchange={() => jahr_fertig(datum) && auf(datum)}
 				/>
 			</label>
 		</div>

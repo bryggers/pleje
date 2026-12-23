@@ -16,6 +16,7 @@
 	import GeraetBlatt from '#lib/components/GeraetBlatt.svelte';
 	import ErledigenBlatt from '#lib/components/ErledigenBlatt.svelte';
 	import { schnell_erledigen } from '#lib/erledigen';
+	import { einzeln } from '#lib/tippen';
 	import { art } from '#lib/arten';
 	import { datum_lesbar, heute, monat_lesbar } from '#lib/faellig';
 	import { euro } from '#lib/geld';
@@ -47,6 +48,7 @@
 	}
 	// Wer vor dem Gerät steht (QR-Aufkleber), hakt Fälliges direkt ab.
 	const dran = $derived(data.aufgaben.filter((a) => a.faellig.stand === 'ueberfaellig' || a.faellig.stand === 'woche'));
+	const abhaken = einzeln();
 	const blatt_aufgabe = $derived(data.aufgaben.find((a) => a.id === offen) ?? null);
 
 	const angaben = $derived(
@@ -97,7 +99,7 @@
 		{#if dran.length}
 			<ul class="liste plus">
 				{#each dran as a (a.id)}
-					<li><button type="button" class="zeile knopf abhaken" onclick={() => void schnell_erledigen(a)}>„{a.titel}“ erledigt</button></li>
+					<li><button type="button" class="zeile knopf abhaken" onclick={() => void abhaken(a.id, () => schnell_erledigen(a))}>„{a.titel}“ erledigt</button></li>
 				{/each}
 			</ul>
 		{/if}
@@ -209,6 +211,11 @@
 		margin: var(--raum-2) 0 var(--raum-5);
 	}
 
+	.kopfbereich > div {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
 	h1 {
 		font-size: var(--titel-1);
 		font-weight: 700;
@@ -224,6 +231,7 @@
 		color: var(--text-zweit);
 		font-size: var(--hinweis);
 		margin: calc(-1 * var(--raum-3)) var(--raum-1) var(--raum-5);
+		overflow-wrap: anywhere;
 	}
 
 	.block {

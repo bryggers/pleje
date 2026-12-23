@@ -21,10 +21,15 @@
 	}
 	onMount(() => void laden());
 
-	async function setzen(was: string, wert: string) {
+	async function setzen(was: string, wert: string): Promise<boolean> {
 		const r = await aktion('/einstellungen?/ha_option', { was, wert });
 		fehler = r.ok ? null : r.fehler;
 		await laden();
+		return r.ok;
+	}
+	/** Das Feld merkt sich die Wahl selbst: Ohne Zurückstellen stünde sie noch da, obwohl nichts gesichert ist. */
+	async function wetter_setzen(feld: HTMLSelectElement) {
+		if (!(await setzen('wetter', feld.value)) && o) feld.value = o.wetter;
 	}
 	const standard = $derived(o?.wetter_moeglich.find((w) => w.entity === o?.wetter_standard)?.name);
 </script>
@@ -34,13 +39,13 @@
 	<div class="blatt-karte">
 		<label class="blatt-zeile">
 			<span>Wetter</span>
-			<select value={o.wetter} onchange={(e) => void setzen('wetter', e.currentTarget.value)} disabled={!o.wetter_moeglich.length}>
+			<select value={o.wetter} onchange={(e) => void wetter_setzen(e.currentTarget)} disabled={!o.wetter_moeglich.length}>
 				<option value="">{standard ? `Automatisch (${standard})` : 'keins gefunden'}</option>
 				{#each o.wetter_moeglich as w (w.entity)}<option value={w.entity}>{w.name}</option>{/each}
 			</select>
 		</label>
 		{#if o.battery_notes}
-			<Schalter text="Batteriewechsel zurückmelden" checked={o.batterien_melden} onchange={(an) => void setzen('batterien_melden', an ? 'an' : 'aus')} />
+			<Schalter text="Batteriewechsel zurückmelden" checked={o.batterien_melden} onchange={(an) => setzen('batterien_melden', an ? 'an' : 'aus')} />
 		{/if}
 	</div>
 	<div class="blatt-karte">

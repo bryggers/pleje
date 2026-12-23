@@ -8,6 +8,7 @@
 	import { am_netz, keine_verbindung } from '#lib/netz';
 	import Anmeldeseite from '#lib/components/Anmeldeseite.svelte';
 	import Feld from '#lib/components/Feld.svelte';
+	import { pfad } from '#lib/pfad';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -23,7 +24,7 @@
 
 {#if data.meldung || !data.person}
 	<Anmeldeseite titel="Link gilt nicht" text={data.meldung}>
-		<a class="neben" href="/anmelden" data-sveltekit-reload>Zur Anmeldung</a>
+		<a class="neben" href={pfad('/anmelden')} data-sveltekit-reload>Zur Anmeldung</a>
 	</Anmeldeseite>
 {:else}
 	<Anmeldeseite titel="Neues Passwort für {data.person.anzeigename}" {text}>

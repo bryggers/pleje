@@ -12,8 +12,9 @@
 	import Formblatt from './Formblatt.svelte';
 	import HaOptionen from './HaOptionen.svelte';
 	import Schalter from './Schalter.svelte';
-	import { aktion } from '#lib/aktion';
+	import { aktion, kam_an } from '#lib/aktion';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
+	import { gelesen, nachfragen } from '#lib/tippen';
 	import { adresse_glatt, type Dienst } from '#lib/zugang';
 
 	let {
@@ -77,19 +78,16 @@
 	}
 
 	/** Nur Vink. Schaltet sofort; scheitert es, springt der Schalter zurück. */
-	let melden_neu = $state(0);
-	async function melden_schalten(an: boolean) {
+	async function melden_schalten(an: boolean): Promise<boolean> {
 		const r = await aktion('/einstellungen?/vink_melden', { an: an ? 'an' : 'aus' });
-		if (!r.ok) {
-			fehler = r.fehler;
-			melden_neu++;
-		}
-		await ongeaendert();
+		fehler = r.ok ? null : r.fehler;
+		if (kam_an(r)) await ongeaendert();
+		return r.ok;
 	}
 
 	function trennen() {
-		if (!sicher) sicher = true;
-		else void senden('trennen', {});
+		if (!sicher) sicher = nachfragen();
+		else if (gelesen()) void senden('trennen', {});
 	}
 </script>
 
@@ -133,7 +131,7 @@
 		{#if url && dienst === 'ha' && offen}<HaOptionen />{/if}
 		{#if url && dienst === 'vink'}
 			<div class="blatt-karte">
-				{#key melden_neu}<Schalter text="Überfälliges melden" checked={meldet} onchange={(an) => void melden_schalten(an)} />{/key}
+				<Schalter text="Überfälliges melden" checked={meldet} onchange={melden_schalten} />
 			</div>
 			<p class="blatt-fussnote">
 				Wichtige Aufgaben, die überfällig sind, und leere Batterien ohne Ersatz werden in Vink zu Alarmen. Ausschalten, wenn sie dort schon

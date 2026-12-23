@@ -142,13 +142,13 @@
 
 		window.addEventListener('pointermove', bewegen);
 		window.addEventListener('pointerup', beenden);
-		window.addEventListener('pointercancel', beenden);
+		window.addEventListener('pointercancel', abbrechen);
 	}
 
 	function loesen() {
 		window.removeEventListener('pointermove', bewegen);
 		window.removeEventListener('pointerup', beenden);
-		window.removeEventListener('pointercancel', beenden);
+		window.removeEventListener('pointercancel', abbrechen);
 	}
 
 	function bewegen(e: PointerEvent) {
@@ -170,6 +170,18 @@
 		}
 
 		versatz = begrenzen(grund + dx);
+	}
+
+	// Verschwindet die Zeile unter dem Finger, darf das Loslassen nichts mehr auslösen.
+	$effect(() => loesen);
+
+	/** Das System hat die Geste übernommen, etwa die Zurück-Geste oder ein Anruf. Losgelassen hat niemand, also löst auch nichts aus. */
+	function abbrechen() {
+		loesen();
+		richtung = 'unklar';
+		if (!zieht) return;
+		zieht = false;
+		schliessen();
 	}
 
 	function beenden() {

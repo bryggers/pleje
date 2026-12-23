@@ -27,13 +27,11 @@
 	} = $props();
 
 	let anleitung_offen = $state(false);
-	let ausbuchen = $state(true);
-	// Wer weit Zurückliegendes nachträgt, hat das Material längst verbraucht.
-	$effect(() => {
-		ausbuchen = am >= plus(heute(), -7, 'tage');
-	});
-
 	let am = $state(heute());
+	/** Wer weit Zurückliegendes nachträgt, hat das Material längst verbraucht. Hat jemand den Schalter selbst gestellt, gilt das. */
+	let gestellt = $state<boolean | null>(null);
+	const ausbuchen = $derived(gestellt ?? am >= plus(heute(), -7, 'tage'));
+
 	let kosten = $state('');
 	let notiz = $state('');
 	let fehler = $state<string | null>(null);
@@ -46,6 +44,7 @@
 			am = heute();
 			kosten = '';
 			notiz = '';
+			gestellt = null;
 			fehler = null;
 		}
 		if (!aufgabe) anleitung_offen = false;
@@ -114,9 +113,9 @@
 						<span class="bestand">{[bestand_text(m.bestand), m.unterwegs ? `${m.unterwegs} unterwegs` : ''].filter(Boolean).join(', ')}</span>
 					</div>
 					{#if aufgabe.art === 'vorlauf'}
-						{#if fehlmenge(m)}<Schalter text="{fehlmenge(m)} Stück als bestellt eintragen" bind:checked={ausbuchen} />{/if}
+						{#if fehlmenge(m)}<Schalter text="{fehlmenge(m)} Stück als bestellt eintragen" bind:checked={() => ausbuchen, (an) => (gestellt = an)} />{/if}
 					{:else if genug(m)}
-						<Schalter text="{m.menge} Stück abziehen" bind:checked={ausbuchen} />
+						<Schalter text="{m.menge} Stück abziehen" bind:checked={() => ausbuchen, (an) => (gestellt = an)} />
 					{/if}
 				</div>
 			{/if}

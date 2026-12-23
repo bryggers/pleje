@@ -9,7 +9,7 @@
 	 */
 	import type { EinstellungenDaten } from '#lib/einstellungen';
 	import { page } from '$app/state';
-	import { onMount } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import Plakette from './Plakette.svelte';
 	import Schalter from './Schalter.svelte';
 	import Symbol from './Symbol.svelte';
@@ -18,7 +18,7 @@
 	import PersonenBlatt from './PersonenBlatt.svelte';
 	import PasswortBlatt from './PasswortBlatt.svelte';
 	import type { Dienst } from '#lib/zugang';
-	import { abmelden, als_app_installiert, anmelden, arten_lesen, probe_senden, zustand_lesen, type Arten, type Zustand } from '#lib/push';
+	import { abmelden, als_app_installiert, anmelden, arten_lesen, geraet_austragen, probe_senden, zustand_lesen, type Arten, type Zustand } from '#lib/push';
 	import { pfad } from '#lib/pfad';
 
 	let { data, neu_laden }: { data: EinstellungenDaten; neu_laden?: () => Promise<unknown> } = $props();
@@ -29,19 +29,29 @@
 	let meldung = $state<string | null>(null);
 	let beschaeftigt = $state(false);
 
+	const bekannt = () => data.push_geraete.map((g) => g.endpunkt);
+	let laeufe = 0;
 	async function lesen() {
+		const lauf = ++laeufe;
+		const [a, z] = await Promise.all([arten_lesen(data.push_geraete), zustand_lesen(data.push_bereit, bekannt())]);
+		// Kamen inzwischen neue Daten, gilt deren Lauf.
+		if (lauf !== laeufe) return;
 		installiert = als_app_installiert();
-		arten = await arten_lesen(data.push_geraete);
-		zustand = await zustand_lesen(data.push_bereit);
+		arten = a;
+		zustand = z;
 	}
-	onMount(() => void lesen());
+	// Mit jedem neuen Stand noch einmal: Vielleicht kennt der Server dieses Gerät nicht mehr. Nicht mitten im Umschalten, das weiß es besser.
+	$effect(() => {
+		void data.push_geraete;
+		if (!untrack(() => beschaeftigt)) void lesen();
+	});
 
 	/** Nach dem Umlegen eines Schalters: `arten` steht schon so, wie es werden soll. */
 	async function umschalten() {
 		beschaeftigt = true;
 		meldung = null;
 		try {
-			zustand = arten.woche || arten.abend ? await anmelden(data.push_schluessel ?? '', arten) : await abmelden();
+			zustand = arten.woche || arten.abend ? await anmelden(data.push_schluessel ?? '', arten, bekannt()) : await abmelden();
 			if (zustand !== 'an') arten = { woche: false, abend: false };
 			if (zustand === 'verweigert') meldung = 'Mitteilungen sind in den Systemeinstellungen für Pleje verboten.';
 			await neu_laden?.();
@@ -76,6 +86,16 @@
 	/** Mitteilungen gibt es nur außerhalb von Home Assistant: Dort liefert niemand den Service Worker aus. */
 	const mit_mitteilungen = $derived(!data.im_ingress);
 	let abmelde_form: HTMLFormElement | undefined = $state();
+	let abmelde_endpunkt = $state('');
+	let meldet_ab = false;
+	async function abmelden_vom_konto() {
+		if (meldet_ab) return;
+		meldet_ab = true;
+		abmelde_endpunkt = (await geraet_austragen()) ?? '';
+		// Erst nach dem Rendern abschicken, damit der Endpunkt im Formular steht.
+		await tick();
+		abmelde_form?.submit();
+	}
 </script>
 
 <!-- Kontokarte oben wie in den Einstellungen von iOS: Bild, Name,
@@ -194,7 +214,7 @@
 		{/if}
 		{#if !data.im_ingress}
 		<li>
-			<button class="zeile knopf zerstoerend" type="button" onclick={() => abmelde_form?.submit()}>Abmelden</button>
+			<button class="zeile knopf zerstoerend" type="button" onclick={() => void abmelden_vom_konto()}>Abmelden</button>
 		</li>
 		{/if}
 	</ul>
@@ -217,7 +237,9 @@
 <PersonenBlatt offen={personen_offen} daten={data} onschliessen={() => (personen_offen = false)} ongeaendert={geaendert} />
 <PasswortBlatt offen={passwort_offen} benutzername={benutzer?.benutzername ?? ''} onschliessen={() => (passwort_offen = false)} />
 
-<form method="POST" action={pfad('/abmelden')} bind:this={abmelde_form} hidden></form>
+<form method="POST" action={pfad('/abmelden')} bind:this={abmelde_form} hidden>
+	<input type="hidden" name="endpunkt" value={abmelde_endpunkt} />
+</form>
 
 <style>
 	.hinweis {
@@ -245,6 +267,11 @@
 		align-items: center;
 		gap: var(--raum-3);
 		padding: var(--raum-3) var(--raum-4);
+	}
+
+	.konto > div {
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 
 	.konto-name {

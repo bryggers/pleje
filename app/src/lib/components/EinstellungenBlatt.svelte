@@ -14,9 +14,10 @@
 	import { fade } from 'svelte/transition';
 	import { cubicOut, quintOut } from 'svelte/easing';
 	import { page } from '$app/state';
-	import { preloadData, refreshAll } from '$app/navigation';
+	import { goto, invalidate, preloadData, refreshAll } from '$app/navigation';
 	import { blatt_schliessen, type EinstellungenDaten } from '#lib/einstellungen';
 	import EinstellungenInhalt from './EinstellungenInhalt.svelte';
+	import { keine_verbindung } from '#lib/netz';
 	import { pfad } from '#lib/pfad';
 
 	const offen = $derived(!!page.state.einstellungen);
@@ -27,6 +28,23 @@
 	async function laden() {
 		const r = await preloadData(pfad('/einstellungen'));
 		if (r.type === 'loaded') daten = r.data as EinstellungenDaten;
+		// Die Sitzung ist vorbei: Das führt zur Anmeldung.
+		else if (r.type === 'redirect') await goto(r.location);
+		// Ohne Daten gibt es kein Blatt, und die Seite dahinter bliebe trotzdem gesperrt.
+		else if (!daten) {
+			blatt_schliessen();
+			keine_verbindung();
+		}
+	}
+
+	/**
+	 * Bei jedem Öffnen frisch: Die App lebt tagelang, und Personen, Schlüssel und
+	 * Verbindungen ändern sich ohne sie. Bis es da ist, steht das vom letzten Mal.
+	 */
+	async function oeffnen() {
+		// Was SvelteKit schon vorgeladen hat, stammt vielleicht auch vom letzten Mal: verwerfen.
+		if (daten) await invalidate('app:einstellungen', true);
+		await laden();
 	}
 
 	/** Nach einer Änderung: erst die Seite darunter (Zahl, Banner), dann das Blatt. */
@@ -51,8 +69,14 @@
 			inhalt?.scrollTo(0, 0);
 			const a = document.querySelector('[data-avatar]')?.getBoundingClientRect();
 			if (a) anker_oben = Math.max(8, a.top + (a.height - 40) / 2);
-			if (!daten) void laden();
+			void oeffnen();
 		});
+	});
+
+	/** Erst mit Daten ist es zu sehen, und erst dann steht die Seite darunter still. */
+	const sichtbar = $derived(offen && daten !== null);
+	$effect(() => {
+		if (!sichtbar) return;
 		document.documentElement.classList.add('einstellungen-offen');
 		void tick().then(() => blatt?.focus({ preventScroll: true }));
 		return () => {
@@ -123,6 +147,12 @@
 		else zug = 0;
 	}
 
+	/** Das System hat die Geste übernommen, losgelassen hat niemand: zurück an die Stelle. */
+	function zug_abbruch() {
+		zieht = false;
+		zug = 0;
+	}
+
 	function zeiger_runter(e: PointerEvent) {
 		if (e.button !== 0) return;
 		if ((e.target as HTMLElement).closest('button, a, input')) return;
@@ -156,16 +186,20 @@
 			y0 = null;
 			zug_ende();
 		};
+		const abbruch = () => {
+			y0 = null;
+			if (zieht) zug_abbruch();
+		};
 		knoten.addEventListener('touchstart', start, { passive: true });
 		knoten.addEventListener('touchmove', weiter, { passive: false });
 		knoten.addEventListener('touchend', ende);
-		knoten.addEventListener('touchcancel', ende);
+		knoten.addEventListener('touchcancel', abbruch);
 		return {
 			destroy() {
 				knoten.removeEventListener('touchstart', start);
 				knoten.removeEventListener('touchmove', weiter);
 				knoten.removeEventListener('touchend', ende);
-				knoten.removeEventListener('touchcancel', ende);
+				knoten.removeEventListener('touchcancel', abbruch);
 			}
 		};
 	}
@@ -212,7 +246,7 @@
 			onpointerdown={zeiger_runter}
 			onpointermove={zeiger_weiter}
 			onpointerup={zug_ende}
-			onpointercancel={zug_ende}
+			onpointercancel={zug_abbruch}
 		>
 			<h2 id="einstellungen-blatt-titel">Einstellungen</h2>
 		</header>
@@ -227,7 +261,7 @@
 			onpointerdown={zeiger_runter}
 			onpointermove={zeiger_weiter}
 			onpointerup={zug_ende}
-			onpointercancel={zug_ende}
+			onpointercancel={zug_abbruch}
 		>
 			<span class="griff" aria-hidden="true"></span>
 		</div>

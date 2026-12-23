@@ -6,6 +6,7 @@
 	import { aktion } from '#lib/aktion';
 	import { ARTEN } from '#lib/arten';
 	import { pfad } from '#lib/pfad';
+	import { gelesen, nachfragen } from '#lib/tippen';
 
 	type Vorhanden = {
 		id: number;
@@ -80,9 +81,10 @@
 
 	async function entfernen() {
 		if (!sicher) {
-			sicher = true;
+			sicher = nachfragen();
 			return;
 		}
+		if (!gelesen()) return;
 		const r = await aktion(`/geraete/${geraet!.id}?/geraet_entfernen`, { id: String(geraet!.id) });
 		if (!r.ok) {
 			fehler = r.fehler;

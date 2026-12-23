@@ -484,6 +484,8 @@ html.zeiger :focus-visible:not(input, textarea, select) {
 	color: var(--text-zweit);
 	padding: 0 var(--raum-4) var(--raum-2);
 	margin: 0;
+	/* Ein langer Raumname ohne Leerzeichen liefe sonst aus dem Bild. */
+	overflow-wrap: anywhere;
 }
 
 .gruppe > .fuss {
@@ -588,6 +590,7 @@ button.zeile:active {
 	justify-content: center;
 	color: var(--akzent);
 	cursor: pointer;
+	overflow-wrap: anywhere;
 }
 
 .zeile.knopf.zerstoerend {
@@ -784,6 +787,7 @@ html.einstellungen-offen body {
 	color: var(--text);
 	padding: 0 var(--raum-1) var(--raum-2);
 	margin: 0;
+	overflow-wrap: anywhere;
 }
 
 .kopf .anzahl {

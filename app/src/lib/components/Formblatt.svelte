@@ -149,7 +149,7 @@
 			onpointerdown={zug_beginnt}
 			onpointermove={zug_bewegt}
 			onpointerup={zug_endet}
-			onpointercancel={zug_endet}
+			onpointercancel={() => ((start_y = null), (zug = 0))}
 		>
 			<span class="griff" aria-hidden="true"></span>
 			<div class="links">{#if links}{@render links()}{/if}</div>
@@ -522,6 +522,7 @@
 		font-size: var(--fussnote);
 		color: var(--text-zweit);
 		padding: var(--raum-2) var(--raum-4) 0;
+		overflow-wrap: anywhere;
 	}
 
 	/* Was der Server am Blatt auszusetzen hat, steht an derselben Stelle – in Rot. */

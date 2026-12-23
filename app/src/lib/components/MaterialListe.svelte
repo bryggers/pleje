@@ -6,13 +6,14 @@
 	 * Liste“ (Styr), dann „Auffüllen“, das fragt, wie viele. Ein Tipp auf die
 	 * Zeile öffnet das Blatt mit Bestand, Link und Menge.
 	 */
-	import { invalidate } from '$app/navigation';
 	import Symbol from './Symbol.svelte';
 	import MaterialBlatt from './MaterialBlatt.svelte';
 	import { aktion } from '#lib/aktion';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { auf_vorrat, bestand_text, menge_text, type GeraetWahl, type Posten } from '#lib/material';
 	import { datum_lesbar, heute } from '#lib/faellig';
+	import { auffrischen, rueckgaengig } from '#lib/rueckgaengig';
+	import { einzeln } from '#lib/tippen';
 
 	let {
 		posten,
@@ -28,7 +29,11 @@
 
 	let gewaehlt = $state<number | null>(null);
 	let offen = $state(false);
-	let sendet = $state(false);
+	/** So viele Aktionen laufen. Solange ruhen die Knöpfe hier, aber nicht das Blatt: Was dort jemand einträgt, ginge sonst still verloren. */
+	let laufend = $state(0);
+	const sendet = $derived(laufend > 0);
+	/** Aus „Bestellt“ wird an derselben Stelle „Angekommen“. */
+	const knopf = einzeln();
 	const blatt = $derived(posten.find((p) => p.id === gewaehlt) ?? null);
 
 	function wofuer(p: Posten): string {
@@ -50,11 +55,10 @@
 
 	/** Eine Aktion mit Hinweis; `zurueck` ist ihr Rückgängig, null, wenn es keins gibt. */
 	async function tun<T>(ziel: string, felder: Record<string, string>, text: string | ((d: T) => string), zurueck: (d: T) => [string, Record<string, string>] | null) {
-		if (sendet) return;
-		sendet = true;
+		laufend++;
 		const r = await aktion<T>(`/material?/${ziel}`, felder);
-		await invalidate('app:pflege');
-		sendet = false;
+		await auffrischen(r);
+		laufend--;
 		if (!r.ok) {
 			hinweis_zeigen({ text: r.fehler });
 			return;
@@ -62,13 +66,7 @@
 		const weg = zurueck(r.daten);
 		hinweis_zeigen({
 			text: typeof text === 'string' ? text : text(r.daten),
-			rueckgaengig: weg
-				? async () => {
-						const u = await aktion(`/material?/${weg[0]}`, weg[1]);
-						if (!u.ok) hinweis_zeigen({ text: u.fehler });
-						await invalidate('app:pflege');
-					}
-				: undefined
+			rueckgaengig: weg ? rueckgaengig({ ziel: `/material?/${weg[0]}`, felder: weg[1] }) : undefined
 		});
 	}
 
@@ -93,7 +91,7 @@
 			{ bestellung: String(d.bestellung_id) }
 		]);
 	const angekommen = (p: Posten, b: Posten['unterwegs'][number]) =>
-		tun('angekommen', { bestellung: String(b.id) }, `${menge_text(b.menge, p)} angekommen.`, () => ['angekommen_zurueck', { bestellung: String(b.id) }]);
+		tun('angekommen', { bestellung: String(b.id) }, `${menge_text(b.menge, p)} angekommen.`, () => ['angekommen_zurueck', { bestellung: String(b.id), ungezaehlt: p.bestand === null ? '1' : '' }]);
 </script>
 
 <ul class="liste">
@@ -105,13 +103,13 @@
 					<span class="neben">{unterzeile(p)}</span>
 				</button>
 				{#if p.fehlt > 0 && p.auf_der_liste === false}
-					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name} auf die Liste" onclick={() => void auf_liste(p)}>Auf die Liste</button>
+					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name} auf die Liste" onclick={() => void knopf(p.id, () => auf_liste(p))}>Auf die Liste</button>
 				{:else if p.fehlt > 0 && auf_vorrat(p)}
 					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name} auffüllen" onclick={() => oeffnen(p)}>Auffüllen</button>
 				{:else if p.fehlt > 0}
-					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name}: bestellt" onclick={() => void bestellt(p, p.fehlt)}>Bestellt</button>
+					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name}: bestellt" onclick={() => void knopf(p.id, () => bestellt(p, p.fehlt))}>Bestellt</button>
 				{:else if p.unterwegs.length}
-					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name}: angekommen" onclick={() => void angekommen(p, p.unterwegs[0])}>
+					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name}: angekommen" onclick={() => void knopf(p.id, () => angekommen(p, p.unterwegs[0]))}>
 						Angekommen
 					</button>
 				{:else}

@@ -33,7 +33,8 @@
 		}));
 	});
 
-	const jahr = heute().slice(0, 4);
+	// Mit den Daten neu gerechnet: Bleibt die Seite über Silvester offen, zählt danach das neue Jahr.
+	const jahr = $derived.by(() => (void data.eintraege, heute().slice(0, 4)));
 	const im_jahr = $derived(data.eintraege.filter((e) => e.am.startsWith(jahr) && e.quelle !== 'uebersprungen'));
 	const zahl_jahr = $derived(im_jahr.reduce((s, e) => s + (e.mal ?? 1), 0));
 	const kosten_jahr = $derived(im_jahr.reduce((s, e) => s + (e.kosten_cent ?? 0), 0));
@@ -103,6 +104,7 @@
 	.notiz {
 		font-size: var(--unterzeile);
 		margin-top: 2px;
+		overflow-wrap: anywhere;
 	}
 
 	.tag {

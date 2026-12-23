@@ -6,8 +6,12 @@ import { hinweis_zeigen } from './hinweis.svelte';
 
 export const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
-/** Scheiterte das an der Verbindung, nicht am Server? `TypeError` wirft `fetch` selbst. */
-export const am_netz = (fehler: unknown) => offline() || fehler instanceof TypeError;
+/**
+ * Scheiterte das an der Verbindung, nicht am Server? `TypeError` wirft `fetch`
+ * selbst, `netz` setzt `hooks.client.ts` für `use:enhance`.
+ */
+export const am_netz = (fehler: unknown) =>
+	offline() || fehler instanceof TypeError || (typeof fehler === 'object' && fehler !== null && (fehler as App.Error).netz === true);
 
 export function keine_verbindung(was?: string, zustand = 'ist unverändert') {
 	hinweis_zeigen({ text: was ? `Keine Verbindung – ${was} ${zustand}.` : 'Keine Verbindung – später noch einmal versuchen.' });

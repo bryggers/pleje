@@ -18,6 +18,7 @@
 	import { aktion } from '#lib/aktion';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { heute } from '#lib/faellig';
+	import { auffrischen, rueckgaengig } from '#lib/rueckgaengig';
 
 	let { data } = $props();
 
@@ -34,6 +35,8 @@
 	const knapp = $derived(data.liste.filter((b) => !b.still && (b.leer || b.bald)));
 	const rest = $derived(data.liste.filter((b) => !b.still && !b.leer && !b.bald));
 
+	/** Hat ein Gerät zwei Batterien, nennt Home Assistant für beide dieselbe Kennung. */
+	const schluessel = (b: B) => b.entity ?? b.id;
 	const zellen = (b: B) => (b.zelltyp ? (b.anzahl && b.anzahl > 1 ? `${b.zelltyp} × ${b.anzahl}` : b.zelltyp) : 'Zelle unbekannt');
 	const monate = (tage: number | null) =>
 		tage === null ? null : tage < 45 ? `vor ${tage} Tagen gewechselt` : `vor ${Math.round(tage / 30.44)} Monaten gewechselt`;
@@ -42,16 +45,13 @@
 		const r = await aktion<{ wechsel_id: number; name: string; hinweise: string[] }>('/batterien?/gewechselt', { id: b.id, am: heute() });
 		if (!r.ok) {
 			hinweis_zeigen({ text: r.fehler });
+			await auffrischen(r);
 			return;
 		}
 		await invalidate('app:pflege');
 		hinweis_zeigen({
 			text: [`${b.name}: Wechsel eingetragen.`, ...r.daten.hinweise].join(' '),
-			rueckgaengig: async () => {
-				const z = await aktion('/batterien?/zuruecknehmen', { id: String(r.daten.wechsel_id) });
-				if (!z.ok) hinweis_zeigen({ text: z.fehler });
-				await invalidate('app:pflege');
-			}
+			rueckgaengig: rueckgaengig({ ziel: '/batterien?/zuruecknehmen', felder: { id: String(r.daten.wechsel_id) } })
 		});
 	}
 
@@ -148,7 +148,7 @@
 			<section class="gruppe" aria-label="Ohne Lebenszeichen" transition:slide={gleiten}>
 				<h2 class="kopf">Ohne Lebenszeichen <span class="anzahl">{still.length}</span></h2>
 				<ul class="liste">
-					{#each still as b (b.id)}<li transition:slide={gleiten}>{@render zeile(b)}</li>{/each}
+					{#each still as b (schluessel(b))}<li transition:slide={gleiten}>{@render zeile(b)}</li>{/each}
 				</ul>
 				<p class="fuss">In Home Assistant nicht erreichbar oder seit Tagen stumm. Oft ist die Batterie leer, obwohl der letzte Stand gut aussah.</p>
 			</section>
@@ -158,7 +158,7 @@
 			<section class="gruppe" aria-label="Leer oder bald leer" transition:slide={gleiten}>
 				<h2 class="kopf">Leer oder bald <span class="anzahl">{knapp.length}</span></h2>
 				<ul class="liste">
-					{#each knapp as b (b.id)}<li transition:slide={gleiten}>{@render zeile(b)}</li>{/each}
+					{#each knapp as b (schluessel(b))}<li transition:slide={gleiten}>{@render zeile(b)}</li>{/each}
 				</ul>
 			</section>
 		{/if}
@@ -167,7 +167,7 @@
 			<section class="gruppe" aria-label="Alle anderen" transition:slide={gleiten}>
 				<h2 class="kopf">Alle anderen <span class="anzahl">{rest.length}</span></h2>
 				<ul class="liste">
-					{#each rest as b (b.id)}<li transition:slide={gleiten}>{@render zeile(b)}</li>{/each}
+					{#each rest as b (schluessel(b))}<li transition:slide={gleiten}>{@render zeile(b)}</li>{/each}
 				</ul>
 				{#if data.alter_mittel_monate !== null}
 					<p class="fuss">Im Mittel halten die Batterien hier seit {data.alter_mittel_monate} Monaten.</p>

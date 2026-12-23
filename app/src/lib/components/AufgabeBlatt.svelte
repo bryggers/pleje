@@ -10,6 +10,7 @@
 	import WertSuche from './WertSuche.svelte';
 	import { aktion } from '#lib/aktion';
 	import { heute, WOCHENTAGE_WAHL } from '#lib/faellig';
+	import { gelesen, nachfragen } from '#lib/tippen';
 
 	type Vorhanden = {
 		id: number;
@@ -77,7 +78,12 @@
 	let sicher = $state(false);
 	let sendet = $state(false);
 
-	const moeglich = $derived(bezuege.filter((b) => b.id !== aufgabe?.id));
+	/** Beim Öffnen gemerkt: Entfernt sie inzwischen jemand anders, legte „Sichern“ sie sonst als neue noch einmal an. */
+	let id = $state<number | null>(null);
+	/** Das Fenster kann seit Tagen offen sein. */
+	let tag = $state(heute());
+
+	const moeglich = $derived(bezuege.filter((b) => b.id !== id));
 	const hier = $derived(moeglich.filter((b) => b.geraet_id === geraet_id));
 	const woanders = $derived(moeglich.filter((b) => b.geraet_id !== geraet_id));
 
@@ -92,6 +98,8 @@
 	$effect(() => {
 		if (offen && !war_offen) {
 			const f = aufgabe?.felder;
+			id = aufgabe?.id ?? null;
+			tag = heute();
 			titel = aufgabe?.titel ?? '';
 			art = aufgabe?.art ?? 'intervall';
 			wert = String(f?.intervallWert ?? 1);
@@ -135,7 +143,7 @@
 	function sichern(e: SubmitEvent) {
 		e.preventDefault();
 		void senden('aufgabe', {
-			...(aufgabe ? { id: String(aufgabe.id) } : { geraet: String(geraet_id) }),
+			...(id ? { id: String(id) } : { geraet: String(geraet_id) }),
 			titel,
 			art,
 			wert,
@@ -160,12 +168,12 @@
 	}
 
 	function entfernen() {
-		if (!sicher) sicher = true;
-		else if (aufgabe) void senden('aufgabe_entfernen', { id: String(aufgabe.id) });
+		if (!sicher) sicher = nachfragen();
+		else if (id && gelesen()) void senden('aufgabe_entfernen', { id: String(id) });
 	}
 </script>
 
-<Formblatt {offen} titel={aufgabe ? 'Aufgabe' : 'Neue Aufgabe'} {onschliessen}>
+<Formblatt {offen} titel={id ? 'Aufgabe' : 'Neue Aufgabe'} {onschliessen}>
 	{#snippet links()}
 		<button type="button" class="kopfknopf" onclick={onschliessen}>Abbrechen</button>
 	{/snippet}
@@ -221,7 +229,7 @@
 					{/if}
 					<label class="blatt-zeile">
 						<span>Zuletzt gemacht</span>
-						<input type="date" bind:value={zuletzt} max={heute()} />
+						<input type="date" bind:value={zuletzt} max={tag} />
 					</label>
 				</div>
 				<p class="blatt-fussnote">
@@ -246,7 +254,7 @@
 					</label>
 					<label class="blatt-zeile">
 						<span>Zuletzt gemacht</span>
-						<input type="date" bind:value={zuletzt} max={heute()} />
+						<input type="date" bind:value={zuletzt} max={tag} />
 					</label>
 				</div>
 				<p class="blatt-fussnote">
@@ -367,7 +375,7 @@
 			</label>
 		</div>
 
-		{#if aufgabe}
+		{#if id}
 			<div class="blatt-karte">
 				<button type="button" class="blatt-knopfzeile blatt-rot" onclick={entfernen}>
 					{sicher ? 'Wirklich entfernen?' : 'Aufgabe entfernen'}

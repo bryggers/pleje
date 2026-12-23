@@ -9,6 +9,7 @@
 	import { FOTOS_MAX, hat_anleitung, schritte, type Anleitung } from '#lib/anleitung';
 	import { verkleinern } from '#lib/foto';
 	import { pfad } from '#lib/pfad';
+	import { gelesen, nachfragen } from '#lib/tippen';
 
 	let {
 		offen,
@@ -85,8 +86,10 @@
 	async function foto_weg(id: number) {
 		if (sicher !== id) {
 			sicher = id;
+			nachfragen();
 			return;
 		}
+		if (!gelesen()) return;
 		sicher = null;
 		await senden('/faellig?/foto_weg', { foto: String(id) });
 	}
@@ -209,6 +212,8 @@
 	}
 
 	.wert {
+		min-width: 0;
+		overflow-wrap: anywhere;
 		color: var(--text-zweit);
 		user-select: text;
 		-webkit-user-select: text;

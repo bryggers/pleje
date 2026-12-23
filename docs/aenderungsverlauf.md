@@ -2,23 +2,44 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
-- 2026-12-23: **Fehlerdurchgang am Server**, jeder Punkt mit Test:
+- 2026-12-24: **Ein Durchgang nur gegen Fehler**, am Server und in der Oberfläche:
+  - **Mitteilungen auf neuen Geräten** ließen sich seit 0.2.0 nicht einschalten: Der
+    Browser lehnte den Service Worker ab. Der Schalter steht jetzt nur auf „an“, wenn
+    Pleje das Gerät wirklich kennt, und wer sich abmeldet, bekommt dort keine mehr.
+  - **Batterien** galten nach einem von Hand eingetragenen Wechsel für immer als voll.
+    Jetzt zwei Wochen lang, danach zählt, was das Gerät meldet. Ein Wechsel, den abends
+    jemand einträgt und morgens Home Assistant erkennt, ist einer.
+  - **Ein vertipptes Jahr** („20.12.26“ wird in manchem Browser zum Jahr 26) legte jede
+    Seite lahm, und eine Abfrage des Kalenders bis 9999 hielt den Server an.
+  - **Zweimal getippt** ist einmal erledigt, und der zweite Tipp trifft nicht mehr die
+    nächste Aufgabe, die unter den Finger rückt. Erkennt Home Assistant das Entkalken und
+    hakt es danach jemand ab, zählt das auch nur einmal.
+  - **Eine abgebrochene Wischgeste** (Zurück-Geste, Anruf) erledigte die Aufgabe trotzdem.
+  - **Rückgängig ohne Netz:** Der Knopf bleibt stehen, statt samt Seite zu verschwinden.
+    Kommt die App aus dem Hintergrund, wartet sie, bis das Netz da ist. Getipptes und
+    offene Blätter bleiben dabei stehen.
   - **Aufgaben mit mehreren Monaten** ließen einen aus: Wer die Klingen für „April, Juni
     und August“ erst nach dem 17. April wechselte, sah den Juni nie. Ein Erledigen zählt
     jetzt für den Monat, in dem es geschah, dazwischen für den näheren.
-  - **Zweimal getippt** ist einmal erledigt. Vorher standen zwei Einträge im Verlauf, und
-    das Material ging doppelt ab.
-  - **„Später“ gilt weiter**, wenn jemand nur Titel oder Notiz ändert.
-  - **Batteriewechsel** stand doppelt im Verlauf, wenn die Übernahme aus Home Assistant
-    genau dazwischen nachsah.
-  - **Wochen- und Abendmitteilung** fielen aus, wenn die Datenbank in diesem Moment hakte.
-    Jetzt kommt sie fünf Minuten später.
-  - Kauf-Aufgaben erinnern nicht mehr an Geräte, die es nicht mehr gibt. „noch 1 Tasse“
-    statt „noch 1 Tassen“.
+  - **Jahresplan und Kalender** sagen dasselbe wie „Fällig“: Nach „Filter kaufen“ fehlten
+    alle weiteren Käufe, vor dem Frost Vorgezogenes stand doppelt.
+  - **Zähler, die kurz auf 0 stehen** oder einen Lauf zurückfallen, tragen nichts mehr ein,
+    leeren keinen Vorrat und beenden keinen Alarm. An einem entfernten Gerät zählt nichts
+    mehr weiter.
+  - **„Später“** gilt weiter, wenn jemand nur Titel oder Notiz ändert, und endet, wenn Home
+    Assistant das Erledigen erkennt. „Diesmal auslassen“ und „Auslassen“ zählen einmal.
+  - **Wochen- und Abendmitteilung** fielen aus oder ließen die leeren Batterien weg, wenn
+    die Datenbank oder Home Assistant in diesem Moment nicht antwortete.
+  - **Vink:** Ein Alarm endet nicht mehr beim Neustart und bleibt nicht mehr stehen, wenn
+    Vink beim Ausschalten weg war oder Pleje einen neuen Schlüssel bekam.
+  - **Bestellt, aufgefüllt, rückgängig:** Aus „nicht gezählt“ wird dabei kein „keins da“
+    mehr, und „Bestellt“ doppelt getippt zählt keine Packung dazu, die nie kam.
+  - Zwei Räume gleichen Namens oder ein Gerät mit zwei Batterien brachen die Seite ab.
+    Lange Namen brechen um, statt den Schalter daneben aus dem Bild zu schieben.
   - Konten: Als App in Home Assistant entsteht das erste Konto nur dort, nicht über den
     offenen Port. Wer von außen Passwörter rät, sperrt niemanden mehr am Ändern seines
     eigenen. Kopfzeilen gegen fremdes Einrahmen. Mitteilungen gehen nur an Push-Dienste
-    über https.
+    über https. Namen mit Umlauten aus Home Assistant stimmen.
 - 2026-12-23: **Abendmitteilung.** Ist um 19 Uhr noch etwas Tägliches oder Wöchentliches
   offen, meldet sich Pleje. Ein Tipp öffnet es, ein zweiter hakt es ab
   ([architektur.md](architektur.md#mitteilungen)). Wer laut Home Assistant unterwegs ist,

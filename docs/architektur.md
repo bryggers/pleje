@@ -66,9 +66,15 @@ Juni, solange Frost angesagt ist. Mit `pvMinKwh` erscheint sie nur an Tagen mit
 genug PV-Prognose und nie als überfällig. Ohne Vorhersage zählt allein der Monat.
 
 **Später** (`verschoben_bis`) lässt die Aufgabe bis zu dem Tag ruhen, wichtige
-höchstens einen Monat. Es gilt weiter, wenn jemand nur Titel, Notiz oder Material
-ändert, und endet mit einem neuen Rhythmus. **Auslassen** ist ein `erledigt` mit Quelle
-`uebersprungen`. **Entfernen** setzt `aktiv = false`, der Verlauf bleibt.
+höchstens einen Monat, auch wenn sie erst danach wichtig wird. Es gilt weiter, wenn
+jemand nur Titel, Notiz oder Material ändert, und endet mit einem neuen Rhythmus.
+**Auslassen** ist ein `erledigt` mit Quelle `uebersprungen`. Bei `saison` steht es unter
+einem Tag im ausgelassenen Monat, also oft in der Zukunft: Sonst zählte es für den
+Monat davor. **Entfernen** setzt `aktiv = false`, der Verlauf bleibt.
+
+Lässt sich eine Aufgabe nicht rechnen, steht sie auf „unbekannt“, und alle anderen
+bleiben, wie sie sind. Ein Tag gilt nur von 1900 bis 2199: „20.12.26“ wird in manchem
+Browser zum Jahr 26.
 
 **Vorlauf:** Der Durchgang beginnt mit dem letzten Erledigen der Bezugsaufgabe.
 Einmal erledigt, gilt er bis zu deren nächstem Erledigen. Vorläufe hängen nie
@@ -87,13 +93,16 @@ selbst, was es braucht:
   (`erkennen.ts`), auch wenn der Sprung passierte, während Pleje aus war.
   „Nahe der Fälligkeit“ muss sein, weil manche Geräte täglich schwanken.
   Abgehakt von Hand und Sprung gehören zusammen, wenn der Sprung bis zu sieben
-  Tage später kommt.
+  Tage später kommt oder bis zu zwei Tage vorher war, egal, was zuerst eingetragen ist.
+- Fällt ein Zähler auf einmal auf 0, glaubt Pleje es erst beim zweiten Blick: Beim
+  Neustart einer Integration steht er oft kurz dort. Ein oder zwei Läufe weniger als
+  zuletzt sind kein neuer Zähler, sondern ein alter Stand nach einem Absturz.
 
 Schweigt ein Zähler (Home Assistant startet neu, die Maschine ist aus), gilt
 dieser letzte Wert bis zu zwei Wochen weiter. Sonst wäre Fälliges zwischendurch
 nicht fällig und ein Alarm fälschlich behoben. Hat inzwischen jemand abgehakt,
 zählt er erst wieder, wenn sich der Zähler seitdem bewegt hat. Eine Entity, die
-es nicht mehr gibt, steht sofort auf „kein Wert“. Solange Home Assistant hochfährt
+es nicht mehr gibt, steht sofort auf „kein Wert“, auch wenn sie eine von mehreren ist. Solange Home Assistant hochfährt
 (`state` in `/api/config`), zählt es wie nicht erreichbar.
 
 Mit `VM_URL` geht beides auch rückwirkend ([monitoring.md](monitoring.md)).
@@ -121,7 +130,11 @@ gehen über Vink.
 - **Von allein verschwindet sie nicht:** iOS erlaubt keine unsichtbaren Pushes zum
   Aufräumen. Ist alles abgehakt, nimmt Pleje sie weg, sobald es auf dem Gerät aufgeht.
 - `versand` verhindert, dass eine doppelt kommt, auch nach einem Neustart. War Pleje zur
-  vollen Stunde aus oder klappte das Nachsehen nicht, holt es sie nach.
+  vollen Stunde aus oder klappte das Nachsehen nicht, holt es sie nach. Antwortet Home
+  Assistant am Samstag gerade nicht, wartet die Wochenmitteilung bis 11 Uhr darauf, sonst
+  fehlten die leeren Batterien.
+- Der gebaute Service Worker beginnt mit `import`. Er wird deshalb als Modul angemeldet
+  (`lib/push.ts › worker_anmelden`), sonst lehnt ihn jeder Browser ab.
 
 ## Quellen
 
@@ -137,8 +150,12 @@ bald ab 25 %. Der Einkaufszettel zählt die Zellen von allem, was leer oder bald
 leer ist, abzüglich Vorrat in Styr. Zuordnung über den Namen: eine Zeile in
 Stück, deren Name den Zelltyp als ganzes Wort enthält, AA und AAA bleiben
 getrennt. Meldet ein Gerät nach dem Wechsel noch den alten Stand, gilt die
-Batterie bis zu 14 Tage als voll. Setzt Home Assistant selbst ein neues Datum
-in Battery Notes, übernimmt Pleje es als Wechsel. War eine Batterie knapp und
+Batterie bis zu 14 Tage als voll. Als alt gilt, was vor dem Wechsel gemeldet wurde, und
+jeder Stand bis 25 %: Wann er gemeldet wurde, stimmt nach einem Neustart von Home
+Assistant nicht mehr. Setzt Home Assistant selbst ein neues Datum
+in Battery Notes, übernimmt Pleje es als Wechsel. Bis zu drei Tage auseinander ist es
+derselbe, denn das Gerät meldet sich oft erst am nächsten Morgen. Antwortet Styr dabei
+nicht, wartet Pleje einen Tag, damit die Zellen noch abgebucht werden. War eine Batterie knapp und
 verstummt das Gerät dann, bleibt sie leer, bis jemand sie wechselt
 (`batterie_stand.ts`): Meist ist sie gerade dann ganz am Ende.
 

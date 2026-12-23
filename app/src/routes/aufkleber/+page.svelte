@@ -37,7 +37,7 @@
 		</p>
 	</section>
 
-	{#each data.gruppen as g (g.raum)}
+	{#each data.gruppen as g, i (i)}
 		<section class="gruppe" aria-label={g.raum}>
 			<h2>{g.raum}</h2>
 			<div class="liste">

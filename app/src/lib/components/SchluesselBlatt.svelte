@@ -6,8 +6,9 @@
 	 * Verbindung und gehen mit ihr.
 	 */
 	import Formblatt from './Formblatt.svelte';
-	import { aktion } from '#lib/aktion';
+	import { aktion, kam_an } from '#lib/aktion';
 	import { kopierer } from '#lib/kopieren.svelte';
+	import { gelesen, nachfragen } from '#lib/tippen';
 	import type { EinstellungenDaten } from '#lib/einstellungen';
 
 	let {
@@ -74,12 +75,14 @@
 	async function widerrufen(id: string) {
 		if (sicher !== id) {
 			sicher = id;
+			nachfragen();
 			return;
 		}
+		if (!gelesen()) return;
 		sicher = null;
 		const r = await aktion('/einstellungen?/schluessel_weg', { id });
 		if (!r.ok) fehler = r.fehler;
-		await ongeaendert();
+		if (kam_an(r)) await ongeaendert();
 	}
 </script>
 

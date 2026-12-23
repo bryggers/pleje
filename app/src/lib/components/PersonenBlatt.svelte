@@ -5,8 +5,9 @@
 	 * gespeichert ist nur ihr Hash. Regeln: lib/server/personen.ts.
 	 */
 	import Formblatt from './Formblatt.svelte';
-	import { aktion } from '#lib/aktion';
+	import { aktion, kam_an } from '#lib/aktion';
 	import { kopierer } from '#lib/kopieren.svelte';
+	import { gelesen, nachfragen } from '#lib/tippen';
 	import type { EinstellungenDaten } from '#lib/einstellungen';
 
 	let {
@@ -44,7 +45,7 @@
 		sicher = null;
 		if (r.ok) danach?.(r.daten);
 		else fehler = r.fehler;
-		await ongeaendert();
+		if (kam_an(r)) await ongeaendert();
 	}
 
 	const einladen = () =>
@@ -73,8 +74,10 @@
 
 	/** Erst nachfragen, beim zweiten Tipp tun. */
 	function mit_nachfrage(was: string, f: () => unknown) {
-		if (sicher === was) void f();
-		else sicher = was;
+		if (sicher !== was) {
+			sicher = was;
+			nachfragen();
+		} else if (gelesen()) void f();
 	}
 </script>
 

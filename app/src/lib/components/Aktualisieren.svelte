@@ -103,16 +103,22 @@
 			}
 			else zug = 0;
 		};
+		/** Das System hat die Geste übernommen, losgelassen hat niemand. */
+		const abbruch = () => {
+			start_y = null;
+			zug_aktiv = false;
+			zug = 0;
+		};
 
 		window.addEventListener('touchstart', beginn, { passive: true });
 		window.addEventListener('touchmove', bewegung, { passive: false });
 		window.addEventListener('touchend', ende);
-		window.addEventListener('touchcancel', ende);
+		window.addEventListener('touchcancel', abbruch);
 		return () => {
 			window.removeEventListener('touchstart', beginn);
 			window.removeEventListener('touchmove', bewegung);
 			window.removeEventListener('touchend', ende);
-			window.removeEventListener('touchcancel', ende);
+			window.removeEventListener('touchcancel', abbruch);
 		};
 	});
 

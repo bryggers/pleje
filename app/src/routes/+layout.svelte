@@ -16,7 +16,6 @@
 	 */
 	import '../app.css';
 	import { flushSync, onMount, untrack } from 'svelte';
-	import { dev } from '$app/env';
 	import { navigating, page } from '$app/state';
 	import { afterNavigate, goto, invalidate, onNavigate, preloadCode } from '$app/navigation';
 	import Symbol from '#lib/components/Symbol.svelte';
@@ -29,7 +28,8 @@
 	import { kapsel_gross, kapsel_rollen } from '#lib/kapsel';
 	import type { Symbolname } from '#lib/symbole';
 	import { cookie_pfad, ohne_basis, pfad } from '#lib/pfad';
-	import { mitteilung_schliessen } from '#lib/push';
+	import { mitteilung_schliessen, worker_anmelden } from '#lib/push';
+	import { server_abwarten } from '#lib/wecken';
 
 	let { data, children } = $props();
 
@@ -158,7 +158,7 @@
 	 */
 	onMount(() => {
 		if (!('serviceWorker' in navigator) || page.data.basis) return;
-		void navigator.serviceWorker.register('/service-worker.js', { type: dev ? 'module' : 'classic' }).catch(() => undefined);
+		void worker_anmelden().catch(() => undefined);
 	});
 
 	/*
@@ -170,7 +170,10 @@
 		if (!('serviceWorker' in navigator)) return;
 		const nachricht = (e: MessageEvent) => {
 			const d = e.data as { art?: string; pfad?: string } | null;
-			if (d?.art === 'oeffnen' && typeof d.pfad === 'string' && d.pfad.startsWith('/')) void goto(pfad(d.pfad), { invalidateAll: true });
+			if (d?.art === 'oeffnen' && typeof d.pfad === 'string' && d.pfad.startsWith('/')) {
+				const ziel = pfad(d.pfad);
+				void server_abwarten().then(() => goto(ziel, { invalidateAll: true }));
+			}
 		};
 		navigator.serviceWorker.addEventListener('message', nachricht);
 		return () => navigator.serviceWorker.removeEventListener('message', nachricht);
@@ -221,10 +224,19 @@
 		}
 	}
 
-	/* Zurück aus dem Hintergrund: frisch laden, etwa nach Mitternacht. */
+	/*
+	 * Zurück aus dem Hintergrund: frisch laden, etwa nach Mitternacht. Mit `true`
+	 * bleibt `page.state`: Wer kurz in einer anderen App einen Schlüssel kopiert,
+	 * findet die Einstellungen danach noch offen und das Getippte noch da.
+	 */
 	onMount(() => {
 		if (!data.benutzer) return;
-		const sichtbar = () => document.visibilityState === 'visible' && void invalidate('app:pflege');
+		const sichtbar = async () => {
+			if (document.visibilityState !== 'visible') return;
+			await server_abwarten();
+			// Inzwischen wieder weggelegt: beim nächsten Mal.
+			if (document.visibilityState === 'visible') await invalidate('app:pflege', true);
+		};
 		document.addEventListener('visibilitychange', sichtbar);
 		return () => document.removeEventListener('visibilitychange', sichtbar);
 	});
@@ -324,9 +336,10 @@
 		</nav>
 	{/if}
 
+	<!-- Auch vor der Anmeldung: Dort sagt er, wenn ein Formular nicht durchkam (lib/netz.ts). -->
+	<Hinweis />
 	{#if data.benutzer}
 		<Aktualisieren />
-		<Hinweis />
 		<EinstellungenBlatt />
 	{/if}
 

@@ -38,7 +38,8 @@
 	let abends = $state.raw<typeof data.woche>([]);
 	let abends_offen = $state(false);
 	afterNavigate(() => {
-		if (!page.url.searchParams.has('offen')) return;
+		// Die Adresszeile, nicht `page.url`: Das behält `?offen` auch nach `replaceState`, und das Blatt ginge bei jedem Zurückkommen wieder auf.
+		if (!new URLSearchParams(location.search).has('offen')) return;
 		abends = [...data.ueberfaellig, ...data.woche].filter((a) => noch_offen(a.faellig));
 		// Ein alter Hinweis läge hinter dem Blatt und schiene durch.
 		hinweis_weg();

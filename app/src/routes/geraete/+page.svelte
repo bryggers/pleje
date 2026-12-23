@@ -4,7 +4,7 @@
 	 * die nächste Aufgabe; rechts eine Zahl, wenn etwas fällig ist. Die
 	 * Suche filtert über Name, Raum und Aufgaben; `/` springt hinein.
 	 */
-	import { onMount } from 'svelte';
+	import { afterNavigate, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import Seite from '#lib/components/Seite.svelte';
 	import Symbol from '#lib/components/Symbol.svelte';
@@ -16,8 +16,12 @@
 	let { data } = $props();
 	// `?neu` kommt von „Eigenes Gerät anlegen“ auf der Startseite.
 	let neu = $state(false);
-	onMount(() => {
-		if (page.url.searchParams.has('neu')) neu = true;
+	afterNavigate(() => {
+		// Die Adresszeile, nicht `page.url`: Das behält `?neu` auch nach `replaceState`.
+		if (!new URLSearchParams(location.search).has('neu')) return;
+		neu = true;
+		// Sonst ginge das Blatt beim Zurückkommen vom neuen Gerät wieder auf. Erst nach dem Start der Seite, wie auf „Fällig“.
+		setTimeout(() => replaceState(pfad('/geraete'), page.state));
 	});
 	let suche = $state('');
 
@@ -70,7 +74,8 @@
 		<p class="leer">Noch keine Geräte. Oben mit ＋ anlegen oder aus den Vorlagen wählen.</p>
 	{/if}
 
-	{#each gefiltert as g (g.raum)}
+	<!-- Nach Stelle, nicht nach Name: Legen zwei zugleich „Keller“ an, gibt es ihn doppelt, und die Seite bräche ab. -->
+	{#each gefiltert as g, i (i)}
 		<section class="gruppe" aria-label={g.raum}>
 			<h2 class="kopf">{g.raum} <span class="anzahl">{g.geraete.length}</span></h2>
 			<ul class="liste" style:--trenner-links="57px">

@@ -83,6 +83,15 @@ describe('Zweimal getippt', () => {
 });
 
 describe('Entfernt', () => {
+	it('lässt sich auf einer alten Ansicht nicht mehr abhaken, und kein Material geht ab', async () => {
+		const [m] = await db.insert(material).values({ name: 'Filter G4', bestand: 5 }).returning();
+		const g = await geraet_neu();
+		const [weg, mit_geraet] = [await aufgabe_neu(g.id, { materialId: m.id }), await aufgabe_neu((await geraet_neu('Dusche', 'Bad')).id, { materialId: m.id })];
+		await db.update(aufgabe).set({ aktiv: false }).where(eq(aufgabe.id, weg.id));
+		await db.update(geraet).set({ aktiv: false }).where(eq(geraet.id, mit_geraet.geraetId));
+		for (const a of [weg, mit_geraet]) expect(await abhaken(a.id, { ausbuchen: true })).toBeNull();
+		expect([await db.select().from(erledigt), (await db.select().from(material))[0].bestand]).toEqual([[], 5]);
+	});
 	it('was vor einer Aufgabe zu kaufen war, ist mit deren Gerät hinfällig', async () => {
 		const [lueftung, werkstatt] = [await geraet_neu(), await geraet_neu('Werkstatt', 'Keller')];
 		const tausch = await aufgabe_neu(lueftung.id, { startAm: plus(heute(), -200, 'tage') });

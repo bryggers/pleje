@@ -6,14 +6,16 @@
 	 * abgehakt, schließt sich das Blatt von selbst, und auf der Seite steht der
 	 * übliche Hinweis mit Rückgängig.
 	 */
+	import { onDestroy } from 'svelte';
 	import { invalidate } from '$app/navigation';
 	import Formblatt from './Formblatt.svelte';
 	import Symbol from './Symbol.svelte';
 	import { aktion } from '#lib/aktion';
-	import { erledigt_melden, type ErledigtAntwort } from '#lib/erledigen';
+	import { erledigt_melden, erledigt_zurueck, type ErledigtAntwort } from '#lib/erledigen';
 	import { datum_lesbar, heute, type Faelligkeit } from '#lib/faellig';
 	import { tick as haptik } from '#lib/haptik';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
+	import { rueckgaengig } from '#lib/rueckgaengig';
 
 	let {
 		aufgaben,
@@ -33,6 +35,8 @@
 	let abgehakt = $state<Record<number, ErledigtAntwort | null>>({});
 	let fehler = $state<string | null>(null);
 	let laufend: Promise<void>[] = [];
+	/** Läuft für eine Aufgabe noch etwas, zählt kein weiterer Tipp: Sonst überholte das Abhaken das Zurücknehmen. */
+	const unterwegs = new Set<number>();
 	let zeitgeber: ReturnType<typeof setTimeout> | undefined;
 
 	let war_offen = false;
@@ -65,14 +69,16 @@
 	}
 
 	async function tippen(id: number) {
+		if (unterwegs.has(id)) return;
+		unterwegs.add(id);
 		const d = abgehakt[id];
-		if (d === null) return;
 		clearTimeout(zeitgeber);
 		fehler = null;
 		haptik();
 		const lauf = d ? zuruecknehmen(id, d) : abhaken(id);
 		laufend.push(lauf);
 		await lauf;
+		unterwegs.delete(id);
 		if (offen && aufgaben.every((a) => abgehakt[a.id])) zeitgeber = setTimeout(() => void zu(), NACHKLANG_MS);
 	}
 
@@ -87,15 +93,12 @@
 		if (getan.length === 1) return erledigt_melden(getan[0].titel, getan[0].d);
 		hinweis_zeigen({
 			text: `${getan.length} Aufgaben erledigt.`,
-			rueckgaengig: async () => {
-				for (const { d } of getan) {
-					const z = await aktion('/faellig?/zuruecknehmen', { id: String(d.erledigt_id) });
-					if (!z.ok) hinweis_zeigen({ text: z.fehler });
-				}
-				await invalidate('app:pflege');
-			}
+			rueckgaengig: rueckgaengig(...getan.map((g) => erledigt_zurueck(g.d)))
 		});
 	}
+
+	// Mit der Zurück-Geste weg, statt das Blatt zu schließen: Zahl am Tab und Rückgängig gibt es trotzdem.
+	onDestroy(() => void zu());
 
 	const wieder = (d: ErledigtAntwort | null) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d.naechste) ? `Wieder am ${datum_lesbar(d.naechste, heute())}` : 'Erledigt');
 </script>

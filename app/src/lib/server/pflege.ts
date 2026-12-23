@@ -312,7 +312,12 @@ export async function erledigen(f: {
 	/** Material abziehen, bei einer Kauf-Aufgabe als bestellt eintragen. */
 	ausbuchen?: boolean;
 }): Promise<{ id: number; titel: string; naechste: Faelligkeit; material: string | null } | null> {
-	const [z] = await db.select({ a: aufgabe, geraet: geraet.name }).from(aufgabe).innerJoin(geraet, eq(aufgabe.geraetId, geraet.id)).where(eq(aufgabe.id, f.aufgabe_id));
+	// Auf einer alten Ansicht steht vielleicht noch, was inzwischen jemand entfernt hat.
+	const [z] = await db
+		.select({ a: aufgabe, geraet: geraet.name })
+		.from(aufgabe)
+		.innerJoin(geraet, eq(aufgabe.geraetId, geraet.id))
+		.where(and(eq(aufgabe.id, f.aufgabe_id), eq(aufgabe.aktiv, true), eq(geraet.aktiv, true)));
 	if (!z) return null;
 	const a = z.a;
 	const zaehlerStand = await stand_beim_erledigen(a, f.am);
