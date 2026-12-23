@@ -48,6 +48,11 @@ Stände: `ueberfaellig`, `woche` (bis 7 Tage), `bald` (bis 30), `spaeter`,
 `unbekannt` (kein Wert). Die Zahl am Tab und am App-Symbol ist überfällig plus
 diese Woche.
 
+**Täglich oder wöchentlich:** Bei einem Abstand bis zu sieben Tagen gilt `woche`
+erst am Tag selbst, bis dahin `bald`. Sonst stünde die Aufgabe auch frisch erledigt
+unter „Diese Woche“, und die Zahl ginge nie auf null. In der Wochenmitteilung steht
+sie nur, wenn sie überfällig ist.
+
 **Wetter:** `frost` zieht die Aufgabe ab September vor die erste Frostnacht der
 Vorhersage, `trocken` nennt den nächsten trockenen Tag, `frostfrei` wartet bis
 Juni, solange Frost angesagt ist. Mit `pvMinKwh` erscheint sie nur an Tagen mit

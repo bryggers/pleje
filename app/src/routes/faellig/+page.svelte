@@ -29,6 +29,8 @@
 	let spaeter_offen = $state(false);
 
 	const zahl_jetzt = $derived(data.ueberfaellig.length + data.woche.length);
+	/** Tägliches und Wöchentliches steht bis zum Tag selbst unter „Demnächst“. */
+	const bald_diese_woche = $derived(data.bald.some((a) => (a.faellig.tage ?? 99) <= 7));
 	const vorname = $derived((data.benutzer?.anzeigename ?? '').split(' ')[0]);
 	const ruhig = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	// Ohne animate:flip: Das nimmt die gehende Zeile sofort aus dem Fluss, und alles darunter springt.
@@ -107,7 +109,7 @@
 			</svg>
 			<h2>Alles gepflegt</h2>
 			<p>
-				{gruss()}{vorname ? `, ${vorname}` : ''}. Diese Woche ist nichts dran{data.bald.length ? `, demnächst ${data.bald.length === 1 ? 'eine Aufgabe' : `${data.bald.length} Aufgaben`}` : ''}.
+				{gruss()}{vorname ? `, ${vorname}` : ''}. {bald_diese_woche ? 'Heute' : 'Diese Woche'} ist nichts dran{data.bald.length ? `, demnächst ${data.bald.length === 1 ? 'eine Aufgabe' : `${data.bald.length} Aufgaben`}` : ''}.
 			</p>
 		</div>
 	{:else}

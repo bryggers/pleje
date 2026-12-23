@@ -2,6 +2,13 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-23: **Tägliches und Wöchentliches zählt erst am Tag selbst.** Solche
+  Aufgaben standen immer unter „Diese Woche“, auch gleich nach dem Erledigen, und die
+  Zahl am Tab ging nie auf null. Bei einem Abstand bis zu sieben Tagen stehen sie jetzt
+  bis zum Tag selbst unter „Demnächst“, auch für Home Assistant und Styr. In der
+  Wochenmitteilung stehen sie nur, wenn sie überfällig sind. Ist nichts fällig, aber
+  in den nächsten sieben Tagen etwas dran, sagt „Alles gepflegt“ jetzt „Heute ist
+  nichts dran“.
 - 2026-12-23: **„Fällig“ springt nicht mehr.** Erledigt man eine Aufgabe, rückten nur
   die Zeilen derselben Gruppe weich nach, die Gruppen darunter sprangen. Auch bei
   „Rückgängig“ gleitet jetzt alles. Dafür fiel `animate:flip` weg wie bei den Batterien.

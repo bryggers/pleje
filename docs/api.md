@@ -69,7 +69,7 @@ Eine Aufgabe:
 | Feld | Werte |
 |---|---|
 | `art` | `intervall`, `saison`, `zaehler`, `laeufe`, `vorlauf` |
-| `stand` | `ueberfaellig`, `woche` (in sieben Tagen oder jetzt dran), `bald` (30 Tage), `spaeter`, `unbekannt` (kein Wert aus Home Assistant) |
+| `stand` | `ueberfaellig`, `woche` (in sieben Tagen oder jetzt dran; Tägliches und Wöchentliches erst am Tag selbst), `bald` (30 Tage), `spaeter`, `unbekannt` (kein Wert aus Home Assistant) |
 | `faellig_am`, `tage` | `null` bei Aufgaben nach Zähler oder Läufen; `tage` negativ = überfällig |
 | `text` | fertig zum Anzeigen: „seit 6 Tagen“, „noch 34 Getränke“ |
 | `letzte` | Tag des letzten Erledigens oder `null` |

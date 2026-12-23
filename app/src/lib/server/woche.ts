@@ -22,7 +22,10 @@ function aufzaehlen(teile: string[]): string {
 	return teile.length < 2 ? (teile[0] ?? '') : `${teile.slice(0, -1).join(', ')} und ${teile.at(-1)}`;
 }
 
-/** Was rausginge, oder null, wenn nichts ansteht. Rein, getestet. */
+/**
+ * Was rausginge, oder null, wenn nichts ansteht. Rein, getestet. Tägliches und
+ * Wöchentliches steht nur überfällig darin, sonst käme jeden Samstag eine.
+ */
 export function wochentext(
 	aufgaben: AufgabeMitStand[],
 	b: Pick<Batterien, 'ok' | 'styr' | 'liste' | 'zettel'>,
@@ -30,7 +33,7 @@ export function wochentext(
 ): Mitteilung | null {
 	const reihe = { ueberfaellig: 0, woche: 1 } as Record<string, number>;
 	const dran = aufgaben
-		.filter((a) => a.faellig.stand in reihe)
+		.filter((a) => a.faellig.stand in reihe && !(a.faellig.kurz && a.faellig.stand === 'woche'))
 		.sort((x, y) => reihe[x.faellig.stand] - reihe[y.faellig.stand]);
 	const saetze: string[] = [];
 	if (dran.length) {

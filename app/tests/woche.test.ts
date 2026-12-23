@@ -25,6 +25,12 @@ describe('Wochentext', () => {
 		const a = ['A', 'B', 'C', 'D', 'E'].map((t) => aufgabe(t, 'woche')).concat(aufgabe('Ü', 'ueberfaellig', 'USV'));
 		expect(wochentext(a, ohne)!.text).toBe('Ü (USV), A (Gerät), B (Gerät), C (Gerät) und 2 weitere.');
 	});
+	it('Tägliches und Wöchentliches nur, wenn es überfällig ist', () => {
+		const kurz = (titel: string, stand: string) => ({ ...aufgabe(titel, stand), faellig: { stand, kurz: true } });
+		expect(wochentext([kurz('Blumen gießen', 'woche')], ohne)).toBeNull();
+		expect(wochentext([kurz('Blumen gießen', 'woche'), aufgabe('Entkalken', 'woche')], ohne)!.text).toBe('Entkalken (Gerät).');
+		expect(wochentext([kurz('Blumen gießen', 'ueberfaellig')], ohne)!.text).toBe('Blumen gießen (Gerät).');
+	});
 	it('leere Batterie ohne Ersatz nennt den Zelltyp', () => {
 		const m = wochentext([], { ...ohne, liste: [batt('Flur', 'AAA', { leer: true }), batt('Bad', 'AAA', { leer: true })] });
 		expect(m!.text).toBe('2 Batterien leer, AAA fehlt noch.');

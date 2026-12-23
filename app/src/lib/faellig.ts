@@ -7,7 +7,8 @@
  * - `intervall`: alle N Tage, Wochen, Monate oder Jahre, gerechnet ab dem
  *   letzten Erledigen, nicht ab dem Plan. Sonst stauen sich verspätete
  *   Aufgaben. Ohne Erledigen zählt `startAm` (z. B. das Herstelljahr
- *   eines Rauchmelders), sonst der Tag des Anlegens.
+ *   eines Rauchmelders), sonst der Tag des Anlegens. Was alle sieben Tage
+ *   oder öfter dran ist, zählt erst am Tag selbst als fällig.
  * - `saison`: in festen Monaten, z. B. Oktober. Fällig ab dem Ersten,
  *   überfällig erst nach dem Monatsende.
  * - `zaehler`: ein Wert aus HA mit Schwelle, als Countdown (`ab`, etwa
@@ -67,6 +68,9 @@ export const SOMMER_BIS = 8;
 /** Standard-Vorlauf, wenn an der Aufgabe nichts steht. */
 export const VORLAUF_TAGE = 14;
 
+/** Bis zu diesem Abstand stünde eine Aufgabe immer unter „Diese Woche“, auch frisch erledigt. */
+const KURZ_TAGE = 7;
+
 export type Faelligkeit = {
 	stand: Stand;
 	/** Fälligkeitstag, wo es einen gibt (intervall, saison). */
@@ -79,6 +83,8 @@ export type Faelligkeit = {
 	rhythmus: string;
 	/** Fußnote im Erledigen-Blatt, wo „Danach wieder …, gerechnet ab diesem Tag“ nicht passt. */
 	danach?: string;
+	/** Alle sieben Tage oder öfter dran, etwa täglich. */
+	kurz?: true;
 	/** Vor dem Frost vorgezogen: erste Frostnacht und ihr Tiefstwert. */
 	frost?: { ab: string; min: number };
 	/** Mit „Später“ verschoben; `faellig_am` ist dann der neue Tag. */
@@ -282,12 +288,14 @@ function nach_regel(
 		const basis = letzte ?? a.startAm ?? a.angelegtAm;
 		const faellig_am = plus(basis, wert, einheit);
 		const t = tage_zwischen(h, faellig_am);
+		const kurz = tage_zwischen(basis, faellig_am) <= KURZ_TAGE;
 		return {
-			stand: stand_nach_tagen(t),
+			stand: kurz && t > 0 ? 'bald' : stand_nach_tagen(t),
 			faellig_am,
 			tage: t,
 			rechts: rechts_nach_tagen(t, faellig_am, h),
-			rhythmus: rhythmus_intervall(wert, einheit)
+			rhythmus: rhythmus_intervall(wert, einheit),
+			...(kurz ? { kurz } : {})
 		};
 	}
 

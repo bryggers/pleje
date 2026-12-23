@@ -58,6 +58,36 @@ describe('intervall', () => {
 		expect(f.stand).toBe('bald');
 		expect(f.rechts).toBe('in 21 Tagen');
 	});
+
+	const alle = (intervallWert: number, intervallEinheit: string) => ({ ...basis, art: 'intervall', intervallWert, intervallEinheit });
+	const stand = (a: ReturnType<typeof alle>, letzte: string, tag: string) => {
+		const { stand, rechts } = faelligkeit(a, letzte, null, am(tag));
+		return [stand, rechts];
+	};
+
+	it('täglich: frisch erledigt erst morgen wieder fällig', () => {
+		const futter = alle(1, 'tage');
+		expect(stand(futter, '2026-12-23', '2026-12-23')).toEqual(['bald', 'morgen']);
+		expect(stand(futter, '2026-12-23', '2026-12-24')).toEqual(['woche', 'heute']);
+		expect(stand(futter, '2026-12-23', '2026-12-25')).toEqual(['ueberfaellig', 'seit gestern']);
+	});
+	it('wöchentlich: erst am Tag selbst fällig, egal wie es eingetragen ist', () => {
+		for (const brunnen of [alle(1, 'wochen'), alle(7, 'tage')]) {
+			expect(stand(brunnen, '2026-12-23', '2026-12-23')).toEqual(['bald', 'in 7 Tagen']);
+			expect(stand(brunnen, '2026-12-23', '2026-12-29')).toEqual(['bald', 'morgen']);
+			expect(stand(brunnen, '2026-12-23', '2026-12-30')).toEqual(['woche', 'heute']);
+			expect(stand(brunnen, '2026-12-23', '2027-01-02')).toEqual(['ueberfaellig', 'seit 3 Tagen']);
+		}
+	});
+	it('ab acht Tagen Abstand wie bisher eine Woche vorher', () => {
+		expect(stand(alle(8, 'tage'), '2026-12-23', '2026-12-23')).toEqual(['bald', 'in 8 Tagen']);
+		expect(stand(alle(8, 'tage'), '2026-12-23', '2026-12-24')).toEqual(['woche', 'in 7 Tagen']);
+		expect(stand(alle(1, 'monate'), '2027-02-01', '2027-02-22')).toEqual(['woche', 'in 7 Tagen']);
+	});
+	it('„Später“ geht auch bei täglichen vor', () => {
+		const f = faelligkeit({ ...alle(1, 'tage'), verschobenBis: '2026-12-27' }, '2026-12-23', null, am('2026-12-24'));
+		expect([f.stand, f.rechts]).toEqual(['spaeter', 'ab 27. Dezember']);
+	});
 });
 
 describe('saison', () => {
