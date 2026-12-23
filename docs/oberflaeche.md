@@ -36,6 +36,7 @@ dort nicht oder gehört Home Assistant.
 - Auf der Geräteseite eine Aufgabe tippen: Blatt „Erledigt“ mit Datum
   (darf zurückliegen, nie in der Zukunft), Kosten und Notiz.
 - Batterie nach links wischen: Wechsel heute eingetragen, mit Rückgängig.
+  Die Zeile gleitet in ihre neue Gruppe, bei reduzierter Bewegung springt sie.
 
 ## Farbe
 

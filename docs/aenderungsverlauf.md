@@ -2,6 +2,9 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-23: **Batterien gleiten in ihre neue Gruppe.** Nach „Gewechselt“ und nach
+  „Rückgängig“ sprang die Zeile bisher, jetzt sieht man, wohin sie geht. Anders als
+  unter „Fällig“ ohne `animate:flip`: Damit sprang die Gruppe darunter.
 - 2026-12-22: **Kaffee und Waschmittel mitzählen.** Material hat jetzt eine Einheit,
   etwa „Tassen“ oder „Waschladungen“, und ein Gerät, bei dem es steht. Bisher stand
   es nur dort, wenn eine Aufgabe des Geräts am selben Zähler hing. Wer einen Zähler

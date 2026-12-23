@@ -9,6 +9,8 @@
 	 * mit dem Vorrat; Fehlendes kommt per Knopf auf die Einkaufsliste
 	 * (nie von selbst, damit die Liste nicht vollläuft).
 	 */
+	import { slide } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
 	import { invalidate } from '$app/navigation';
 	import Seite from '#lib/components/Seite.svelte';
 	import Wischzeile from '#lib/components/Wischzeile.svelte';
@@ -18,6 +20,14 @@
 	import { heute } from '#lib/faellig';
 
 	let { data } = $props();
+
+	/*
+	 * Wechselt eine Batterie die Gruppe, gleitet die Zeile hinaus und dort hinein.
+	 * Ohne animate:flip: Das nimmt die gehende Zeile sofort aus dem Fluss, und
+	 * die Gruppe darunter springt.
+	 */
+	const ruhig = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const gleiten = { duration: ruhig ? 0 : 280, easing: cubicOut };
 
 	type B = (typeof data.liste)[number];
 	const still = $derived(data.liste.filter((b) => b.still));
@@ -135,29 +145,29 @@
 		</section>
 
 		{#if still.length}
-			<section class="gruppe" aria-label="Ohne Lebenszeichen">
+			<section class="gruppe" aria-label="Ohne Lebenszeichen" transition:slide={gleiten}>
 				<h2 class="kopf">Ohne Lebenszeichen <span class="anzahl">{still.length}</span></h2>
 				<ul class="liste">
-					{#each still as b (b.id)}<li>{@render zeile(b)}</li>{/each}
+					{#each still as b (b.id)}<li transition:slide={gleiten}>{@render zeile(b)}</li>{/each}
 				</ul>
 				<p class="fuss">In Home Assistant nicht erreichbar oder seit Tagen stumm. Oft ist die Batterie leer, obwohl der letzte Stand gut aussah.</p>
 			</section>
 		{/if}
 
 		{#if knapp.length}
-			<section class="gruppe" aria-label="Leer oder bald leer">
+			<section class="gruppe" aria-label="Leer oder bald leer" transition:slide={gleiten}>
 				<h2 class="kopf">Leer oder bald <span class="anzahl">{knapp.length}</span></h2>
 				<ul class="liste">
-					{#each knapp as b (b.id)}<li>{@render zeile(b)}</li>{/each}
+					{#each knapp as b (b.id)}<li transition:slide={gleiten}>{@render zeile(b)}</li>{/each}
 				</ul>
 			</section>
 		{/if}
 
 		{#if rest.length}
-			<section class="gruppe" aria-label="Alle anderen">
+			<section class="gruppe" aria-label="Alle anderen" transition:slide={gleiten}>
 				<h2 class="kopf">Alle anderen <span class="anzahl">{rest.length}</span></h2>
 				<ul class="liste">
-					{#each rest as b (b.id)}<li>{@render zeile(b)}</li>{/each}
+					{#each rest as b (b.id)}<li transition:slide={gleiten}>{@render zeile(b)}</li>{/each}
 				</ul>
 				{#if data.alter_mittel_monate !== null}
 					<p class="fuss">Im Mittel halten die Batterien hier seit {data.alter_mittel_monate} Monaten.</p>
