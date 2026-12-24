@@ -2,6 +2,10 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-24: **Die Leiste unten sitzt am iPhone fest in der Mitte.** In einer
+  Schwester-App mit derselben Leiste lag einmal ihre linke Hälfte neben dem Schirm:
+  Safari hatte die Verschiebung, mit der sie zentriert war, doppelt gerechnet. Jetzt
+  kommt sie ohne aus. Zu sehen ist sonst kein Unterschied.
 - 2026-12-24: **Ein Tipp auf die Mitteilung führt am iPhone und iPad ans Ziel**, auch wenn
   Pleje schon läuft. Bisher kam es dann nur nach vorn und zeigte, was zuletzt offen war
   ([WebKit 268797](https://bugs.webkit.org/show_bug.cgi?id=268797)). Jetzt nennt die
