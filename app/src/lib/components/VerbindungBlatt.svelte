@@ -14,6 +14,7 @@
 	import Schalter from './Schalter.svelte';
 	import { aktion, kam_an } from '#lib/aktion';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
+	import { nach_safari } from '#lib/nach_safari';
 	import { gelesen, nachfragen } from '#lib/tippen';
 	import { adresse_glatt, type Dienst } from '#lib/zugang';
 
@@ -162,7 +163,7 @@
 				{/if}
 			</ol>
 			{#if ziel}
-				<a class="blatt-zeile" href={ziel} target="_blank" rel="noopener noreferrer external"><span>{d.wo}</span><span class="auf">Öffnen ↗</span></a>
+				<a class="blatt-zeile" href={ziel} target="_blank" rel="noopener noreferrer external" onclick={nach_safari}><span>{d.wo}</span><span class="auf">Öffnen ↗</span></a>
 			{/if}
 		</div>
 		<p class="blatt-fussnote">

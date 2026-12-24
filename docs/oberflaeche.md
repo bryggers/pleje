@@ -19,6 +19,12 @@ Personen, Aufkleber. Am iPhone fahren sie als Blatt vom Profilbild herunter, ab
 (`VerbindungBlatt`): Server und Schlüssel, „Verbinden“ prüft, darunter „So
 geht’s“ mit Link auf die richtige Seite drüben.
 
+**Links in andere Apps** (Home Assistant, Styr, Vink, Paperless) bekommen
+`onclick={nach_safari}` (`lib/nach_safari.ts`). Vom Home-Bildschirm aus öffnete iOS sie
+sonst in einem Fenster innerhalb von Pleje, ohne die Anmeldung aus Safari. Direkt in eine
+andere App vom Home-Bildschirm führt in iOS kein Link. Handbücher und Bezugsquellen
+bleiben gewöhnliche Links, damit iOS die App des Ladens öffnen kann.
+
 **Anfang:** Ohne Geräte zeigt „Fällig“ statt „Alles gepflegt“, womit man beginnt:
 Vorlagen, eigenes Gerät, Home Assistant. Vorlagen (`/geraete/vorlagen`) sind
 eine Liste zum Antippen mit einem Knopf, der die Zahl nennt.

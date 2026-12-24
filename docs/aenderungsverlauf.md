@@ -2,6 +2,10 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-24: **Links in andere Apps öffnen Safari.** Wer Pleje vom Home-Bildschirm
+  öffnet und nach Vink, Styr, Home Assistant oder Paperless wechselt, landete dort in
+  einem Fenster innerhalb von Pleje und war nicht angemeldet. Jetzt übernimmt Safari, ab
+  iOS 17 und bei Adressen mit `https`. Im Browser ändert sich nichts.
 - 2026-12-24: **0.2.1.** Alles seit 0.2.0 als Fassung, als Abbild und als App für Home
   Assistant: Mitteilungen gehen auch auf neuen Geräten, dazu die Abendmitteilung,
   Material, das mit jedem Lauf weniger wird, „Erinnern ab“, feste Wochentage,

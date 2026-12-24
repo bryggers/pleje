@@ -16,6 +16,7 @@
 	import GeraetBlatt from '#lib/components/GeraetBlatt.svelte';
 	import ErledigenBlatt from '#lib/components/ErledigenBlatt.svelte';
 	import { schnell_erledigen } from '#lib/erledigen';
+	import { nach_safari } from '#lib/nach_safari';
 	import { einzeln } from '#lib/tippen';
 	import { art } from '#lib/arten';
 	import { datum_lesbar, heute, monat_lesbar } from '#lib/faellig';
@@ -137,7 +138,7 @@
 				{/if}
 				{#if data.paperless}
 					<li>
-						<a class="zeile" href={data.paperless} target="_blank" rel="noopener">
+						<a class="zeile" href={data.paperless} target="_blank" rel="noopener" onclick={nach_safari}>
 							<span class="haupt">Beleg in Paperless</span>
 							<span class="winkel"><Symbol name="extern" groesse="1em" /></span>
 						</a>
