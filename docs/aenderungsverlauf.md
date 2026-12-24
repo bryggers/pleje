@@ -2,6 +2,11 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-24: **0.2.1.** Alles seit 0.2.0 als Fassung, als Abbild und als App für Home
+  Assistant: Mitteilungen gehen auch auf neuen Geräten, dazu die Abendmitteilung,
+  Material, das mit jedem Lauf weniger wird, „Erinnern ab“, feste Wochentage,
+  `/metrics` und die beiden Durchgänge gegen Fehler. Einzustellen ist nichts, die
+  Migrationen 0018 bis 0022 laufen beim ersten Start. Sie ergänzen nur Spalten.
 - 2026-12-24: **Zweite Runde gegen Fehler**, mit rund 1.900 zufälligen Abläufen über
   Monate hinweg (`tests/zustand.test.ts`):
   - **Batterien:** Zwischen 0 und 1 Uhr galt eine leere weiter als voll, weil ein Tag in

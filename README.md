@@ -71,8 +71,6 @@ Wie die Apps zusammenarbeiten, steht bei [Bryggers](https://github.com/bryggers)
 
 **In Home Assistant OS** läuft Pleje als App mit eigener Datenbank und ist sofort mit Home Assistant verbunden. Wie das geht, steht in [pleje-homeassistant](https://github.com/bryggers/pleje-homeassistant).
 
-Die Home-Assistant-App 0.2.0 enthält noch keinen Verbrauch pro Lauf und kein „Erinnern ab“. Beides gibt es im aktuellen Docker-Image.
-
 **Mit Docker**, auf amd64 und arm64:
 
 ```sh
