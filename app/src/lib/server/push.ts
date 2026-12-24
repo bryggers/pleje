@@ -11,6 +11,7 @@ import { VAPID_PRIVATE_KEY, VAPID_SUBJECT } from '$app/env/private';
 import { VAPID_PUBLIC_KEY } from '$app/env/public';
 import { db } from './db';
 import { pushAnmeldung, type PushAnmeldung } from './db/schema';
+import { fertig, gemeldet, geraet_weg, type Fertig } from './zuletzt';
 
 export function push_bereit(): boolean {
 	return Boolean(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY && VAPID_SUBJECT);
@@ -49,10 +50,10 @@ const GEDULD_MS = 8000;
 /** So lange bis zum zweiten Versuch, wenn der Push-Dienst nur kurz nicht konnte. */
 const PAUSE_MS = 500;
 
-async function senden(g: PushAnmeldung, { gilt_stunden = 12, ...m }: Mitteilung) {
+async function senden(g: PushAnmeldung, inhalt: string, gilt_stunden: number) {
 	let uhr: NodeJS.Timeout | undefined;
 	const zu_lange = new Promise<never>((_, nein) => (uhr = setTimeout(() => nein(new Error('Der Push-Dienst antwortet nicht.')), GEDULD_MS)));
-	const antwort = sendNotification({ endpoint: g.endpunkt, keys: { p256dh: g.p256dh, auth: g.auth } }, JSON.stringify(m), {
+	const antwort = sendNotification({ endpoint: g.endpunkt, keys: { p256dh: g.p256dh, auth: g.auth } }, inhalt, {
 		timeout: GEDULD_MS,
 		TTL: gilt_stunden * 3600,
 		urgency: 'normal'
@@ -63,13 +64,14 @@ async function senden(g: PushAnmeldung, { gilt_stunden = 12, ...m }: Mitteilung)
 /** Überlastet, gestört oder die Leitung gerissen: Gleich noch einmal, dann geht es meist. Wer gar nicht antwortet, hat schon lange genug aufgehalten. */
 const nur_kurz = (f: unknown) => (f instanceof WebPushError ? f.statusCode === 429 || f.statusCode >= 500 : typeof (f as { code?: unknown } | null)?.code === 'string');
 
-async function an_geraet(g: PushAnmeldung, m: Mitteilung): Promise<boolean> {
+async function an_geraet(g: PushAnmeldung, m: Fertig, gilt_stunden: number): Promise<boolean> {
 	try {
-		await senden(g, m).catch(async (f) => {
+		await senden(g, m.inhalt, gilt_stunden).catch(async (f) => {
 			if (!nur_kurz(f)) throw f;
 			await new Promise((weiter) => setTimeout(weiter, PAUSE_MS));
-			await senden(g, m);
+			await senden(g, m.inhalt, gilt_stunden);
 		});
+		gemeldet(g.endpunkt, m);
 		await db.update(pushAnmeldung).set({ zuletztBenutztAm: new Date(), letzterFehler: null }).where(eq(pushAnmeldung.id, g.id));
 		return true;
 	} catch (fehler) {
@@ -77,6 +79,7 @@ async function an_geraet(g: PushAnmeldung, m: Mitteilung): Promise<boolean> {
 		if (code === 404 || code === 410) {
 			// Vom Home-Bildschirm geworfen oder vom Browser aufgeräumt.
 			await db.delete(pushAnmeldung).where(eq(pushAnmeldung.id, g.id)).catch(() => undefined);
+			geraet_weg(g.endpunkt);
 			console.warn(`Pleje: Push-Anmeldung ${g.geraetename ?? g.id} ist abgelaufen, entfernt.`);
 		} else {
 			const text = fehler instanceof Error ? fehler.message : String(fehler);
@@ -92,12 +95,13 @@ async function an_geraet(g: PushAnmeldung, m: Mitteilung): Promise<boolean> {
 }
 
 /** An alle Geräte, die diese Art eingeschaltet haben, oder nur an die einer Person. Zurück kommt, wie viele angenommen haben. */
-export async function verschicken(art: MitteilungArt, m: Mitteilung, benutzer_id?: string): Promise<{ geraete: number; zugestellt: number }> {
+export async function verschicken(art: MitteilungArt, { gilt_stunden = 12, ...m }: Mitteilung, benutzer_id?: string): Promise<{ geraete: number; zugestellt: number }> {
 	if (!einrichten()) return { geraete: 0, zugestellt: 0 };
 	const geraete = await db
 		.select()
 		.from(pushAnmeldung)
 		.where(and(eq(pushAnmeldung[art], true), benutzer_id === undefined ? undefined : eq(pushAnmeldung.benutzerId, benutzer_id)));
-	const ergebnisse = await Promise.all(geraete.map((g) => an_geraet(g, m)));
+	const f = fertig(m);
+	const ergebnisse = await Promise.all(geraete.map((g) => an_geraet(g, f, gilt_stunden)));
 	return { geraete: geraete.length, zugestellt: ergebnisse.filter(Boolean).length };
 }

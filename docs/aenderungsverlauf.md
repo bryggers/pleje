@@ -2,6 +2,13 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-24: **Ein Tipp auf die Mitteilung führt am iPhone und iPad ans Ziel**, auch wenn
+  Pleje schon läuft. Bisher kam es dann nur nach vorn und zeigte, was zuletzt offen war
+  ([WebKit 268797](https://bugs.webkit.org/show_bug.cgi?id=268797)). Jetzt nennt die
+  Mitteilung ihr Ziel, und iOS öffnet es selbst, ab iOS 18.4. Lag Pleje stundenlang im
+  Hintergrund, lässt iOS das Ziel manchmal trotzdem fallen. Dann steht unten „Zuletzt
+  gemeldet: …“ mit „Ansehen“. Am iPhone gilt es, sobald Pleje einmal ganz geschlossen und
+  neu geöffnet wurde.
 - 2026-12-24: **Links in andere Apps öffnen Safari.** Wer Pleje vom Home-Bildschirm
   öffnet und nach Vink, Styr, Home Assistant oder Paperless wechselt, landete dort in
   einem Fenster innerhalb von Pleje und war nicht angemeldet. Jetzt übernimmt Safari, ab

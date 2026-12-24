@@ -41,6 +41,10 @@ dort nicht oder gehört Home Assistant.
 Je Aufgabe eine Zeile mit Kreis wie in Erinnerungen: Ein Tipp hakt ab, noch einer nimmt
 es zurück. Ist alles abgehakt, schließt es sich von selbst.
 
+**„Zuletzt gemeldet: …“** steht unten, wenn iOS den Tipp auf eine Mitteilung wohl
+verschluckt hat, „Ansehen“ führt hin. Von selbst springt Pleje nicht: Angetippt und
+weggewischt sieht für die App gleich aus ([architektur.md](architektur.md), „Mitteilungen“).
+
 ## Gesten
 
 - Aufgabe nach links wischen: heute erledigt, Hinweis mit Rückgängig.

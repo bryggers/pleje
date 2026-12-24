@@ -6,10 +6,11 @@
 	const ruhig =
 		typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-	async function rueckgaengig() {
-		const r = hinweis.aktuell?.rueckgaengig;
+	const tun = $derived(hinweis.aktuell?.rueckgaengig ?? hinweis.aktuell?.ansehen);
+	async function druecken() {
+		const t = tun;
 		hinweis_weg();
-		await r?.();
+		await t?.();
 	}
 
 	/*
@@ -32,8 +33,8 @@
 			transition:fly={{ y: ruhig ? 0 : 24, duration: ruhig ? 0 : 200 }}
 		>
 			<span>{hinweis.aktuell.text}</span>
-			{#if hinweis.aktuell.rueckgaengig}
-				<button type="button" onclick={rueckgaengig}>Rückgängig</button>
+			{#if tun}
+				<button type="button" onclick={druecken}>{hinweis.aktuell.rueckgaengig ? 'Rückgängig' : 'Ansehen'}</button>
 			{/if}
 		</div>
 	{/if}

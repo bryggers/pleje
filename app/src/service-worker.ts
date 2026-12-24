@@ -26,6 +26,8 @@ type Nutzlast = {
 	text?: string;
 	pfad?: string;
 	marke?: string;
+	/** Daran erkennt die Seite sie in der Mitteilungszentrale wieder (lib/angetippt.ts). */
+	nr?: string;
 	aktiv?: number;
 	schwere?: string;
 };
@@ -75,6 +77,19 @@ sw.addEventListener('fetch', (event) => {
 	event.respondWith(fetch(anfrage).then((a) => (vom_proxy(a) ? ohne_netz() : a), ohne_netz));
 });
 
+/**
+ * Nimmt weg, was dieselbe Marke trägt. iOS ersetzt das nicht von selbst,
+ * und in den ersten 30 Sekunden lässt es sich auch nicht wegnehmen.
+ * Vor dem Zeigen: Danach träfe es in anderen Browsern die neue. Und nie
+ * länger als eine halbe Sekunde, die Mitteilung geht vor.
+ */
+function vorige_weg(marke: string): Promise<unknown> {
+	const weg = async () => {
+		for (const n of await sw.registration.getNotifications({ tag: marke })) if (n.tag === marke) n.close();
+	};
+	return Promise.race([weg().catch(() => undefined), new Promise((fertig) => setTimeout(fertig, 500))]);
+}
+
 sw.addEventListener('push', (event) => {
 	// Ohne lesbare Nutzlast lieber eine schlichte Meldung als gar keine:
 	// `userVisibleOnly` ist Pflicht, ein stiller Push kostet die Erlaubnis.
@@ -90,19 +105,22 @@ sw.addEventListener('push', (event) => {
 		clearAppBadge?: () => Promise<void>;
 	};
 
+	const pfad = daten.pfad ?? '/faellig';
+	// Gleiche Marke ersetzt die vorige Meldung: Die Wochenmitteilung von
+	// letzter Woche verschwindet, statt sich zu stapeln.
+	const marke = daten.marke ?? 'pleje';
+	// `renotify` und `navigate` kennen die Typen nicht überall.
+	const angaben = { body: daten.text, icon: '/symbol-192.png', badge: '/symbol-192.png', data: { pfad, nr: daten.nr }, tag: marke, renotify: true } as NotificationOptions;
+	// Mit `navigate` öffnet iOS die Seite selbst. Ohne fragt es den Service
+	// Worker, und läuft Pleje schon, geht der Tipp dabei verloren (WebKit 268797).
+	const mit_ziel = { ...angaben, navigate: new URL(pfad, sw.location.origin).href } as NotificationOptions;
+
 	event.waitUntil(
 		Promise.all([
-			sw.registration.showNotification(daten.titel, {
-				body: daten.text,
-				icon: '/symbol-192.png',
-				badge: '/symbol-192.png',
-				data: { pfad: daten.pfad ?? '/faellig' },
-				// Gleiche Marke ersetzt die vorige Meldung: die Wochenmitteilung
-				// von letzter Woche verschwindet, statt sich zu stapeln.
-				tag: daten.marke ?? 'pleje',
-				// @ts-expect-error renotify kennen die Typen nicht überall
-				renotify: true
-			}),
+			vorige_weg(marke)
+				.then(() => sw.registration.showNotification(daten.titel, mit_ziel))
+				// Lieber eine Mitteilung ohne Ziel als gar keine.
+				.catch(() => sw.registration.showNotification(daten.titel, angaben)),
 			typeof daten.aktiv === 'number'
 				? daten.aktiv > 0
 					? nav.setAppBadge?.(daten.aktiv).catch(() => undefined)

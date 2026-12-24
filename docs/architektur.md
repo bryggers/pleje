@@ -131,6 +131,15 @@ gehen über Vink.
   Tipp zum Abhaken. Knöpfe auf der Mitteilung selbst kann Web Push auf dem iPhone nicht.
 - **Von allein verschwindet sie nicht:** iOS erlaubt keine unsichtbaren Pushes zum
   Aufräumen. Ist alles abgehakt, nimmt Pleje sie weg, sobald es auf dem Gerät aufgeht.
+- **Der Tipp auf iPhone und iPad:** Der Service Worker nennt iOS mit `navigate` die Adresse,
+  und iOS öffnet sie selbst. Über `notificationclick` geht der Tipp dort verloren, sobald
+  Pleje schon läuft (WebKit 268797); andere Browser nehmen diesen Weg weiter. Lag Pleje
+  stundenlang im Hintergrund, lässt iOS manchmal auch die Adresse fallen. Darum fragt die
+  Seite, wenn sie wieder nach vorn kommt, den Server (`/push/zuletzt`), was dieses Gerät
+  seitdem bekam, und bietet das Neueste an, das nicht mehr in der Mitteilungszentrale liegt
+  (`lib/angetippt.ts`). Der Server hält das nur im Speicher.
+- **Gleiche Marke ersetzt auf iOS nichts.** Der Service Worker nimmt die vorige deshalb
+  selbst weg. In den ersten 30 Sekunden lässt iOS das nicht zu.
 - `versand` verhindert, dass eine doppelt kommt, auch nach einem Neustart. War Pleje zur
   vollen Stunde aus oder klappte das Nachsehen nicht, holt es sie nach. Antwortet Home
   Assistant am Samstag gerade nicht, wartet die Wochenmitteilung bis 11 Uhr darauf, sonst

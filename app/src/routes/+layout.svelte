@@ -23,6 +23,7 @@
 	import Hinweis from '#lib/components/Hinweis.svelte';
 	import EinstellungenBlatt from '#lib/components/EinstellungenBlatt.svelte';
 	import Plakette from '#lib/components/Plakette.svelte';
+	import { nach_tipp_sehen } from '#lib/angetippt';
 	import { uebergang } from '#lib/uebergang';
 	import { merken } from '#lib/verlauf.svelte';
 	import { kapsel_gross, kapsel_rollen } from '#lib/kapsel';
@@ -159,6 +160,14 @@
 	onMount(() => {
 		if (!('serviceWorker' in navigator) || page.data.basis) return;
 		void worker_anmelden().catch(() => undefined);
+	});
+
+	// Verschluckt iOS den Tipp auf eine Mitteilung, bietet Pleje sie selbst an.
+	/** Nur ob, nicht wer: Lädt die Seite nach, soll das Nachsehen nicht von vorn beginnen. */
+	const angemeldet = $derived(Boolean(data.benutzer));
+	const in_ha = $derived(Boolean(page.data.basis));
+	$effect(() => {
+		if (angemeldet && !in_ha) return nach_tipp_sehen((ziel) => server_abwarten().then(() => goto(ziel, { invalidateAll: true })));
 	});
 
 	/*

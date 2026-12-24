@@ -65,7 +65,7 @@ describe('Wann', () => {
 	it('einmal am Abend, am nächsten wieder', async () => {
 		await geraet('iphone');
 		await abend_pruefen(winter('19:00'));
-		expect(hinaus()).toEqual([{ an: 'iphone', titel: 'Heute noch offen', text: 'Blumen gießen', pfad: '/faellig?offen', marke: 'abend', stunden: 5 }]);
+		expect(hinaus()).toEqual([{ an: 'iphone', titel: 'Heute noch offen', text: 'Blumen gießen', pfad: '/faellig?offen', marke: 'abend', nr: expect.any(String), stunden: 5 }]);
 		await abend_pruefen(winter('19:05'));
 		await abend_pruefen(winter('21:55'));
 		expect(hinaus()).toEqual([]);
