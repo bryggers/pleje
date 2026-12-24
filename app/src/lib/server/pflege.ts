@@ -9,8 +9,8 @@ import { fotos_je_aufgabe } from './anleitung';
 import type { Anleitung } from '#lib/anleitung';
 import { aufgabe, batteriewechsel, benutzer, erledigt, geraet, raum, sprungVerworfen } from './db/schema';
 import type { Aufgabe, Geraet, Raum } from './db/schema';
-import { faelligkeit, heute, noch_offen, plus, tag_des_auslassens, tage_zwischen, vergleichen, type Bezug, type Faelligkeit } from '#lib/faellig';
-import { batterien, laeufe_seit, pv_heute, wetter_tage, zaehlerstaende, zaehlerstand_am, type Batterie } from './quelle';
+import { faelligkeit, heute, noch_offen, plus, tag_des_auslassens, tage_zwischen, vergleichen, type Bezug, type Faelligkeit, type Wettertag } from '#lib/faellig';
+import { aus_heiterem_himmel, batterien, laeufe_seit, pv_heute, wetter_tage, zaehlerstaende, zaehlerstand_am, type Batterie } from './quelle';
 import { HA_SCHREIBEN } from '$app/env/private';
 import { einstellung_lesen } from './einstellung';
 import { EingabeFehler } from './fehler';
@@ -72,6 +72,7 @@ async function letzte_mit_stand(): Promise<Map<number, Letztes>> {
  * schweigt? Nicht, wenn seit dem Abhaken nichts Besseres kam: Viele Maschinen
  * zählen erst nach dem nächsten Gebrauch neu und melden bis dahin den alten
  * Wert. Hat HA das Erledigen selbst erkannt, ist der gemerkte schon der neue.
+ * Hat er sich seitdem bewegt, steht an dem Eintrag kein Stand mehr (staende.ts).
  */
 export function stand_gilt_noch(a: Pick<Aufgabe, 'letzterWert' | 'letzterWertAm' | 'richtung'>, l: Letztes | undefined): boolean {
 	if (!l || l.quelle === 'ha' || a.letzterWert === null || !a.letzterWertAm) return true;
@@ -92,16 +93,16 @@ export async function aufgaben_mit_stand(): Promise<AufgabeMitStand[]> {
 	const mit_stand = await letzte_mit_stand();
 	const letzte = new Map([...mit_stand].map(([id, l]) => [id, l.am]));
 	const fotos = await fotos_je_aufgabe();
-	const bezug = await bezuege(zeilen.map((z) => z.a), letzte);
 	// Läufe zählen ab dem letzten Erledigen, sonst ab dem Bezugstag bzw. der Anlage.
 	const seit = (a: Aufgabe) => letzte.get(a.id) ?? a.startAm ?? heute(a.angelegtAm);
 	const pv = zeilen.some((z) => z.a.pvMinKwh != null) ? await pv_heute() : null;
 	const vorhersage = zeilen.some((z) => z.a.wetter) ? await wetter_tage() : [];
+	const bezug = await bezuege(zeilen.map((z) => z.a), mit_stand, vorhersage);
 	const mit_zaehler = zeilen.map((z) => z.a).filter((a) => a.art === 'zaehler' && a.entity);
 	const mit_laeufen = zeilen.map((z) => z.a).filter((a) => a.art === 'laeufe' && a.entity);
 	const [zaehler, laeufe] = await Promise.all([
 		zaehlerstaende(mit_zaehler.map((a) => ({ entity: a.entity!, richtung: a.richtung, gemerkt: stand_gilt_noch(a, mit_stand.get(a.id)) ? a : undefined }))),
-		laeufe_seit(mit_laeufen.map((a) => ({ entity: a.entity!, seit: seit(a), stand: mit_stand.get(a.id)?.stand, basis: a.zaehlerBasis, gemerkt: a })))
+		laeufe_seit(mit_laeufen.map((a) => ({ entity: a.entity!, seit: seit(a), stand: mit_stand.has(a.id) ? mit_stand.get(a.id)!.stand : a.zaehlerBasis, basis: a.zaehlerBasis, gemerkt: a })))
 	]);
 	// Je Aufgabe, nicht je Zähler: Zwei Aufgaben an derselben Maschine zählen ab verschiedenen Ständen.
 	const messungen = new Map([...mit_zaehler.map((a, i) => [a.id, zaehler[i].wert] as const), ...mit_laeufen.map((a, i) => [a.id, laeufe[i]] as const)]);
@@ -187,9 +188,10 @@ export async function material_mit_stand(aufgaben?: AufgabeMitStand[], nur: (m: 
 /**
  * Für Aufgaben der Art `vorlauf`: die Bezugsaufgabe mit ihrem nächsten
  * Termin und dem Beginn ihres laufenden Durchgangs. Nur Arten mit einem
- * Tag (intervall, saison) liefern einen Termin, deshalb ohne Messwert.
+ * Tag (intervall, saison) liefern einen Termin, deshalb ohne Messwert. Mit
+ * Vorhersage: Zieht der Frost sie vor, muss auch das Kaufen früher sein.
  */
-async function bezuege(liste: Aufgabe[], letzte: Map<number, string>): Promise<Map<number, Bezug>> {
+async function bezuege(liste: Aufgabe[], letzte: Map<number, Letztes>, vorhersage: Wettertag[] = []): Promise<Map<number, Bezug>> {
 	const ids = [...new Set(liste.filter((a) => a.art === 'vorlauf' && a.bezugAufgabeId).map((a) => a.bezugAufgabeId!))];
 	if (!ids.length) return new Map();
 	// Entfernt oder an einem entfernten Gerät: Davor ist nichts mehr zu kaufen.
@@ -203,8 +205,10 @@ async function bezuege(liste: Aufgabe[], letzte: Map<number, string>): Promise<M
 	for (const a of liste) {
 		const z = a.art === 'vorlauf' && a.bezugAufgabeId ? b.get(a.bezugAufgabeId) : undefined;
 		if (!z) continue;
-		const l = letzte.get(z.id) ?? null;
-		m.set(a.id, { titel: z.titel, faellig_am: faelligkeit(regel(z), l).faellig_am, seit: l ?? z.startAm ?? heute(z.angelegtAm) });
+		const l = letzte.get(z.id);
+		// Ausgelassen steht oft unter einem späteren Tag. Der nächste Durchgang beginnt trotzdem an dem, an dem es jemand ausließ.
+		const seit = l ? [l.am, heute(l.eingetragen)].sort()[0] : (z.startAm ?? heute(z.angelegtAm));
+		m.set(a.id, { titel: z.titel, faellig_am: rechnen(z, () => faelligkeit({ ...regel(z), vorhersage }, l?.am ?? null)).faellig_am, seit });
 	}
 	return m;
 }
@@ -234,7 +238,9 @@ function regel(a: Aufgabe, bezug: Bezug | null = null) {
 /** Der Tag, unter dem „Diesmal auslassen“ steht (lib/faellig.ts › tag_des_auslassens). */
 export async function auslassen_am(a: Aufgabe): Promise<string> {
 	if (a.art !== 'saison' || a.pvMinKwh != null) return heute();
-	const erster = faelligkeit(regel({ ...a, wetter: null, verschobenBis: null }), (await letzte_je_aufgabe()).get(a.id) ?? null).faellig_am;
+	// Ohne Vorhersage gerechnet: Es zählt der Monat, nicht der Tag vor dem Frost.
+	const letzte = (await letzte_je_aufgabe()).get(a.id) ?? null;
+	const erster = rechnen(a, () => faelligkeit(regel({ ...a, verschobenBis: null }), letzte)).faellig_am;
 	return erster ? tag_des_auslassens(erster, heute()) : heute();
 }
 
@@ -289,18 +295,19 @@ export async function geraet_lesen(id: number) {
 async function stand_beim_erledigen(a: Aufgabe, am: string): Promise<number | null> {
 	if (!a.entity || a.entity.startsWith('vm:')) return null;
 	if (a.art === 'zaehler') {
-		const [z] = await zaehlerstaende([{ entity: a.entity, richtung: a.richtung }]);
+		const [z] = await zaehlerstaende([{ entity: a.entity, richtung: a.richtung, gemerkt: a }]);
 		return z.vollstaendig ? (z.wert ?? a.letzterWert) : a.letzterWert;
 	}
 	if (a.art !== 'laeufe') return null;
 	const jetzt = await zaehlerstand_am(a.entity, am);
-	if (jetzt !== null) return jetzt;
+	// Steht er nur kurz auf 0, zählte sonst gleich danach alles, was die Maschine je gelaufen ist.
+	if (jetzt !== null && !aus_heiterem_himmel(a.letzterWert, jetzt)) return jetzt;
 	const l = (await letzte_mit_stand()).get(a.id);
 	return l && l.stand !== null && (!a.letzterWertAm || l.eingetragen > a.letzterWertAm) ? l.stand : a.letzterWert;
 }
 
 /** Zweimal getippt oder zwei zugleich: So kurz hintereinander am selben Tag ist es dasselbe Mal. */
-export const DOPPELT = sql`now() - interval '2 minutes'`;
+const DOPPELT = sql`now() - interval '2 minutes'`;
 
 export async function erledigen(f: {
 	aufgabe_id: number;
@@ -323,7 +330,8 @@ export async function erledigen(f: {
 	const a = z.a;
 	const zaehlerStand = await stand_beim_erledigen(a, f.am);
 	const { neu, schon, gebucht } = await db.transaction(async (tx) => {
-		// Sperrt die Aufgabe: Der zweite Tipp wartet hier und sieht dann den ersten.
+		// Sperrt die Aufgabe: Der zweite Tipp wartet hier und sieht dann den ersten. Auch „Später“ erst jetzt lesen, sonst merkten es sich beide.
+		const [jetzt] = await tx.select({ bis: aufgabe.verschobenBis }).from(aufgabe).where(eq(aufgabe.id, a.id)).for('update');
 		await tx.update(aufgabe).set({ verschobenBis: null }).where(eq(aufgabe.id, a.id));
 		const [schon] = await tx
 			.select({ id: erledigt.id })
@@ -356,14 +364,14 @@ export async function erledigen(f: {
 				benutzerId: f.benutzer_id,
 				ueber: f.ueber ?? null,
 				zaehlerStand,
-				verschobenBis: a.verschobenBis
+				verschobenBis: jetzt?.bis ?? null
 			})
 			.returning({ id: erledigt.id });
 		// Im selben Zug: Scheitert das Abziehen, ist auch nichts erledigt, und der nächste Tipp holt beides nach.
 		return { neu, schon: false, gebucht: f.ausbuchen ? await material_verbuchen(a, neu.id, f.benutzer_id, tx) : null };
 	});
-	const alle_letzten = await letzte_je_aufgabe();
-	const letzte = alle_letzten.get(a.id) ?? f.am;
+	const alle_letzten = await letzte_mit_stand();
+	const letzte = alle_letzten.get(a.id)?.am ?? f.am;
 	const bezug = (await bezuege([a], alle_letzten)).get(a.id) ?? null;
 	// Gleich nach dem Erledigen stehen Läufe wieder bei null, Zähler bleiben,
 	// bis HA den neuen Stand meldet (Phase 2).
@@ -570,22 +578,31 @@ export type BatterieMitStand = Batterie & {
  * der alte. Danach hätte sich die neue gemeldet, und der Eintrag war wohl
  * falsch. Hat das Gerät seit dem Wechsel schon etwas Höheres gemeldet, gilt
  * sein Stand sofort. Das hat es immer, wenn Home Assistant den Wechsel am
- * Anstieg erkannt hat.
+ * Anstieg erkannt hat. Am selben Tag von Hand eingetragen, steht auch die
+ * Uhrzeit fest: Was davor gemeldet wurde, ist sicher der alte.
  */
 const ALTER_STAND_TAGE = 14;
 const UNSICHERER_STAND_TAGE = 3;
 export function noch_die_alte(b: Pick<Batterie, 'stand' | 'stand_seit' | 'hoch_am'>, wechsel: { am: string; eingetragen: Date | null }, h: string): boolean {
 	const her = tage_zwischen(wechsel.am, h);
 	if (her > ALTER_STAND_TAGE) return false;
-	if (b.stand === null || (b.stand_seit !== null && b.stand_seit.slice(0, 10) < wechsel.am)) return true;
-	if (b.stand > BALD_AB || her > UNSICHERER_STAND_TAGE) return false;
+	// Der Tag in Berlin: Home Assistant schreibt UTC, und kurz nach Mitternacht wäre das noch gestern.
+	if (b.stand === null || (b.stand_seit !== null && heute(new Date(b.stand_seit)) < wechsel.am)) return true;
+	if (b.stand > BALD_AB) return false;
+	const um = wechsel.eingetragen !== null && heute(wechsel.eingetragen) === wechsel.am ? wechsel.eingetragen : null;
+	if (um && b.stand_seit !== null && new Date(b.stand_seit) < um) return true;
+	if (her > UNSICHERER_STAND_TAGE) return false;
 	// Seit Pleje sie kennt, war sie immer knapp: Wer von Hand einträgt, hat wirklich gewechselt. Was Home Assistant erkannt haben will, war dann ein Messfehler.
 	if (!b.hoch_am) return wechsel.eingetragen !== null;
 	const hoch = new Date(b.hoch_am);
-	// Am selben Tag von Hand eingetragen: Dann steht auch die Uhrzeit fest.
-	const am_selben_tag = wechsel.eingetragen !== null && heute(wechsel.eingetragen) === wechsel.am;
-	return am_selben_tag ? hoch < wechsel.eingetragen! : heute(hoch) < wechsel.am;
+	return um ? hoch < um : heute(hoch) < wechsel.am;
 }
+
+/** Je Gerät der jüngste zurückgenommene Wechsel, dessen Datum in Battery Notes stehen blieb. */
+const verworfene_wechsel = async () =>
+	new Map(
+		(await db.select({ id: batteriewechsel.haGeraetId, am: sql<string>`max(${batteriewechsel.am})::text` }).from(batteriewechsel).where(eq(batteriewechsel.verworfen, true)).groupBy(batteriewechsel.haGeraetId)).map((z) => [z.id, z.am])
+	);
 
 export async function batterien_mit_stand() {
 	const { ok, liste } = await batterien();
@@ -596,11 +613,14 @@ export async function batterien_mit_stand() {
 		.where(eq(batteriewechsel.verworfen, false))
 		.orderBy(batteriewechsel.haGeraetId, desc(batteriewechsel.am), desc(batteriewechsel.id));
 	const eigen = new Map(eigene.map((z) => [z.id, z]));
+	// Zurückgenommen, aber das Datum steht noch in Battery Notes: Es zählt nicht.
+	const verworfen = await verworfene_wechsel();
 	const h = heute();
 	const jetzt = Date.now();
 	const mit: BatterieMitStand[] = liste.map((b) => {
 		const e = eigen.get(b.id);
-		const gewechselt = [b.gewechselt_am, e?.am].filter(Boolean).sort().at(-1) ?? null;
+		const aus_ha = b.gewechselt_am && b.gewechselt_am > (verworfen.get(b.id) ?? '') ? b.gewechselt_am : null;
+		const gewechselt = [aus_ha, e?.am].filter(Boolean).sort().at(-1) ?? null;
 		const frisch = gewechselt !== null && noch_die_alte(b, { am: gewechselt, eingetragen: e?.am === gewechselt && e.quelle === 'hand' ? e.eingetragen : null }, h);
 		// Knapp gemeldet und dann verstummt: Die Batterie ist wohl ganz leer. Bis jemand sie wechselt.
 		const z = b.stand === null ? b.zuletzt : null;
@@ -685,7 +705,7 @@ async function wechsel_eintragen(f: { id: string; am: string; benutzer_id: strin
 	}
 	// Schon da (etwa von HA erkannt, bevor jemand gewischt hat): nicht doppelt.
 	const [da] = await db
-		.select({ id: batteriewechsel.id })
+		.select({ id: batteriewechsel.id, am: batteriewechsel.am, quelle: batteriewechsel.quelle, styrBuchung: batteriewechsel.styrBuchung })
 		.from(batteriewechsel)
 		.where(
 			and(
@@ -693,8 +713,11 @@ async function wechsel_eintragen(f: { id: string; am: string; benutzer_id: strin
 				eq(batteriewechsel.verworfen, false),
 				or(eq(batteriewechsel.am, f.am), and(eq(batteriewechsel.quelle, 'ha'), between(batteriewechsel.am, plus(f.am, -GLEICHER_WECHSEL_TAGE, 'tage'), plus(f.am, GLEICHER_WECHSEL_TAGE, 'tage'))))
 			)
-		);
-	if (da) return { id: da.id, name: b.name, hinweise: ['Der Wechsel stand schon drin.'] };
+		)
+		.orderBy(desc(batteriewechsel.quelle), desc(batteriewechsel.am));
+	// Home Assistant trug ihn ein, und das Gerät meldet trotzdem einen knappen Stand: Das war ein Messfehler, gewechselt ist sie erst jetzt.
+	const irrtum = da?.quelle === 'ha' && b.stand !== null && b.stand <= BALD_AB ? da : null;
+	if (da && !irrtum) return { id: da.id, name: b.name, hinweise: ['Der Wechsel stand schon drin.'] };
 	const hinweise: string[] = [];
 
 	let in_ha = false;
@@ -709,23 +732,20 @@ async function wechsel_eintragen(f: { id: string; am: string; benutzer_id: strin
 		}
 	}
 
-	const buchung = await zellen_ausbuchen(b, f.am, hinweise);
+	// Die Zellen des Irrtums sind schon abgebucht, es waren dieselben.
+	const buchung = irrtum?.styrBuchung ?? (await zellen_ausbuchen(b, f.am, hinweise));
 
-	const [neu] = await db
-		.insert(batteriewechsel)
-		.values({
-			haGeraetId: b.id,
-			name: b.name,
-			zelltyp: b.zelltyp,
-			anzahl: b.anzahl,
-			am: f.am,
-			vorherAm: b.gewechselt_am,
-			inHa: in_ha,
-			styrBuchung: buchung,
-			benutzerId: f.benutzer_id,
-			ueber: f.ueber ?? null
-		})
-		.returning({ id: batteriewechsel.id });
+	const wer = { benutzerId: f.benutzer_id, ueber: f.ueber ?? null, styrBuchung: buchung };
+	const [neu] = irrtum
+		? await db
+				.update(batteriewechsel)
+				.set({ ...wer, am: f.am > irrtum.am ? f.am : irrtum.am, quelle: 'hand', angelegtAm: sql`now()` })
+				.where(eq(batteriewechsel.id, irrtum.id))
+				.returning({ id: batteriewechsel.id })
+		: await db
+				.insert(batteriewechsel)
+				.values({ ...wer, haGeraetId: b.id, name: b.name, zelltyp: b.zelltyp, anzahl: b.anzahl, am: f.am, vorherAm: b.gewechselt_am, inHa: in_ha })
+				.returning({ id: batteriewechsel.id });
 	console.log(`Pleje: Batteriewechsel ${neu.id} ${b.name} am ${f.am}, HA ${in_ha ? 'gesetzt' : 'nicht gesetzt'}${hinweise.length ? `, ${hinweise.join(' ')}` : ''}`);
 	melden({ art: 'batterie_gewechselt', daten: { wechsel_id: neu.id, name: b.name, zelltyp: b.zelltyp, am: f.am, quelle: 'hand' } });
 	geaendert('batterien');
@@ -733,9 +753,10 @@ async function wechsel_eintragen(f: { id: string; am: string; benutzer_id: strin
 }
 
 /**
- * Die Zellen in Styr ausbuchen. Der Schlüssel `pleje-<gerät>-<tag>` macht
- * das einmalig je Gerät und Tag, auch wenn Wischen und Übernahme aus HA
- * zusammentreffen.
+ * Die Zellen in Styr ausbuchen. Styr bucht unter demselben Schlüssel nie noch
+ * einmal, auch nicht nach einer Rücknahme: Deshalb bekommt jeder Eintrag einen
+ * eigenen. Dass Wischen und Übernahme aus HA nicht zweimal buchen, sichert
+ * `wechsel_nacheinander()`.
  */
 async function zellen_ausbuchen(b: Batterie, am: string, hinweise: string[]): Promise<string | null> {
 	if (!b.zelltyp || !(await styr.bereit())) return null;
@@ -744,7 +765,7 @@ async function zellen_ausbuchen(b: Batterie, am: string, hinweise: string[]): Pr
 	vergessen('styr:');
 	const v = (await zellvorrat([b.zelltyp])).je_typ.get(b.zelltyp);
 	try {
-		buchung = v?.vorrat_id ? await entnehmen(v.vorrat_id, b.anzahl ?? 1, `pleje-${b.id}-${am}`) : null;
+		buchung = v?.vorrat_id ? await entnehmen(v.vorrat_id, b.anzahl ?? 1, `pleje-${b.id}-${am}-${Date.now().toString(36)}`) : null;
 	} catch (e) {
 		console.warn('Pleje: Styr-Buchung fehlgeschlagen:', grund(e));
 	}
@@ -786,14 +807,16 @@ export const GLEICHER_WECHSEL_TAGE = 3;
 /**
  * Welche Wechsel aus Battery Notes neu sind: Datum in den letzten
  * `UEBERNAHME_TAGE` Tagen, nicht in der Zukunft, und neuer als alles, was
- * Pleje für das Gerät kennt (`bekannt`: Gerät → jüngster Tag).
+ * Pleje für das Gerät kennt (`bekannt`: Gerät → jüngster Tag). Was jemand
+ * zurückgenommen hat (`verworfen`), kommt nicht wieder, ein späteres Datum
+ * aber schon am nächsten Tag: Der erste war ein Irrtum, der zweite vielleicht echt.
  */
-export function zu_uebernehmen(liste: Batterie[], bekannt: Map<string, string>, h: string): Batterie[] {
+export function zu_uebernehmen(liste: Batterie[], bekannt: Map<string, string>, h: string, verworfen: Map<string, string> = new Map()): Batterie[] {
 	return liste.filter((b) => {
 		const am = b.gewechselt_am;
 		if (!am || am > h || tage_zwischen(am, h) > UEBERNAHME_TAGE) return false;
 		const vorher = bekannt.get(b.id);
-		return !vorher || tage_zwischen(vorher, am) > GLEICHER_WECHSEL_TAGE;
+		return (!vorher || tage_zwischen(vorher, am) > GLEICHER_WECHSEL_TAGE) && am > (verworfen.get(b.id) ?? '');
 	});
 }
 
@@ -811,17 +834,18 @@ async function wechsel_uebernehmen(): Promise<number> {
 	vergessen('ha:');
 	const { ok, liste } = await batterien();
 	if (!ok) return 0;
-	// Hier zählen auch verworfene Zeilen: Was jemand zurückgenommen hat, kommt nicht wieder.
+	const verworfen = await verworfene_wechsel();
 	const bekannt = new Map(
 		(
 			await db
 				.select({ id: batteriewechsel.haGeraetId, am: sql<string>`max(${batteriewechsel.am})::text` })
 				.from(batteriewechsel)
+				.where(eq(batteriewechsel.verworfen, false))
 				.groupBy(batteriewechsel.haGeraetId)
 		).map((z) => [z.id, z.am])
 	);
 	let neu = 0;
-	for (const b of zu_uebernehmen(liste, bekannt, heute())) {
+	for (const b of zu_uebernehmen(liste, bekannt, heute(), verworfen)) {
 		const am = b.gewechselt_am!;
 		const vorher = bekannt.get(b.id);
 		// Styr antwortet gerade nicht: in fünf Minuten wieder, sonst fehlte die Buchung für immer. Das Datum bleibt in Battery Notes

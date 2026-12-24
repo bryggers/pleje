@@ -71,7 +71,7 @@ describe('Kopfzeilen und Einlass hinter Ingress', () => {
 });
 
 describe('Push-Anmeldung', () => {
-	const senden = async (weg: typeof push_anmelden, koerper: unknown) => {
+	const senden = async (weg: typeof push_anmelden | typeof push_abmelden, koerper: unknown) => {
 		const [b] = await db.select().from(benutzer);
 		try {
 			return (await weg({ request: new Request('http://pleje.test/', { method: 'POST', body: JSON.stringify(koerper) }), locals: { benutzer: b } } as never)).status;

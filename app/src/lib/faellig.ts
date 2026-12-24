@@ -184,17 +184,17 @@ const SAISON_VORLAUF_TAGE = 45;
  * näheren, nach vorn höchstens `SAISON_VORLAUF_TAGE`: Klingen für April, Juni
  * und August, Ende April gewechselt, sind im Juni trotzdem wieder dran.
  */
-export function naechste_saison(letzte: string, monate: number[], vorlauf = SAISON_VORLAUF_TAGE): string {
+export function naechste_saison(letzte: string, monate: number[], wetter?: string | null): string {
 	const jahr = Number(letzte.slice(0, 4));
 	const erste = [jahr - 1, jahr, jahr + 1, jahr + 2].flatMap((j) => monate.map((m) => `${j}-${String(m).padStart(2, '0')}-01`));
 	const i = erste.findIndex((e) => e > letzte);
 	const bis = tage_zwischen(letzte, erste[i]);
 	// Im Monat selbst ist `seit` höchstens null.
 	const seit = tage_zwischen(monatsende(erste[i - 1]), letzte);
+	// Vor dem Frost gemacht, ab September: Das gilt auch für den Dezember. Nur im Herbst zieht der Frost etwas vor.
+	const vorlauf = wetter === 'frost' && letzte.slice(5, 7) >= '09' && erste[i].slice(5, 7) >= '09' ? 91 : SAISON_VORLAUF_TAGE;
 	return seit > 0 && bis <= vorlauf && bis < seit ? erste[i + 1] : erste[i];
 }
-/** Vor dem Frost gemacht, ab September: Das gilt auch für den Dezember. */
-const saison_vorlauf = (a: Pick<AufgabeRegel, 'wetter'>, letzte: string) => (a.wetter === 'frost' && letzte.slice(5, 7) >= '09' ? 91 : SAISON_VORLAUF_TAGE);
 
 /** Der Tag, unter dem ein Auslassen steht: im ausgelassenen Monat, auch wenn der erst kommt oder schon vorbei ist. */
 export function tag_des_auslassens(erster: string, h: string): string {
@@ -379,7 +379,7 @@ function nach_regel(
 		const jahr0 = tag(h).getUTCFullYear() - 1;
 		const erster_seit_anlage = () =>
 			[0, 1, 2, 3].flatMap((n) => monate.map((m) => `${jahr0 + n}-${String(m).padStart(2, '0')}-01`)).find((e) => monatsende(e) >= a.angelegtAm);
-		const faellig_am = letzte ? naechste_saison(letzte, monate, saison_vorlauf(a, letzte)) : erster_seit_anlage();
+		const faellig_am = letzte ? naechste_saison(letzte, monate, a.wetter) : erster_seit_anlage();
 		if (!faellig_am) return unbekannt(rhythmus);
 		const t = tage_zwischen(h, faellig_am);
 		if (h > monatsende(faellig_am)) {

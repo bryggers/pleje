@@ -7,9 +7,11 @@
 	 * Oben die Mitteilungen auf diesem Gerät (lib/push.ts, wie in Vink), jede für
 	 * sich: samstags die Woche, abends, was noch offen ist.
 	 */
+	import { goto } from '$app/navigation';
 	import type { EinstellungenDaten } from '#lib/einstellungen';
+	import { keine_verbindung } from '#lib/netz';
 	import { page } from '$app/state';
-	import { tick, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import Plakette from './Plakette.svelte';
 	import Schalter from './Schalter.svelte';
 	import Symbol from './Symbol.svelte';
@@ -18,7 +20,7 @@
 	import PersonenBlatt from './PersonenBlatt.svelte';
 	import PasswortBlatt from './PasswortBlatt.svelte';
 	import type { Dienst } from '#lib/zugang';
-	import { abmelden, als_app_installiert, anmelden, arten_lesen, geraet_austragen, probe_senden, zustand_lesen, type Arten, type Zustand } from '#lib/push';
+	import { abmelden, als_app_installiert, anmelden, arten_lesen, probe_senden, vom_konto_abmelden, zustand_lesen, type Arten, type Zustand } from '#lib/push';
 	import { pfad } from '#lib/pfad';
 
 	let { data, neu_laden }: { data: EinstellungenDaten; neu_laden?: () => Promise<unknown> } = $props();
@@ -85,16 +87,14 @@
 	const geaendert = async () => await neu_laden?.();
 	/** Mitteilungen gibt es nur außerhalb von Home Assistant: Dort liefert niemand den Service Worker aus. */
 	const mit_mitteilungen = $derived(!data.im_ingress);
-	let abmelde_form: HTMLFormElement | undefined = $state();
-	let abmelde_endpunkt = $state('');
 	let meldet_ab = false;
 	async function abmelden_vom_konto() {
 		if (meldet_ab) return;
 		meldet_ab = true;
-		abmelde_endpunkt = (await geraet_austragen()) ?? '';
-		// Erst nach dem Rendern abschicken, damit der Endpunkt im Formular steht.
-		await tick();
-		abmelde_form?.submit();
+		const ab = await vom_konto_abmelden();
+		meldet_ab = false;
+		if (!ab) return keine_verbindung();
+		await goto(pfad('/abgemeldet'), { replace: true, refreshAll: true });
 	}
 </script>
 
@@ -236,10 +236,6 @@
 <SchluesselBlatt offen={schluessel_offen} schluessel={data.schluessel} adresse={data.adresse} onschliessen={() => (schluessel_offen = false)} ongeaendert={geaendert} />
 <PersonenBlatt offen={personen_offen} daten={data} onschliessen={() => (personen_offen = false)} ongeaendert={geaendert} />
 <PasswortBlatt offen={passwort_offen} benutzername={benutzer?.benutzername ?? ''} onschliessen={() => (passwort_offen = false)} />
-
-<form method="POST" action={pfad('/abmelden')} bind:this={abmelde_form} hidden>
-	<input type="hidden" name="endpunkt" value={abmelde_endpunkt} />
-</form>
 
 <style>
 	.hinweis {

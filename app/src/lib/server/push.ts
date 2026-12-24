@@ -40,12 +40,35 @@ export type Mitteilung = {
 /** Welche Mitteilung, zugleich die Spalte in `push_anmeldung`. */
 export type MitteilungArt = 'woche' | 'abend';
 
-async function an_geraet(g: PushAnmeldung, { gilt_stunden = 12, ...m }: Mitteilung): Promise<boolean> {
+/**
+ * Danach gilt der Push-Dienst als verstummt. Reißt die Verbindung mitten in seiner Antwort
+ * ab, meldet `web-push` nie wieder etwas, auch das eigene `timeout` greift dann nicht. Wer
+ * darauf wartet, wartete für immer, und mit ihm alle anderen Geräte.
+ */
+const GEDULD_MS = 8000;
+/** So lange bis zum zweiten Versuch, wenn der Push-Dienst nur kurz nicht konnte. */
+const PAUSE_MS = 500;
+
+async function senden(g: PushAnmeldung, { gilt_stunden = 12, ...m }: Mitteilung) {
+	let uhr: NodeJS.Timeout | undefined;
+	const zu_lange = new Promise<never>((_, nein) => (uhr = setTimeout(() => nein(new Error('Der Push-Dienst antwortet nicht.')), GEDULD_MS)));
+	const antwort = sendNotification({ endpoint: g.endpunkt, keys: { p256dh: g.p256dh, auth: g.auth } }, JSON.stringify(m), {
+		timeout: GEDULD_MS,
+		TTL: gilt_stunden * 3600,
+		urgency: 'normal'
+	});
+	await Promise.race([antwort, zu_lange]).finally(() => clearTimeout(uhr));
+}
+
+/** Überlastet, gestört oder die Leitung gerissen: Gleich noch einmal, dann geht es meist. Wer gar nicht antwortet, hat schon lange genug aufgehalten. */
+const nur_kurz = (f: unknown) => (f instanceof WebPushError ? f.statusCode === 429 || f.statusCode >= 500 : typeof (f as { code?: unknown } | null)?.code === 'string');
+
+async function an_geraet(g: PushAnmeldung, m: Mitteilung): Promise<boolean> {
 	try {
-		await sendNotification({ endpoint: g.endpunkt, keys: { p256dh: g.p256dh, auth: g.auth } }, JSON.stringify(m), {
-			timeout: 8000,
-			TTL: gilt_stunden * 3600,
-			urgency: 'normal'
+		await senden(g, m).catch(async (f) => {
+			if (!nur_kurz(f)) throw f;
+			await new Promise((weiter) => setTimeout(weiter, PAUSE_MS));
+			await senden(g, m);
 		});
 		await db.update(pushAnmeldung).set({ zuletztBenutztAm: new Date(), letzterFehler: null }).where(eq(pushAnmeldung.id, g.id));
 		return true;
@@ -53,7 +76,7 @@ async function an_geraet(g: PushAnmeldung, { gilt_stunden = 12, ...m }: Mitteilu
 		const code = fehler instanceof WebPushError ? fehler.statusCode : 0;
 		if (code === 404 || code === 410) {
 			// Vom Home-Bildschirm geworfen oder vom Browser aufgeräumt.
-			await db.delete(pushAnmeldung).where(eq(pushAnmeldung.id, g.id));
+			await db.delete(pushAnmeldung).where(eq(pushAnmeldung.id, g.id)).catch(() => undefined);
 			console.warn(`Pleje: Push-Anmeldung ${g.geraetename ?? g.id} ist abgelaufen, entfernt.`);
 		} else {
 			const text = fehler instanceof Error ? fehler.message : String(fehler);

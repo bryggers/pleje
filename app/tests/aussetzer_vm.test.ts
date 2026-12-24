@@ -2,19 +2,24 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 let reihe: [number, number][] = [];
+/** Der Stand am Ende eines Tages, wie VictoriaMetrics ihn gerade nennt. */
+let tagesende: number | null = null;
 vi.mock('../src/lib/server/vm.ts', () => ({
 	vm_bereit: () => true,
 	vmalert_bereit: () => false,
 	reihe: async (o: string) => `{entity_id="${o}"}`,
 	vm_verlauf: async () => reihe,
 	vm_wert: async () => null,
-	zaehler_am: async () => null,
+	zaehler_am: async () => tagesende,
 	stumme_geraete: async () => new Map()
 }));
 
 import { db } from '#lib/server/db';
-import { erledigt, geraet, material, zugang } from '#lib/server/db/schema';
+import { aufgabe, erledigt, geraet, material, zugang } from '#lib/server/db/schema';
+import { vergessen } from '#lib/server/abruf';
 import { erkennen } from '#lib/server/erkennen';
+import { aufgaben_mit_stand } from '#lib/server/pflege';
+import { staende_nachziehen } from '#lib/server/staende';
 import { aufgabe_neu, geraet_neu, leeren } from './hilfe';
 import { HA, TOKEN, welt } from './falsche_welt';
 
@@ -44,6 +49,28 @@ it('an einem entfernten Gerät wird nichts mehr eingetragen', async () => {
 	reihe = stunden(4, 3, 200, 199);
 	await erkennen();
 	expect(await stand()).toEqual({ eintraege: 0, tabs: 10 });
+});
+it('auch bei einem Zähler, der nur bis 14 geht: Der Aussetzer ist kein Entkalken, das Entkalken schon', async () => {
+	await db.update(aufgabe).set({ vorwarnung: null });
+	reihe = stunden(14, 13, 0, 13, 12);
+	await erkennen();
+	expect(await stand()).toEqual({ eintraege: 0, tabs: 10 });
+	reihe = stunden(14, 13, 0, 13, 4, 2, 0, 14, 13);
+	await erkennen();
+	expect(await stand()).toEqual({ eintraege: 1, tabs: 9 });
+});
+it('Läufe am Tag des Anlegens: Steht der Zähler kurz auf 0, ist nicht auf einmal alles überfällig', async () => {
+	const w = welt({ states: { 'sensor.zyklen': '531' } });
+	const [{ geraetId }] = await db.select().from(aufgabe);
+	const a = await aufgabe_neu(geraetId, { titel: 'Sieb', art: 'laeufe', intervallWert: null, intervallEinheit: null, entity: 'sensor.zyklen', schwelle: 30, zaehlerBasis: 531 });
+	vergessen('');
+	tagesende = 531;
+	await staende_nachziehen();
+	[w.states['sensor.zyklen'], tagesende] = ['0', 0];
+	vergessen('');
+	const sieb = (await aufgaben_mit_stand()).find((x) => x.id === a.id)!;
+	tagesende = null;
+	expect(sieb.faellig.rechts).toBe('noch 30 Läufe');
 });
 it('ein echtes Entkalken steht nach drei Läufen einmal da', async () => {
 	reihe = stunden(5, 3, 200, 199);

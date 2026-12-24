@@ -37,14 +37,14 @@ describe('Wochentext', () => {
 		expect(m!.pfad).toBe('/batterien');
 	});
 	it('Ersatz auf der Liste', () => {
-		const m = wochentext([], { ...ohne, liste: [batt('Flur', 'CR2032', { leer: true })], zettel: [{ typ: 'CR2032', vorrat: 0, auf_der_liste: true }] });
+		const m = wochentext([], { ...ohne, liste: [batt('Flur', 'CR2032', { leer: true })], zettel: [{ typ: 'CR2032', n: 1, vorrat: 0, fehlt: 1, auf_der_liste: true }] });
 		expect(m!.text).toBe('1 Batterie leer (Flur), Ersatz steht auf der Liste.');
 	});
 	it('Ersatz liegt bereit, ohne Lebenszeichen extra', () => {
 		const m = wochentext([aufgabe('Entkalken', 'woche', 'Kaffeemaschine')], {
 			...ohne,
 			liste: [batt('Flur', 'AA', { leer: true }), batt('Keller', 'AA', { still: true })],
-			zettel: [{ typ: 'AA', vorrat: 6, auf_der_liste: false }]
+			zettel: [{ typ: 'AA', n: 1, vorrat: 6, fehlt: 0, auf_der_liste: false }]
 		});
 		expect(m!.text).toBe('Entkalken (Kaffeemaschine). 1 Batterie leer (Flur), Ersatz liegt bereit. 1 Batterie ohne Lebenszeichen.');
 		expect(m!.pfad).toBe('/faellig');

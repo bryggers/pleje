@@ -126,6 +126,19 @@ describe('Bleibt stehen oder kommt wieder', () => {
 		expect((await vink.lesen())!.schluessel).not.toBe(VINK_KEY);
 		expect(je_schluessel()).toEqual({ aaa: 0, bbb: 1 });
 	});
+	it('getrennt, und der Schlüssel gilt in Vink nicht mehr: Pleje klopft dort nicht alle fünf Minuten weiter an', async () => {
+		await aufgabe_neu((await geraet_neu()).id, { startAm: '2026-01-01', intervallWert: 1, wichtig: true });
+		await alarme_melden();
+		expect(gemeldet()).toEqual([1]);
+		// In Vink getrennt: Dort endeten die Alarme mit dem Schlüssel, und Pleje kennt Vink nicht mehr.
+		await db.delete(zugang).where(eq(zugang.dienst, 'vink'));
+		vink.geschrieben();
+		let angeklopft = 0;
+		const echt = globalThis.fetch;
+		vi.stubGlobal('fetch', async (ziel: string, init?: RequestInit) => (String(ziel).startsWith(VINK) ? (angeklopft++, new Response('{"fehler":"nein"}', { status: 401 })) : echt(ziel, init)));
+		for (let i = 0; i < 5; i++) await alarme_melden();
+		expect(angeklopft).toBeLessThanOrEqual(1);
+	});
 	it('eine kaputte Aufgabe hält nicht alle Alarme an', async () => {
 		const g = await geraet_neu();
 		await aufgabe_neu(g.id, { startAm: '2026-01-01', intervallWert: 1, wichtig: true });

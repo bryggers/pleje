@@ -124,7 +124,7 @@ describe('Aufgabe ändern', () => {
 	it('gilt für jede Art, auch für Monate und Zähler', async () => {
 		const g = await geraet_neu();
 		const bis = plus(heute(), 10, 'tage');
-		const arten = [
+		const arten: { db: NonNullable<Parameters<typeof aufgabe_neu>[1]>; form: Record<string, string>; anders: Record<string, string> }[] = [
 			{ db: { art: 'saison', intervallWert: null, intervallEinheit: null, monate: [4, 10] }, form: { art: 'saison', monate: '10,4' }, anders: { monate: '4' } },
 			{ db: { art: 'zaehler', intervallWert: null, intervallEinheit: null, entity: 'sensor.x', schwelle: 5, richtung: 'ab', einheit: 'Tassen' }, form: { art: 'zaehler', entity: 'sensor.x', schwelle: '5', richtung: 'ab', masseinheit: 'Tassen' }, anders: { schwelle: '7' } }
 		];
@@ -202,7 +202,7 @@ describe('Mitteilungen', () => {
 	it('gehen nur an einen Push-Dienst über https', async () => {
 		await person();
 		const [b] = await db.select().from(benutzer);
-		const senden = async (weg: typeof push_anmelden, koerper: string) => {
+		const senden = async (weg: typeof push_anmelden | typeof push_abmelden, koerper: string) => {
 			try {
 				return (await weg({ request: new Request('http://pleje.test/', { method: 'POST', body: koerper }), locals: { benutzer: b } } as never)).status;
 			} catch (x) {

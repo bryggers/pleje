@@ -39,20 +39,21 @@ const deckt_ab = (am: string, sprung: string) => {
  * Sprünge in einer Wertefolge: für `ab` ein Anstieg, für `auf` ein Abfall,
  * jeweils um mindestens `mindestens`, und nur, wenn der Wert vorher nahe
  * an der Fälligkeit stand (`ab`: höchstens `nahe`, `auf`: mindestens
- * `nahe`). Die Kaffeemaschine schwankt sonst täglich um ±30 Getränke
- * (VictoriaMetrics, November 2026). Liefert die Zeitpunkte (Sekunden).
+ * `nahe`) und danach heraus ist (`heraus`). Die Kaffeemaschine schwankt sonst
+ * täglich um ±30 Getränke (VictoriaMetrics, November 2026). Liefert die
+ * Zeitpunkte (Sekunden).
  */
-export function spruenge(werte: [number, number][], richtung: string, mindestens: number, nahe: number): number[] {
+export function spruenge(werte: [number, number][], richtung: string, mindestens: number, nahe: number, heraus = nahe): number[] {
 	const treffer: number[] = [];
 	for (let i = 1; i < werte.length; i++) {
 		const vorher = werte[i - 1][1];
 		const d = werte[i][1] - vorher;
 		if (Number.isNaN(d)) continue;
-		// Kurz auf 0 und zurück ist ein Aussetzer.
+		// Kurz auf 0 und zurück, wo er war, ist ein Aussetzer.
 		if (richtung === 'auf' && werte[i][1] === 0 && werte[i + 1]?.[1] >= nahe) continue;
-		if (richtung !== 'auf' && vorher === 0 && i > 1 && werte[i - 2][1] > nahe) continue;
+		if (richtung !== 'auf' && vorher === 0 && i > 1 && (werte[i - 2][1] > nahe || werte[i][1] <= werte[i - 2][1])) continue;
 		// Danach muss er aus dem Bereich um die Fälligkeit heraus sein, sonst hat er nur geschwankt.
-		if (richtung === 'auf' ? d <= -mindestens && vorher >= nahe && werte[i][1] <= nahe : d >= mindestens && vorher <= nahe && werte[i][1] >= nahe) treffer.push(werte[i][0]);
+		if (richtung === 'auf' ? d <= -mindestens && vorher >= nahe && werte[i][1] <= nahe : d >= mindestens && vorher <= nahe && werte[i][1] >= heraus) treffer.push(werte[i][0]);
 	}
 	return treffer;
 }
@@ -67,7 +68,9 @@ export function sprung_tage(a: Pick<Aufgabe, 'schwelle' | 'vorwarnung' | 'richtu
 	const vorwarnung = a.vorwarnung ?? (a.richtung === 'auf' ? schwelle : schwelle + 10);
 	const spanne = Math.abs(vorwarnung - schwelle);
 	const nahe = a.richtung === 'auf' ? vorwarnung / 2 : Math.max(vorwarnung * 2, schwelle + 10);
-	return [...new Set(spruenge(werte, a.richtung ?? 'ab', Math.max(5, spanne / 4), nahe).map(tag_in_berlin))];
+	// „Heraus“ ist er ebenso weit weg. Ohne eigene Vorwarnung sagt „nahe“ aber nichts darüber, wie weit der Zähler reicht: Einer, der bei 14 oder bei 100 % beginnt, käme nie so weit.
+	const heraus = a.richtung !== 'auf' && a.vorwarnung === null ? vorwarnung : nahe;
+	return [...new Set(spruenge(werte, a.richtung ?? 'ab', Math.max(5, spanne / 4), nahe, heraus).map(tag_in_berlin))];
 }
 
 /** Genau eine Entity, die zählt: nur daran lässt sich ein Sprung erkennen. */

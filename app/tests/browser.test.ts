@@ -80,16 +80,43 @@ describe('Mitteilungen auf diesem Gerät', () => {
 		expect(dienst.register).toHaveBeenCalledWith('/service-worker.js', { type: 'module' });
 	});
 
-	it('enden beim Abmelden im Browser, und der Endpunkt geht an den Server. Hängt der Browser, geht es ohne weiter', async () => {
-		vi.useFakeTimers();
-		const { geraet_austragen } = await import('../src/lib/push');
-		hier = anmeldung('https://push.example.org/alt');
-		expect(await geraet_austragen()).toBe('https://push.example.org/alt');
-		expect(hier).toBeNull();
-		dienst.getRegistration = () => new Promise(() => {});
-		const p = geraet_austragen();
-		await vi.advanceTimersByTimeAsync(2100);
-		expect(await p).toBeNull();
+	describe('beim Abmelden vom Konto', () => {
+		let kam: string[];
+		let status: number;
+		beforeEach(() => {
+			[kam, status] = [[], 200];
+			vi.stubGlobal('fetch', async (weg: string, o: { body: URLSearchParams }) => {
+				if (!status) throw new TypeError('Load failed');
+				kam.push(`${weg} ${o.body.get('endpunkt')}`);
+				return { ok: status < 400, status };
+			});
+			hier = anmeldung('https://push.example.org/alt');
+		});
+
+		it('gehen mit: Der Server erfährt das Gerät, danach endet die Anmeldung auch im Browser', async () => {
+			const { vom_konto_abmelden } = await import('../src/lib/push');
+			expect(await vom_konto_abmelden()).toBe(true);
+			expect(kam).toEqual(['/abmelden https://push.example.org/alt']);
+			expect(hier).toBeNull();
+		});
+
+		it('bleiben an, wenn das Abmelden nicht ankam', async () => {
+			const { vom_konto_abmelden } = await import('../src/lib/push');
+			for (status of [0, 502]) {
+				expect(await vom_konto_abmelden()).toBe(false);
+				expect(hier?.endpoint).toBe('https://push.example.org/alt');
+			}
+		});
+
+		it('halten es nicht auf, wenn der Browser nichts dazu sagt', async () => {
+			vi.useFakeTimers();
+			const { vom_konto_abmelden } = await import('../src/lib/push');
+			dienst.getRegistration = () => new Promise(() => {});
+			const p = vom_konto_abmelden();
+			await vi.advanceTimersByTimeAsync(2100);
+			expect(await p).toBe(true);
+			expect(kam).toEqual(['/abmelden ']);
+		});
 	});
 });
 

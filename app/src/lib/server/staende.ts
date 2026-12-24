@@ -10,13 +10,16 @@
  *   Neustart.
  * - Verstummt ein Gerät, gilt weiter, was es zuletzt gesagt hat (quelle.ts).
  */
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, lte } from 'drizzle-orm';
 import { PROBEDATEN } from '$app/env/private';
 import { db } from './db';
-import { aufgabe, geraet } from './db/schema';
+import { aufgabe, erledigt, geraet } from './db/schema';
 import { erkennbar, sprung_tage, spruenge_eintragen } from './erkennen';
 import { kurz_auf_null, zaehlerstaende } from './quelle';
 import { vm_bereit } from './vm';
+
+/** Weniger ist nur geschwankt, wie beim Sprung (erkennen.ts). */
+const BEWEGT = 5;
 
 export async function staende_nachziehen(jetzt = new Date()): Promise<number> {
 	if (PROBEDATEN) return 0;
@@ -38,6 +41,10 @@ export async function staende_nachziehen(jetzt = new Date()): Promise<number> {
 		if (wert === null || !vollstaendig || kurz_auf_null(`a${a.id}`, a.letzterWert, wert)) continue;
 		if (!vm_bereit() && erkennbar(a) && a.letzterWert !== null && a.letzterWertAm) {
 			neu += await spruenge_eintragen(a, sprung_tage(a, [[a.letzterWertAm.getTime() / 1000, a.letzterWert], [jetzt.getTime() / 1000, wert]]));
+		}
+		// Seit dem Abhaken hat er sich bewegt. Das merken: Ist es wieder so weit, steht er wieder genau dort (pflege.ts › stand_gilt_noch).
+		if (a.art === 'zaehler' && wert !== a.letzterWert) {
+			await db.update(erledigt).set({ zaehlerStand: null }).where(and(eq(erledigt.aufgabeId, a.id), a.richtung === 'auf' ? gte(erledigt.zaehlerStand, wert + BEWEGT) : lte(erledigt.zaehlerStand, wert - BEWEGT)));
 		}
 		await db
 			.update(aufgabe)

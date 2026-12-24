@@ -58,7 +58,7 @@ export async function rufen(
 		getClientAddress: () => o.ip ?? '127.0.0.1',
 		isDataRequest: o.daten !== undefined
 	};
-	const antwort = await handle({
+	const antwort = await (async () => handle({
 		event: event as never,
 		resolve: (async (e: typeof event) => {
 			for (const w of wege) {
@@ -72,7 +72,7 @@ export async function rufen(
 			if (o.daten) return new Response(JSON.stringify(o.daten), { headers: { 'content-type': 'application/json' } });
 			return new Response('Seite', { headers: { 'x-benutzer': encodeURIComponent(e.locals.benutzer?.anzeigename ?? '') } });
 		}) as never
-	}).catch((x: { status?: number; location?: string }) => {
+	}))().catch((x: { status?: number; location?: string }) => {
 		// `redirect()` wirft; SvelteKit macht daraus die Antwort.
 		if (x?.location) return new Response(null, { status: x.status, headers: { location: x.location } });
 		throw x;

@@ -330,7 +330,7 @@ export const erledigt = pgTable(
 		/** Abgezogenes Material und Menge, für Rückgängig. */
 		materialId: integer('material_id').references(() => material.id, { onDelete: 'set null' }),
 		materialMenge: smallint('material_menge'),
-		/** Zählerstand beim Erledigen. laeufe: Die nächsten zählen ab hier. zaehler: Ob er sich seitdem bewegt hat. */
+		/** Zählerstand beim Erledigen. laeufe: Die nächsten zählen ab hier. zaehler: Leer, sobald er sich seitdem bewegt hat. */
 		zaehlerStand: doublePrecision('zaehler_stand'),
 		/** „Später“ galt bis dahin; Rückgängig setzt es wieder. */
 		verschobenBis: date('verschoben_bis'),

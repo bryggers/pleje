@@ -38,8 +38,8 @@ async function haus() {
 	const [w] = await db
 		.insert(aufgabe)
 		.values([
-			{ geraetId: g.id, titel: 'Filter tauschen', art: 'intervall', intervallTage: 30, wichtig: true, startAm: '2026-01-01' },
-			{ geraetId: g.id, titel: 'Gitter reinigen', art: 'intervall', intervallTage: 30, wichtig: false, startAm: '2026-01-01' }
+			{ geraetId: g.id, titel: 'Filter tauschen', art: 'intervall', intervallWert: 30, intervallEinheit: 'tage', wichtig: true, startAm: '2026-01-01' },
+			{ geraetId: g.id, titel: 'Gitter reinigen', art: 'intervall', intervallWert: 30, intervallEinheit: 'tage', wichtig: false, startAm: '2026-01-01' }
 		])
 		.returning();
 	return { g, w };

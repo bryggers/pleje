@@ -58,7 +58,8 @@ const ganz = (w: string, min: number, max: number) => (/^\d+$/.test(w) && +w >= 
  * dran steht: `vm:`-Abfragen lassen sich behalten, aber nicht eintippen.
  */
 export function aufgabe_aus_form(form: FormData, heute: string, bisher: string | null = null): AufgabeFelder | string {
-	const lies = (n: string) => String(form.get(n) ?? '').trim();
+	// Ein Nullzeichen nimmt Postgres nicht an.
+	const lies = (n: string) => String(form.get(n) ?? '').replaceAll('\0', '').trim();
 	/** Tag oder null, wenn leer; undefined, wenn er nicht geht. */
 	const tag = (n: string) => {
 		const t = lies(n);

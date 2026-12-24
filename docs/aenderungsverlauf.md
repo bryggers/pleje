@@ -2,6 +2,27 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-24: **Zweite Runde gegen Fehler**, mit rund 1.900 zufälligen Abläufen über
+  Monate hinweg (`tests/zustand.test.ts`):
+  - **Batterien:** Zwischen 0 und 1 Uhr galt eine leere weiter als voll, weil ein Tag in
+    Weltzeit mit einem in Berlin verglichen wurde. Hielt Home Assistant einen Messfehler
+    für einen Wechsel, wurde der echte danach verschluckt. Wer abends wechselt, dessen
+    Batterie gilt nicht mehr nach drei Tagen wieder als leer. Ein zurückgenommener Wechsel
+    zählt nicht mehr, auch wenn sein Datum in Battery Notes steht, und wer zurücknimmt und
+    neu wischt, bucht die Zellen wieder ab.
+  - **Zähler:** Wieder Fälliges verschwand, sobald die Maschine aus war. Zähler mit
+    kleinem Bereich (14 Läufe, 30 Tage) werden wieder erkannt. Eine kurze 0 beim Abhaken
+    oder am Tag des Anlegens macht nichts mehr überfällig, und ein Zähler, der über Nacht
+    auf 0 steht, leert keinen Vorrat.
+  - **Vor dem Frost:** Der Kalender nannte Erledigtes doppelt, Aufgaben im Januar fielen
+    aus. Zieht der Frost etwas vor, ist auch „Filter kaufen“ früher dran. Fällt die
+    Vorhersage aus, gilt nach einem Tag allein der Monat.
+  - **„Diesmal auslassen“** zweimal nacheinander wirkte nur einmal.
+  - **Push:** Reißt die Verbindung zum Push-Dienst mitten in seiner Antwort ab, wartete
+    Pleje für immer. Jetzt nach acht Sekunden nicht mehr, und bei einer kurzen Störung
+    versucht es das gleich noch einmal.
+  - **Abmelden** kam in Safari manchmal nicht an, die Mitteilungen waren trotzdem schon
+    aus. Jetzt endet beides zusammen oder gar nicht.
 - 2026-12-24: **Ein Durchgang nur gegen Fehler**, am Server und in der Oberfläche:
   - **Mitteilungen auf neuen Geräten** ließen sich seit 0.2.0 nicht einschalten: Der
     Browser lehnte den Service Worker ab. Der Schalter steht jetzt nur auf „an“, wenn

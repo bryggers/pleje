@@ -10,7 +10,9 @@ import { geaendert, melden } from './ereignisse';
 import { aufgaben_mit_stand, type AufgabeMitStand } from './pflege';
 
 /** Je Aufgabe der letzte bekannte Stand und was zuletzt zu sehen war. */
-const vorher = new Map<number, { stand: Stand; gesehen: string; mit_vorhersage: boolean }>();
+const vorher = new Map<number, { stand: Stand; gesehen: string; vorhersage_am: number | null }>();
+/** So lange zählt nach dem Ausfall der Vorhersage noch der Stand mit ihr. Danach gilt allein der Monat, sonst bliebe Fälliges für immer still. */
+const OHNE_VORHERSAGE_MS = 24 * 3600_000;
 let bekannt = false;
 
 /** Neu dringend: von „später“ nach „diese Woche“ oder von dort nach „überfällig“. „Kein Wert“ zählt nicht. */
@@ -28,7 +30,7 @@ export async function faellige_melden(lesen: () => Promise<AufgabeMitStand[]> = 
 		const gesehen = `${a.faellig.stand}|${a.faellig.rechts}`;
 		if (alt?.gesehen !== gesehen) anders = true;
 		// Ohne Wert aus HA oder plötzlich ohne Vorhersage den alten Stand behalten: Kommt beides wieder, ist nichts neu.
-		if (alt && (a.faellig.stand === 'unbekannt' || (alt.mit_vorhersage && a.ohne_vorhersage))) {
+		if (alt && (a.faellig.stand === 'unbekannt' || (a.ohne_vorhersage && alt.vorhersage_am !== null && Date.now() - alt.vorhersage_am < OHNE_VORHERSAGE_MS))) {
 			vorher.set(a.id, { ...alt, gesehen });
 			continue;
 		}
@@ -48,7 +50,7 @@ export async function faellige_melden(lesen: () => Promise<AufgabeMitStand[]> = 
 				}
 			});
 		}
-		vorher.set(a.id, { stand: a.faellig.stand, gesehen, mit_vorhersage: (!!a.felder.wetter || a.felder.pvMinKwh != null) && !a.ohne_vorhersage });
+		vorher.set(a.id, { stand: a.faellig.stand, gesehen, vorhersage_am: (a.felder.wetter || a.felder.pvMinKwh != null) && !a.ohne_vorhersage ? Date.now() : null });
 	}
 	if (bekannt && anders) geaendert('pflege');
 	bekannt = true;

@@ -141,9 +141,11 @@ export async function verbrauch_nachziehen(jetzt = new Date()): Promise<number> 
 		const { wert } = werte[i];
 		if (wert === null || kurz_auf_null(`m${m.id}`, m.letzterWert, wert)) continue;
 		const n = m.bestand && m.letzterWert !== null && m.letzterWertAm ? neue_laeufe({ wert: m.letzterWert, am: m.letzterWertAm }, wert, jetzt) : 0;
+		// Ein, zwei Läufe weniger: der alte Stand nach einem Absturz von Home Assistant (quelle.ts › laeufe_seit). Holt er auf, sind sie schon abgezogen.
+		const zurueckgefallen = m.letzterWert !== null && wert < m.letzterWert && m.letzterWert - wert <= 2;
 		const [neu] = await db
 			.update(material)
-			.set({ letzterWert: wert, letzterWertAm: jetzt, ...(n ? { bestand: sql`greatest(0, ${material.bestand} - ${n}::int)` } : {}) })
+			.set({ letzterWert: zurueckgefallen ? m.letzterWert : wert, letzterWertAm: jetzt, ...(n ? { bestand: sql`greatest(0, ${material.bestand} - ${n}::int)` } : {}) })
 			// Hat inzwischen jemand neu gezählt oder den Zähler gewechselt, gilt das.
 			.where(and(eq(material.id, m.id), eq(material.entity, m.entity!), m.letzterWert === null ? isNull(material.letzterWert) : eq(material.letzterWert, m.letzterWert)))
 			.returning({ bestand: material.bestand });

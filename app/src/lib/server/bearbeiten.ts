@@ -2,7 +2,7 @@
  * Geräte, Räume und Aufgaben anlegen, ändern, entfernen, verschieben und
  * auslassen. Entfernen blendet nur aus (`aktiv`), der Verlauf bleibt.
  */
-import { and, asc, desc, eq, gt, max, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, max, ne, sql } from 'drizzle-orm';
 import type { RequestEvent } from '@sveltejs/kit';
 import { db } from './db';
 import { aufgabe, erledigt, geraet, raum } from './db/schema';
@@ -12,7 +12,7 @@ import { geaendert } from './ereignisse';
 import { heute, ist_tag, plus } from '#lib/faellig';
 import { ARTEN } from '#lib/arten';
 import { material_finden } from './material';
-import { DOPPELT, auslassen_am } from './pflege';
+import { auslassen_am } from './pflege';
 import { zaehlerstand_am } from './quelle';
 import { aufgabe_aus_form, auslassbar, verschieben_fehler } from '#lib/aufgabe_form';
 
@@ -178,6 +178,9 @@ export async function verschieben(id: number | null, bis: string | null) {
 	geaendert('pflege');
 }
 
+/** Zwei Tipps, die dasselbe meinen. Kürzer als beim Erledigen: Wer auch den Termin danach auslassen will, tut das gleich. */
+const EBEN = sql`now() - interval '10 seconds'`;
+
 /** Diesmal auslassen: schiebt den Termin weiter, gilt aber nicht als erledigt. */
 export async function auslassen(id: number | null, wer: { benutzer_id: string | null; ueber?: string | null }): Promise<number> {
 	const a = await aufgabe_noetig(id);
@@ -185,17 +188,18 @@ export async function auslassen(id: number | null, wer: { benutzer_id: string | 
 	const am = await auslassen_am(a);
 	const n = await db.transaction(async (tx) => {
 		// Wie beim Erledigen: Der zweite Tipp wartet auf die Aufgabe und sieht dann den ersten.
+		const [jetzt] = await tx.select({ bis: aufgabe.verschobenBis }).from(aufgabe).where(eq(aufgabe.id, a.id)).for('update');
 		await tx.update(aufgabe).set({ verschobenBis: null }).where(eq(aufgabe.id, a.id));
 		const [schon] = await tx
 			.select({ id: erledigt.id })
 			.from(erledigt)
-			.where(and(eq(erledigt.aufgabeId, a.id), eq(erledigt.quelle, 'uebersprungen'), gt(erledigt.angelegtAm, DOPPELT)))
+			.where(and(eq(erledigt.aufgabeId, a.id), eq(erledigt.quelle, 'uebersprungen'), gt(erledigt.angelegtAm, EBEN)))
 			.orderBy(desc(erledigt.id))
 			.limit(1);
 		if (schon) return schon;
 		const [neu] = await tx
 			.insert(erledigt)
-			.values({ aufgabeId: a.id, am, quelle: 'uebersprungen', benutzerId: wer.benutzer_id, ueber: wer.ueber ?? null, verschobenBis: a.verschobenBis })
+			.values({ aufgabeId: a.id, am, quelle: 'uebersprungen', benutzerId: wer.benutzer_id, ueber: wer.ueber ?? null, verschobenBis: jetzt?.bis ?? null })
 			.returning({ id: erledigt.id });
 		return neu;
 	});

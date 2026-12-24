@@ -77,8 +77,9 @@ bleiben, wie sie sind. Ein Tag gilt nur von 1900 bis 2199: „20.12.26“ wird i
 Browser zum Jahr 26.
 
 **Vorlauf:** Der Durchgang beginnt mit dem letzten Erledigen der Bezugsaufgabe.
-Einmal erledigt, gilt er bis zu deren nächstem Erledigen. Vorläufe hängen nie
-aneinander.
+Einmal erledigt, gilt er bis zu deren nächstem Erledigen. Lässt jemand sie im Voraus
+aus, beginnt der neue Durchgang an diesem Tag, nicht erst im ausgelassenen Monat. Zieht
+der Frost sie vor, ist auch der Vorlauf früher dran. Vorläufe hängen nie aneinander.
 
 ## Zähler und Läufe ohne Zeitreihen (`lib/server/staende.ts`)
 
@@ -95,8 +96,9 @@ selbst, was es braucht:
   Abgehakt von Hand und Sprung gehören zusammen, wenn der Sprung bis zu sieben
   Tage später kommt oder bis zu zwei Tage vorher war, egal, was zuerst eingetragen ist.
 - Fällt ein Zähler auf einmal auf 0, glaubt Pleje es erst beim zweiten Blick: Beim
-  Neustart einer Integration steht er oft kurz dort. Ein oder zwei Läufe weniger als
-  zuletzt sind kein neuer Zähler, sondern ein alter Stand nach einem Absturz.
+  Neustart einer Integration steht er oft kurz dort. Hakt gerade dann jemand ab, zählt
+  es ab dem Stand davor. Ein oder zwei Läufe weniger als zuletzt sind kein neuer Zähler,
+  sondern ein alter Stand nach einem Absturz.
 
 Schweigt ein Zähler (Home Assistant startet neu, die Maschine ist aus), gilt
 dieser letzte Wert bis zu zwei Wochen weiter. Sonst wäre Fälliges zwischendurch
@@ -154,9 +156,13 @@ Batterie bis zu 14 Tage als voll (`noch_die_alte()`). Wann Home Assistant den St
 bekam, sagt das nicht sicher: Es springt mit jedem Neustart. Deshalb merkt sich Pleje,
 wann ein Gerät zuletzt mehr als 25 % meldete (`batterie_stand.hoch_am`). Kam seit dem
 Wechsel noch nichts Höheres, gilt ein knapper Stand auch dann als der alte, aber nur drei
-Tage lang. Setzt Home Assistant selbst
+Tage lang. Trägt jemand den Wechsel am selben Tag von Hand ein, steht die Uhrzeit fest:
+Was davor gemeldet wurde, ist sicher der alte. Setzt Home Assistant selbst
 ein neues Datum in Battery Notes, übernimmt Pleje es als Wechsel. Bis zu drei Tage auseinander ist es
-derselbe, denn das Gerät meldet sich oft erst am nächsten Morgen. Antwortet Styr dabei
+derselbe, denn das Gerät meldet sich oft erst am nächsten Morgen. Meldet es danach
+wieder einen knappen Stand, war es ein Messfehler: Wer dann wischt, macht aus dem Eintrag
+den eigenen, und die Zellen gehen nur einmal ab. Ein zurückgenommener Wechsel zählt nicht
+mehr, auch wenn sein Datum in Battery Notes stehen bleibt. Antwortet Styr dabei
 nicht, wartet Pleje einen Tag, damit die Zellen noch abgebucht werden. War eine Batterie knapp und
 verstummt das Gerät dann, bleibt sie leer, bis jemand sie wechselt
 (`batterie_stand.ts`): Meist ist sie gerade dann ganz am Ende.
@@ -178,8 +184,9 @@ Läufe abgezogen sind, und schaut alle fünf Minuten nach.
 
 - Was lief, während Pleje oder Home Assistant aus war, kommt beim nächsten Blick
   nach. Schweigt der Zähler drei Tage, steht das in der Liste.
-- Fällt der Zähler, zählt es ab dem neuen Stand. Steigt er um mehr als einen Lauf
-  je Minute (fünf gehen immer), ist er gesprungen, und nichts wird abgezogen.
+- Fällt der Zähler, zählt es ab dem neuen Stand, bei ein oder zwei Läufen weniger
+  bleibt es beim alten. Steigt er um mehr als einen Lauf je Minute (fünf gehen immer),
+  ist er gesprungen, und nichts wird abgezogen. Von 0 aus gehen nie mehr als fünf:
   Sonst leerte ein Zähler, der kurz auf 0 steht, den ganzen Bestand.
 - Wer den Bestand zählt, setzt damit auch den Anfang: Läufe bis dahin stecken
   schon darin. Gezählt wird am Ende eines Laufs. Läuft die Maschine gerade, gehört

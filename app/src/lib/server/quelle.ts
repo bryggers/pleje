@@ -62,7 +62,7 @@ export type Batterie = {
  * ersten gilt noch der gemerkte Wert (staende.ts, material.ts).
  */
 const auf_null = new Set<string>();
-const aus_heiterem_himmel = (vorher: number | null, wert: number | null): vorher is number => wert === 0 && vorher !== null && vorher > 5;
+export const aus_heiterem_himmel = (vorher: number | null, wert: number | null): vorher is number => wert === 0 && vorher !== null && vorher > 5;
 export function kurz_auf_null(wer: string, vorher: number | null, wert: number): boolean {
 	const erstes_mal = aus_heiterem_himmel(vorher, wert) && !auf_null.has(wer);
 	if (erstes_mal) auf_null.add(wer);

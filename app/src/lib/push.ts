@@ -184,22 +184,24 @@ export async function abmelden(): Promise<Zustand> {
 	return 'aus';
 }
 
+/** Hält nie auf: Was der Browser nach zwei Sekunden nicht beantwortet, zählt als `null`. */
+const hoechstens = <T>(p: Promise<T>): Promise<T | null> => Promise.race([p.catch(() => null), new Promise<null>((fertig) => setTimeout(() => fertig(null), 2000))]);
+
 /**
- * Beim Abmelden von Pleje: die Anmeldung im Browser beenden
- * und den Endpunkt zurückgeben, damit der Server seine Zeile löscht.
- * Hält das Abmelden nie auf: Nach zwei Sekunden geht es ohne weiter.
+ * Abmelden von Pleje. Der Server beendet die Sitzung und nimmt dieses Gerät aus
+ * den Mitteilungen. Erst wenn das angekommen ist, endet die Anmeldung auch im
+ * Browser: Sonst wären die Mitteilungen aus, und angemeldet bliebe man trotzdem.
+ *
+ * Nicht als Formular: Lädt die Seite gerade etwas nach, bricht Safari das beim
+ * Wechsel ab, SvelteKit springt auf die alte zurück, und das Abmelden käme nie
+ * an. `false`: Es kam nicht an, alles ist wie vorher.
  */
-export async function geraet_austragen(): Promise<string | null> {
-	if (!push_moeglich()) return null;
-	const versuch = (async () => {
-		const anmeldung = await anmeldung_holen();
-		if (!anmeldung) return null;
-		const endpunkt = anmeldung.endpoint;
-		await anmeldung.unsubscribe().catch(() => false);
-		return endpunkt;
-	})();
-	const zeit = new Promise<null>((fertig) => setTimeout(() => fertig(null), 2000));
-	return Promise.race([versuch, zeit]).catch(() => null);
+export async function vom_konto_abmelden(): Promise<boolean> {
+	const anmeldung = await hoechstens(anmeldung_holen());
+	const koerper = new URLSearchParams({ endpunkt: anmeldung?.endpoint ?? '' });
+	const ab = await fetch(pfad('/abmelden'), { method: 'POST', body: koerper, signal: AbortSignal.timeout(10_000) }).then((r) => r.ok, () => false);
+	if (ab && anmeldung) await hoechstens(anmeldung.unsubscribe());
+	return ab;
 }
 
 /** Was eingeschaltet ist, wie es jetzt aussähe, an die Geräte dieses Benutzers. */

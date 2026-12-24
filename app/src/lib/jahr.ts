@@ -17,6 +17,7 @@ export type JahrAufgabe = {
 		wochentag?: number | null;
 		monate: number[] | null;
 		pvMinKwh: number | null;
+		wetter?: string | null;
 		/** Bei `vorlauf`: Tage vorher. */
 		schwelle: number | null;
 		bezugId: number | null;
@@ -70,7 +71,7 @@ export function termine(a: JahrAufgabe, alle: Map<number, JahrAufgabe>, heute: s
 		// Mit Sonne einmal im Jahr.
 		const zaehlen = f.pvMinKwh != null ? monate.slice(0, 1) : monate;
 		const liste: string[] = [];
-		for (let d = erste; d <= bis && liste.length < 400; d = naechste_saison(d, zaehlen)) liste.push(d);
+		for (let d = erste; d <= bis && liste.length < 400; d = naechste_saison(d, zaehlen, f.wetter)) liste.push(d);
 		return liste;
 	}
 	return [];

@@ -126,7 +126,7 @@ async function schicken(z: Zugang, liste: Alarm[]) {
 		redirect: 'manual',
 		signal: AbortSignal.timeout(8000)
 	});
-	if (!r.ok) throw new Error(`HTTP ${r.status}`);
+	if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { abgelehnt: r.status === 401 || r.status === 403 });
 }
 
 /** Eins nach dem anderen: Sonst überholt ein kurzer Lauf einen langen, und Vink bekommt den alten Stand zuletzt. */
@@ -173,6 +173,8 @@ export async function alarme_zuruecknehmen(z: Zugang | null) {
 			if (offen_bei?.url === z.url && offen_bei.schluessel === z.schluessel) offen_bei = null;
 		} catch (e) {
 			console.warn('Pleje: Vink hat die Rücknahme nicht bekommen:', grund(e));
+			// Der Schlüssel gilt dort nicht mehr, und mit ihm endeten seine Alarme: nicht alle fünf Minuten wieder anklopfen.
+			if ((e as { abgelehnt?: boolean }).abgelehnt && offen_bei?.schluessel === z.schluessel) offen_bei = null;
 		}
 	}
 	geschickt = null;

@@ -43,11 +43,13 @@ export const menge_text = (n: number, p: { name: string; einheit: string | null 
  * Läufe seit dem letzten Blick auf den Zähler. Fällt er, wurde er ersetzt
  * oder zurückgesetzt, und es zählt ab dem neuen Stand. Mehr als einer je
  * Minute (fünf gehen immer) kann nicht sein: Dann ist der Zähler gesprungen,
- * etwa von 0 zurück auf den alten Stand, und verbraucht hat niemand etwas.
+ * etwa von 0 zurück auf den alten Stand, und verbraucht hat niemand etwas. Von
+ * 0 aus gehen auch nach langer Zeit nur fünf: Der alte Stand kommt vielleicht
+ * erst wieder, wenn die Maschine am Morgen angeht.
  */
 export function neue_laeufe(vorher: { wert: number; am: Date }, wert: number, jetzt: Date): number {
 	const n = Math.floor(wert) - Math.floor(vorher.wert);
-	return n > 0 && n <= Math.max(5, (jetzt.getTime() - vorher.am.getTime()) / 60_000) ? n : 0;
+	return n > 0 && n <= Math.max(5, vorher.wert === 0 ? 0 : (jetzt.getTime() - vorher.am.getTime()) / 60_000) ? n : 0;
 }
 
 /** So lange darf ein Zähler schweigen (Gerät aus, HA weg), bis die Liste es sagt. */

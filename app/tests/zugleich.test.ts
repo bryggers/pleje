@@ -245,7 +245,7 @@ describe('Batteriewechsel nacheinander', () => {
 		const select = db.select.bind(db);
 		let kaputt = true;
 		const spion = vi.spyOn(db, 'select').mockImplementation(((f: Record<string, unknown> | undefined) => {
-			if (kaputt && f && 'id' in f && Object.keys(f).length === 1) {
+			if (kaputt && f && 'styrBuchung' in f) {
 				kaputt = false;
 				throw new Error('Verbindung weg');
 			}
