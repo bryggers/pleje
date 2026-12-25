@@ -46,7 +46,7 @@ export async function passwort_pruefen(passwort: string, hash: string): Promise<
 
 /** Was an einem neuen Passwort nicht passt, sonst `null`. */
 export function passwort_mangel(passwort: string): string | null {
-	if (passwort.length < MINDESTLAENGE) return `Das Passwort braucht mindestens ${MINDESTLAENGE} Zeichen.`;
+	if (passwort.length < MINDESTLAENGE) return `Das Passwort braucht mindestens ${MINDESTLAENGE}\u00a0Zeichen.`;
 	if (passwort.length > HOECHSTLAENGE) return 'Das Passwort ist zu lang.';
 	return null;
 }
@@ -155,11 +155,11 @@ async function gebremst(
 export const eigenes_passwort_pruefen = (name: string, passwort: string, hash: string, jetzt = Date.now()) =>
 	gebremst(k_eigenes(name), null, jetzt, () => passwort_pruefen(passwort.slice(0, HOECHSTLAENGE), hash));
 
-/** "einer Minute", "15 Minuten", "2 Stunden" – für „Bitte in … noch einmal versuchen“. */
+/** "einer Minute", "15 Minuten", "2 Stunden" – für „Bitte in … erneut versuchen“. */
 export function wartezeit_text(ms: number): string {
 	const min = Math.ceil(ms / 60_000);
-	if (min < 90) return min === 1 ? 'einer Minute' : `${min} Minuten`;
-	return `${Math.round(min / 60)} Stunden`;
+	if (min < 90) return min === 1 ? 'einer Minute' : `${min}\u00a0Minuten`;
+	return `${Math.round(min / 60)}\u00a0Stunden`;
 }
 
 export type AnmeldeErgebnis =
@@ -202,7 +202,7 @@ export async function lokal_anmelden(
 /** Benutzernamen lokaler Konten: Buchstaben, Ziffern, Punkt, Strich. */
 export function benutzername_mangel(name: string): string | null {
 	if (!/^[\p{L}\p{N}._-]{2,40}$/u.test(name)) {
-		return 'Der Benutzername braucht 2 bis 40 Zeichen: Buchstaben, Ziffern, Punkt, Binde- oder Unterstrich.';
+		return 'Der Benutzername braucht 2 bis 40\u00a0Zeichen: Buchstaben, Ziffern, Punkt, Binde- oder Unterstrich.';
 	}
 	return null;
 }

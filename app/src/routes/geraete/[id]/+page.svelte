@@ -23,6 +23,7 @@
 	import { art } from '#lib/arten';
 	import { datum_lesbar, heute, monat_lesbar } from '#lib/faellig';
 	import { euro } from '#lib/geld';
+	import { fest } from '#lib/umbruch';
 	import { EIN_SATZ } from '#lib/vorlesen';
 
 	let { data } = $props();
@@ -75,12 +76,12 @@
 		<ArtSymbol schluessel={data.geraet.art} groesse={56} />
 		<div>
 			<h1>{data.geraet.name}</h1>
-			<p class="unter">{[...new Set([art(data.geraet.art).name, data.raum].filter(Boolean))].join(' · ')}</p>
+			<p class="unter">{[...new Set([art(data.geraet.art).name, data.raum].filter(Boolean))].join('\u00a0· ')}</p>
 		</div>
 	</header>
 
 	{#if data.geraet.notiz}
-		<p class="notiz">{data.geraet.notiz}</p>
+		<p class="notiz">{fest(data.geraet.notiz)}</p>
 	{/if}
 
 	<section class="gruppe" aria-label="Pflege">
@@ -104,7 +105,7 @@
 			<ul class="liste plus">
 				{#each dran as a (a.id)}
 					{@const laeuft = aufgabe_stand(a.id) !== undefined}
-					<li><button type="button" class="zeile knopf abhaken" class:laeuft aria-busy={laeuft ? 'true' : undefined} use:spuerbar onclick={() => void abhaken(a.id, () => schnell_erledigen(a))}>„{a.titel}“ erledigt{#if laeuft}<Kringel />{/if}</button></li>
+					<li><button type="button" class="zeile knopf abhaken" class:laeuft aria-busy={laeuft ? 'true' : undefined} use:spuerbar onclick={() => void abhaken(a.id, () => schnell_erledigen(a))}>„{fest(a.titel)}“ erledigt{#if laeuft}<Kringel />{/if}</button></li>
 				{/each}
 			</ul>
 		{/if}
@@ -160,10 +161,10 @@
 					<li>
 						<div class="zeile" {...EIN_SATZ}>
 							<div class="inhalt">
-								<div class="haupt">{e.titel}</div>
+								<div class="haupt">{fest(e.titel)}</div>
 								<div class="neben">
-									{[(e.mal ?? 1) > 1 ? `${e.mal}-mal im ${monat_lesbar(e.am, heute())}` : null, e.wer, e.quelle === 'ha' ? 'aus Home Assistant' : null, e.quelle === 'uebersprungen' ? 'Übersprungen' : null, e.kosten_cent ? euro(e.kosten_cent) : null].filter(Boolean).join(' · ')}
-									{#if e.notiz}<span class="block">{e.notiz}</span>{/if}
+									{[(e.mal ?? 1) > 1 ? `${e.mal}-mal im ${monat_lesbar(e.am, heute())}` : null, e.wer, e.quelle === 'ha' ? 'aus Home Assistant' : null, e.quelle === 'uebersprungen' ? 'Übersprungen' : null, e.kosten_cent ? euro(e.kosten_cent) : null].filter(Boolean).join('\u00a0· ')}
+									{#if e.notiz}<span class="block">{fest(e.notiz)}</span>{/if}
 								</div>
 							</div>
 							<span class="wert klein">{datum_lesbar(e.am, heute())}</span>

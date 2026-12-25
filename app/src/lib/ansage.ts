@@ -4,7 +4,7 @@
  * Für alles, was neu ins Bild kommt: WebKit liest einen Statusbereich nur vor, wenn er schon
  * da war, bevor sich sein Text ändert, und denselben Text kein zweites Mal. `{#if …}<p
  * role="status">` bleibt deshalb stumm, nur `role="alert"` spricht beim Erscheinen. Ändert sich
- * bloß das Wort in einem Knopf, der stehen bleibt („Entfernen“ wird „Wirklich entfernen?“),
+ * bloß das Wort in einem Knopf, der stehen bleibt („Gerät löschen“ wird „Wirklich löschen?“),
  * genügt `aria-live="polite"` am Knopf.
  *
  * Kommt auch durch, solange ein Blatt offen ist. Weiß nichts von der App darum herum.
@@ -18,10 +18,13 @@ type Ansagend = Document & { ariaNotify?: (text: string) => void };
  * neue Zeile und schnitte sie ab. Und kürzer geleert, hält WebKit im festen Platz den neuen Text für den alten.
  */
 const PAUSE_MS = 120;
-/** So oft wartet sie noch einmal, falls ein Blatt gerade zugeht: Danach springt der Fokus auf die Seite. */
+/** So oft wartet sie noch einmal, falls der Fokus gleich springt. */
 const GEDULD = 10;
 /** Danach ist der feste Platz wieder leer, sonst fände VoiceOver ihn beim Blättern als eigene Zeile. */
 const STEHT_MS = 5000;
+
+/** Ein Blatt geht gerade zu, oder die Zeile, auf der er liegt, ist noch unterwegs und geht vielleicht. */
+const springt_gleich = () => document.querySelector('dialog[open] > [inert]') || document.activeElement?.closest('[aria-busy="true"]');
 
 let wartend: string[] = [];
 let leeren: ReturnType<typeof setTimeout> | undefined;
@@ -39,7 +42,7 @@ export function ansagen(text: string): void {
 }
 
 function sagen(geduld: number) {
-	if (geduld && document.querySelector('dialog[open] > [inert]')) return void setTimeout(sagen, PAUSE_MS, geduld - 1);
+	if (geduld && springt_gleich()) return void setTimeout(sagen, PAUSE_MS, geduld - 1);
 	const text = wartend.join(' ');
 	wartend = [];
 	const d = document as Ansagend;

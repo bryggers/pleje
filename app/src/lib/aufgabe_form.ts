@@ -69,7 +69,7 @@ export function aufgabe_aus_form(form: FormData, heute: string, bisher: string |
 	if (art === 'intervall') {
 		const wert = ganz(lies('wert'), 1, 999);
 		const einheit = lies('einheit') as Einheit;
-		if (wert === null || !EINHEITEN.includes(einheit)) return 'Bitte einen Abstand angeben, etwa 3 Monate.';
+		if (wert === null || !EINHEITEN.includes(einheit)) return 'Bitte einen Abstand angeben, etwa 3\u00a0Monate.';
 		const zuletzt = tag('zuletzt');
 		if (zuletzt === undefined) return 'Das Datum stimmt nicht.';
 		return { ...LEER, art, intervallWert: wert, intervallEinheit: einheit, startAm: zuletzt, wochentag: einheit === 'wochen' ? ganz(lies('wochentag'), 1, 7) : null };

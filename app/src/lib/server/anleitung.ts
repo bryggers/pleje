@@ -52,7 +52,7 @@ export async function foto_neu_aktion({ request }: RequestEvent) {
 	const daten = new Uint8Array(await datei.arrayBuffer());
 	if (!ist_jpeg(daten)) return falsch('Das ist kein Foto.');
 	const [{ n }] = await db.select({ n: count() }).from(aufgabeFoto).where(eq(aufgabeFoto.aufgabeId, id));
-	if (n >= FOTOS_MAX) return falsch(`Höchstens ${FOTOS_MAX} Fotos.`);
+	if (n >= FOTOS_MAX) return falsch(`Höchstens ${FOTOS_MAX}\u00a0Fotos.`);
 	await db.insert(aufgabeFoto).values({ aufgabeId: id, daten });
 	return { ok: true };
 }

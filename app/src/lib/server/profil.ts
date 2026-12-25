@@ -17,7 +17,7 @@ export async function passwort_aendern(b: Benutzer, alt: string, neu: string, ei
 	if (!frisch?.hash) throw new EingabeFehler('Dieses Konto meldet sich nicht mit Passwort an.');
 	const r = await eigenes_passwort_pruefen(b.benutzername, alt, frisch.hash);
 	if (!r.ok) {
-		throw new EingabeFehler(r.warten_ms > 0 ? `Zu viele Fehlversuche. Bitte in ${wartezeit_text(r.warten_ms)} noch einmal versuchen.` : 'Das bisherige Passwort stimmt nicht.');
+		throw new EingabeFehler(r.warten_ms > 0 ? `Zu viele Fehlversuche. Bitte in ${wartezeit_text(r.warten_ms)} erneut versuchen.` : 'Das bisherige Passwort stimmt nicht.');
 	}
 	const mangel = passwort_mangel(neu);
 	if (mangel) throw new EingabeFehler(mangel);

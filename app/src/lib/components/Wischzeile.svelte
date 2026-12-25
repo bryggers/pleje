@@ -68,13 +68,16 @@
 		children,
 		links = null,
 		rechts = null,
-		rechts_davor = null
+		rechts_davor = null,
+		doppelt = false
 	}: {
 		children: Snippet;
 		links?: Wischaktion | null;
 		rechts?: Wischaktion | null;
 		/** Zweiter Knopf links neben `rechts`; Durchwischen löst weiter `rechts` aus. */
 		rechts_davor?: Wischaktion | null;
+		/** Dasselbe tut schon ein Knopf, der in der Zeile steht. Dann sind die hier nur für den Finger: VoiceOver und Tab fänden sonst jeden zweimal. */
+		doppelt?: boolean;
 	} = $props();
 
 	/**
@@ -337,7 +340,9 @@
 		class:eigen={Boolean(a.farbe)}
 		style:--aktion-farbe={a.farbe}
 		aria-label={a.vorlesen ?? a.beschriftung}
+		tabindex={doppelt ? -1 : undefined}
 		use:spuerbar
+		onmousedown={(e) => doppelt && e.preventDefault()}
 		onclick={() => gesperrt || void ausloesen(a)}
 		onfocus={() => fokus_am_knopf(seite)}
 		onblur={fokus_weg}
@@ -360,11 +365,11 @@
 
 	<!-- Nach dem Inhalt: So hört man erst, worum es geht, und dann, was sich damit tun lässt. Was oben liegt, regelt `z-index`. -->
 	{#if links}
-		<div class="flaeche links" bind:this={flaeche_links}>{@render knopf(links, 'links')}</div>
+		<div class="flaeche links" aria-hidden={doppelt ? 'true' : undefined} bind:this={flaeche_links}>{@render knopf(links, 'links')}</div>
 	{/if}
 
 	{#if rechts}
-		<div class="flaeche rechts" class:zwei={Boolean(rechts_davor)} bind:this={flaeche_rechts}>
+		<div class="flaeche rechts" class:zwei={Boolean(rechts_davor)} aria-hidden={doppelt ? 'true' : undefined} bind:this={flaeche_rechts}>
 			{#if rechts_davor}{@render knopf(rechts_davor, 'rechts')}{/if}
 			{@render knopf(rechts, 'rechts')}
 		</div>

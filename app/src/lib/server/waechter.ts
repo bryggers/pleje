@@ -6,6 +6,7 @@
  * zuerst nur, was ist: Dass etwas schon fällig war, ist keine Neuigkeit.
  */
 import { STAND_RANG, type Stand } from '#lib/faellig';
+import { schlicht } from '#lib/umbruch';
 import { geaendert, melden } from './ereignisse';
 import { aufgaben_mit_stand, type AufgabeMitStand } from './pflege';
 
@@ -46,7 +47,7 @@ export async function faellige_melden(lesen: () => Promise<AufgabeMitStand[]> = 
 					stand: a.faellig.stand,
 					wichtig: a.wichtig,
 					faellig_am: a.faellig.faellig_am,
-					text: a.faellig.rechts
+					text: schlicht(a.faellig.rechts)
 				}
 			});
 		}

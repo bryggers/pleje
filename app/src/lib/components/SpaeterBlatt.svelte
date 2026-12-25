@@ -8,6 +8,7 @@
 	import { datum_lesbar, heute, plus, type Faelligkeit } from '#lib/faellig';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { auslassbar } from '#lib/aufgabe_form';
+	import { fest } from '#lib/umbruch';
 
 	let {
 		aufgabe,
@@ -64,9 +65,9 @@
 	{/snippet}
 
 	{#if aufgabe}
-		<p class="blatt-fussnote worum">{aufgabe.titel} · {aufgabe.geraet.name}</p>
+		<p class="blatt-fussnote worum">{fest(aufgabe.titel)}&nbsp;· {aufgabe.geraet.name}</p>
 		<div class="blatt-karte" class:laeuft={sendet} inert={sendet}>
-			{#each [['In 1 Woche', plus(tag, 1, 'wochen')], ['In 1 Monat', plus(tag, 1, 'monate')]] as [text, bis] (text)}
+			{#each [['In 1\u00a0Woche', plus(tag, 1, 'wochen')], ['In 1\u00a0Monat', plus(tag, 1, 'monate')]] as [text, bis] (text)}
 				<button type="button" class="blatt-zeile knopfzeile" onclick={() => auf(bis)}>
 					<span>{text}</span><span class="neben">{datum_lesbar(bis, tag)}</span>
 				</button>

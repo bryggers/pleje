@@ -5,6 +5,7 @@
  * lib/server/material.ts. Batterien laufen nicht hierüber, die zählt Styr.
  */
 import { einheit_text, type Faelligkeit } from './faellig.ts';
+import { schlicht } from './umbruch.ts';
 
 export type Material = {
 	id: number;
@@ -34,10 +35,10 @@ export const gleicher_name = (a: string, b: string) => name_glatt(a).toLocaleLow
 
 /** „3 da“, mit Einheit „3 Tassen“. */
 export const bestand_text = (bestand: number | null, einheit: string | null = null) =>
-	bestand === null ? 'Bestand nicht gezählt' : einheit ? `${bestand} ${einheit_text(bestand, einheit)}` : bestand === 0 ? 'keins da' : `${bestand} da`;
+	bestand === null ? 'Bestand nicht gezählt' : einheit ? `${bestand}\u00a0${einheit_text(bestand, einheit)}` : bestand === 0 ? 'keins da' : `${bestand}\u00a0da`;
 
 /** „3 × Filter G4“, mit Einheit „45 Tassen Kaffee“. */
-export const menge_text = (n: number, p: { name: string; einheit: string | null }) => (p.einheit ? `${n} ${einheit_text(n, p.einheit)} ${p.name}` : `${n} × ${p.name}`);
+export const menge_text = (n: number, p: { name: string; einheit: string | null }) => (p.einheit ? `${n}\u00a0${einheit_text(n, p.einheit)} ${p.name}` : `${n}\u00a0× ${p.name}`);
 
 /**
  * Läufe seit dem letzten Blick auf den Zähler. Fällt er, wurde er ersetzt
@@ -129,7 +130,7 @@ export const auf_vorrat = (m: Pick<Lager, 'zaehler' | 'erinnern_ab'>) => !!m.zae
 export function erinnern_text(ab: string, einheit = ''): string {
 	if (!/^\s*\d+\s*$/.test(ab)) return '';
 	const n = Number(ab);
-	const e = einheit.trim() && ` ${einheit_text(n, einheit.trim())}`;
+	const e = einheit.trim() && `\u00a0${einheit_text(n, einheit.trim())}`;
 	return `${n === 0 ? `Ist ${e ? 'nichts' : 'keins'} mehr` : n === 1 ? `Ist nur noch 1${e}` : `Sind nur noch ${n}${e}`} da, erinnert Pleje ans Nachkaufen.`;
 }
 
@@ -219,5 +220,5 @@ export type Knapp = Pick<Posten, 'name' | 'bestand' | 'knapp' | 'auf_der_liste'>
 export function geht_zur_neige(posten: Knapp[]): string {
 	const rest = (p: Knapp) => (!p.bestand ? (p.einheit ? 'nichts mehr' : 'keine mehr') : `noch ${p.einheit ? bestand_text(p.bestand, p.einheit) : p.bestand}`);
 	const teile = posten.filter((p) => p.knapp && !p.auf_der_liste).map((p) => `${p.name} (${rest(p)})`);
-	return teile.length ? `Geht zur Neige: ${teile.join(', ')}` : '';
+	return teile.length ? schlicht(`Geht zur Neige: ${teile.join(', ')}`) : '';
 }

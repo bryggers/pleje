@@ -27,7 +27,7 @@ export function einzeln() {
 
 let gefragt_um = 0;
 
-/** Beim ersten Tipp auf etwas, das erst nachfragt („Wirklich entfernen?“). Liefert `true`, für `sicher = nachfragen()`. */
+/** Beim ersten Tipp auf etwas, das erst nachfragt („Wirklich löschen?“). Liefert `true`, für `sicher = nachfragen()`. */
 export function nachfragen(): true {
 	gefragt_um = Date.now();
 	return true;

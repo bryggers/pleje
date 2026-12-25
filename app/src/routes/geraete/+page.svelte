@@ -7,6 +7,7 @@
 	import { afterNavigate, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import Seite from '#lib/components/Seite.svelte';
+	import Leer from '#lib/components/Leer.svelte';
 	import Symbol from '#lib/components/Symbol.svelte';
 	import ArtSymbol from '#lib/components/ArtSymbol.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
@@ -14,6 +15,7 @@
 	import Gruppenkopf from '#lib/components/Gruppenkopf.svelte';
 	import { suchfeld } from '#lib/eingabe';
 	import { pfad } from '#lib/pfad';
+	import { fest } from '#lib/umbruch';
 
 	let { data } = $props();
 	// `?neu` kommt von „Eigenes Gerät anlegen“ auf der Startseite.
@@ -72,9 +74,9 @@
 	</search>
 
 	{#if suche && treffer === 0}
-		<p class="leer">Kein Gerät passt zu „{suche}“.</p>
+		<Leer symbol="suche" titel="Keine Treffer" text="Kein Gerät passt zu „{suche}“." />
 	{:else if alle === 0}
-		<p class="leer">Noch keine Geräte. Oben mit ＋ anlegen oder aus den Vorlagen wählen.</p>
+		<Leer symbol="geraete" titel="Noch keine Geräte" text="Oben mit ＋ anlegen oder aus den Vorlagen wählen." />
 	{/if}
 
 	<!-- Nach Stelle, nicht nach Name: Legen zwei zugleich „Keller“ an, gibt es ihn doppelt, und die Seite bräche ab. -->
@@ -89,7 +91,7 @@
 							<div class="inhalt">
 								<div class="haupt">{x.name}</div>
 								<div class="neben">
-									{#if x.naechste}{x.naechste.titel} · {x.naechste.faellig.rechts}{:else}Keine Aufgaben{/if}
+									{#if x.naechste}{fest(x.naechste.titel)}&nbsp;· {x.naechste.faellig.rechts}{:else}Keine Aufgaben{/if}
 								</div>
 							</div>
 							{#if x.faellig > 0}
@@ -129,12 +131,6 @@
 		background: none;
 		color: var(--akzent);
 		cursor: pointer;
-	}
-
-	.leer {
-		color: var(--text-zweit);
-		text-align: center;
-		padding: var(--raum-5) var(--raum-4);
 	}
 
 	.zahl {

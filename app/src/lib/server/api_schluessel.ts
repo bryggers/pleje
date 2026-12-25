@@ -49,7 +49,7 @@ export async function schluessel_anlegen(
 	tx: Tx = db
 ) {
 	const name = o.name.replace(/\s+/g, ' ').trim();
-	if (!name || name.length > 60) throw new EingabeFehler('Bitte einen Namen mit höchstens 60 Zeichen angeben.');
+	if (!name || name.length > 60) throw new EingabeFehler('Bitte einen Namen mit höchstens 60\u00a0Zeichen angeben.');
 	if (!o.fuer && (await tx.$count(apiSchluessel)) >= HOECHSTENS) {
 		throw new EingabeFehler(`Mehr als ${HOECHSTENS} Schlüssel gehen nicht. Bitte erst einen widerrufen.`);
 	}

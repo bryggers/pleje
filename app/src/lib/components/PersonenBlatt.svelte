@@ -6,7 +6,7 @@
 	 */
 	import Formblatt from './Formblatt.svelte';
 	import { aktion, kam_an } from '#lib/aktion';
-	import { kopierer } from '#lib/kopieren.svelte';
+	import { kopieren } from '#lib/kopieren';
 	import { ansagen } from '#lib/ansage';
 	import { gelesen, nachfragen } from '#lib/tippen';
 	import { EIN_SATZ } from '#lib/vorlesen';
@@ -23,7 +23,6 @@
 	let fehler = $state<string | null>(null);
 	let sicher = $state<string | null>(null);
 	let sendet = $state(false);
-	const ablage = kopierer();
 
 	let war_offen = false;
 	$effect(() => {
@@ -59,7 +58,7 @@
 		});
 	const passwort = (id: string) =>
 		tun<{ adresse: string; bis: string; name: string }>('person_passwort', { id }, (d) => {
-			link = { titel: `Neues Passwort für ${d.name}`, adresse: d.adresse, text: `Gilt einmal und bis ${uhr.format(new Date(d.bis))} Uhr. Danach ist ${d.name} auf allen Geräten abgemeldet.` };
+			link = { titel: `Neues Passwort für ${d.name}`, adresse: d.adresse, text: `Gilt einmal und bis ${uhr.format(new Date(d.bis))}\u00a0Uhr. Danach ist ${d.name} auf allen Geräten abgemeldet.` };
 		});
 
 	/** Was mit der Person noch endet, damit nichts überraschend stehen bleibt: ihre Schlüssel und Verbindungen, die sie eingerichtet hat. */
@@ -86,9 +85,9 @@
 	}
 </script>
 
-<Formblatt {offen} titel="Personen" {onschliessen}>
-	{#snippet links()}
-		<button type="button" class="kopfknopf" onclick={onschliessen}>Fertig</button>
+<Formblatt {offen} titel="Personen" klein {onschliessen}>
+	{#snippet rechts()}
+		<button type="button" class="kopfknopf fett" onclick={onschliessen}>Fertig</button>
 	{/snippet}
 
 	{#if fehler}<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>{/if}
@@ -96,7 +95,7 @@
 		<h3 class="blatt-kopf">{link.titel}</h3>
 		<div class="blatt-karte">
 			<p class="blatt-zeile adresse">{link.adresse}</p>
-			<button type="button" class="blatt-knopfzeile" onclick={() => void ablage.kopieren(link!.adresse)} aria-live="polite">{ablage.gerade ? 'Kopiert' : 'Link kopieren'}</button>
+			<button type="button" class="blatt-knopfzeile" onclick={() => void kopieren(link!.adresse, 'Link')}>Link kopieren</button>
 		</div>
 		<p class="blatt-fussnote">{link.text}</p>
 	{/if}
@@ -107,7 +106,7 @@
 			<div class="blatt-zeile">
 				<span class="wer" {...EIN_SATZ}>
 					<span>{p.anzeigename}{p.id === daten.ich.id ? ' (du)' : ''}</span>
-					<span class="klein">{[p.benutzername, p.art].filter(Boolean).join(' · ')}</span>
+					<span class="klein">{[p.benutzername, p.art].filter(Boolean).join('\u00a0· ')}</span>
 				</span>
 				{#if p.id !== daten.ich.id}
 					<span class="knoepfe">

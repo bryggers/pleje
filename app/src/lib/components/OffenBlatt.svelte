@@ -16,6 +16,7 @@
 	import { spuerbar } from '#lib/haptik';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { rueckgaengig } from '#lib/rueckgaengig';
+	import { fest } from '#lib/umbruch';
 
 	let {
 		aufgaben,
@@ -96,7 +97,7 @@
 		await laden();
 		if (getan.length === 1) return erledigt_melden(getan[0].titel, getan[0].d);
 		hinweis_zeigen({
-			text: `${getan.length} Aufgaben erledigt.`,
+			text: `${getan.length}\u00a0Aufgaben erledigt.`,
 			rueckgaengig: rueckgaengig(...getan.map((g) => erledigt_zurueck(g.d)))
 		});
 	}
@@ -119,8 +120,8 @@
 				<button type="button" role="checkbox" use:spuerbar aria-checked={fertig} class:fertig onclick={() => void tippen(a.id)}>
 					<span class="kreis" aria-hidden="true"><Symbol name="haken" groesse="16px" /></span>
 					<span class="text">
-						<span class="titel">{a.titel}</span>
-						<span class="neben">{fertig ? wieder(abgehakt[a.id]) : `${a.geraet.name} · ${a.faellig.rhythmus}`}</span>
+						<span class="titel">{fest(a.titel)}</span>
+						<span class="neben">{fertig ? wieder(abgehakt[a.id]) : `${a.geraet.name}\u00a0· ${a.faellig.rhythmus}`}</span>
 					</span>
 					{#if !fertig}<span class="wann {a.faellig.stand}">{a.faellig.rechts}</span>{/if}
 				</button>
@@ -135,6 +136,12 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
+		--trenner-links: 56px;
+	}
+
+	li:has(> button:active)::before,
+	li:has(> button:active) + li::before {
+		border-color: transparent;
 	}
 
 	button[role='checkbox'] {

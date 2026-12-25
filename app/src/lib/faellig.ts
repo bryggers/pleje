@@ -83,7 +83,7 @@ export type Faelligkeit = {
 	faellig_am: string | null;
 	/** Tage bis dahin, negativ = überfällig. */
 	tage: number | null;
-	/** Kurz für rechts in der Zeile: „seit 6 Tagen“, „Mi“, „noch 34 Getränke“. */
+	/** Kurz für rechts in der Zeile: „seit 6 Tagen“, „Mi“, „noch 34 Getränke“. Mit geschützten Leerzeichen, nach außen nur über `schlicht()` (lib/umbruch.ts), wie auch `rhythmus` und `danach`. */
 	rechts: string;
 	/** Der Rhythmus für die Unterzeile: „alle 6 Monate“, „im Oktober“. */
 	rhythmus: string;
@@ -206,13 +206,13 @@ export function tag_des_auslassens(erster: string, h: string): string {
 export function rhythmus_intervall(wert: number, einheit: Einheit, wochentag?: number | null): string {
 	if (einheit === 'wochen' && wochentag) {
 		const am = `${WOCHENTAGE_WAHL[wochentag - 1].toLowerCase()}s`;
-		return wert === 1 ? am : `alle ${wert} Wochen ${am}`;
+		return wert === 1 ? am : `alle ${wert}\u00a0Wochen ${am}`;
 	}
 	if (wert === 1) return { tage: 'täglich', wochen: 'wöchentlich', monate: 'monatlich', jahre: 'jährlich' }[einheit];
 	if (einheit === 'monate' && wert === 3) return 'vierteljährlich';
 	if (einheit === 'monate' && wert === 6) return 'halbjährlich';
 	const namen = { tage: 'Tage', wochen: 'Wochen', monate: 'Monate', jahre: 'Jahre' };
-	return `alle ${wert} ${namen[einheit]}`;
+	return `alle ${wert}\u00a0${namen[einheit]}`;
 }
 
 export function rhythmus_saison(monate: number[]): string {
@@ -224,7 +224,7 @@ export function rhythmus_saison(monate: number[]): string {
 export function datum_lesbar(d: string, bezug: string): string {
 	const t = tag(d);
 	const jahr = t.getUTCFullYear() === tag(bezug).getUTCFullYear() ? '' : ` ${t.getUTCFullYear()}`;
-	return `${t.getUTCDate()}. ${MONATE[t.getUTCMonth()]}${jahr}`;
+	return `${t.getUTCDate()}.\u00a0${MONATE[t.getUTCMonth()]}${jahr}`;
 }
 
 /** Monat eines Tages: „Dezember“, in einem anderen Jahr „Dezember 2025“. */
@@ -234,12 +234,12 @@ export function monat_lesbar(d: string, bezug: string): string {
 
 /** Rechts in der Zeile, nach Tagen bis zur Fälligkeit. */
 export function rechts_nach_tagen(t: number, faellig_am: string, bezug: string): string {
-	if (t < -1) return `seit ${-t} Tagen`;
+	if (t < -1) return `seit ${-t}\u00a0Tagen`;
 	if (t === -1) return 'seit gestern';
 	if (t === 0) return 'heute';
 	if (t === 1) return 'morgen';
 	if (t < 7) return WOCHENTAGE[tag(faellig_am).getUTCDay()];
-	if (t <= 30) return `in ${t} Tagen`;
+	if (t <= 30) return `in ${t}\u00a0Tagen`;
 	return datum_lesbar(faellig_am, bezug);
 }
 
@@ -266,6 +266,9 @@ function zahl(n: number): string {
 /** Einzahl der Einheiten, die Zähler zeigen („noch 1 Getränk“). */
 const EINZAHL: Record<string, string> = { Läufe: 'Lauf', Getränke: 'Getränk', Updates: 'Update', Tassen: 'Tasse', Waschladungen: 'Waschladung', Stunden: 'Stunde', Seiten: 'Seite' };
 export const einheit_text = (n: number, einheit: string) => (n === 1 ? (EINZAHL[einheit] ?? einheit) : einheit);
+
+/** Rhythmus einer Aufgabe nach einem Wert aus Home Assistant. An der Schnittstelle heißt er anders (server/api_v1.ts). */
+export const NACH_NUTZUNG = 'nach Nutzung';
 
 /** So lange überstimmt ein Erledigen von Hand einen Zählerstand, der noch nicht nachgezogen hat. */
 export const ERLEDIGT_GILT_TAGE = 2;
@@ -397,11 +400,12 @@ function nach_regel(
 	}
 
 	if (a.art === 'zaehler') {
-		const rhythmus = 'Zähler aus HA';
-		if (messung === null || a.schwelle == null) return unbekannt(rhythmus);
+		const rhythmus = NACH_NUTZUNG;
+		const danach = 'Danach wieder nach Nutzung.';
+		if (messung === null || a.schwelle == null) return { ...unbekannt(rhythmus), danach };
 		const ab = a.richtung !== 'auf';
 		const gezeigt = ab ? Math.max(messung - a.schwelle, 0) : messung;
-		const e = a.einheit ? ` ${einheit_text(gezeigt, a.einheit)}` : '';
+		const e = a.einheit ? `\u00a0${einheit_text(gezeigt, a.einheit)}` : '';
 		const erreicht = ab ? messung <= a.schwelle : messung >= a.schwelle;
 		const vorab = a.vorwarnung != null && (ab ? messung <= a.vorwarnung : messung >= a.vorwarnung);
 		const rechts = ab ? `noch ${zahl(Math.max(messung - a.schwelle, 0))}${e}` : `${zahl(messung)}${e}`;
@@ -409,14 +413,15 @@ function nach_regel(
 		// Kaffeemaschine zählt erst nach dem nächsten Bezug neu): zwei Tage
 		// lang gilt das Erledigen.
 		if ((erreicht || vorab) && letzte && tage_zwischen(letzte, h) <= ERLEDIGT_GILT_TAGE) {
-			return { stand: 'spaeter', faellig_am: null, tage: null, rechts: 'erledigt', rhythmus };
+			return { stand: 'spaeter', faellig_am: null, tage: null, rechts: 'erledigt', rhythmus, danach };
 		}
 		return {
 			stand: erreicht ? 'ueberfaellig' : vorab ? 'woche' : 'spaeter',
 			faellig_am: null,
 			tage: null,
 			rechts: erreicht && ab ? 'jetzt' : rechts,
-			rhythmus
+			rhythmus,
+			danach
 		};
 	}
 
@@ -424,19 +429,19 @@ function nach_regel(
 		// Läufe eines Geräts oder Betriebsstunden (`einheit`: „Std.“) seit dem letzten Erledigen.
 		const n = a.schwelle ?? 0;
 		const e = a.einheit ?? 'Läufe';
-		const rhythmus = `alle ${zahl(n)} ${e}`;
+		const rhythmus = `alle ${zahl(n)}\u00a0${e}`;
 		if (messung === null || !n) return unbekannt(rhythmus);
 		const rest = n - messung;
 		const stand: Stand = rest <= 0 ? 'ueberfaellig' : rest <= n * 0.2 ? 'woche' : rest <= n * 0.5 ? 'bald' : 'spaeter';
-		const rechts = rest === 0 ? 'jetzt' : rest < 0 ? `${zahl(-rest)} ${einheit_text(-rest, e)} drüber` : `noch ${zahl(rest)} ${einheit_text(rest, e)}`;
+		const rechts = rest === 0 ? 'jetzt' : rest < 0 ? `${zahl(-rest)}\u00a0${einheit_text(-rest, e)} drüber` : `noch ${zahl(rest)}\u00a0${einheit_text(rest, e)}`;
 		return { stand, faellig_am: null, tage: null, rechts, rhythmus };
 	}
 
 	if (a.art === 'vorlauf') {
 		const n = a.vorlaufTage ?? VORLAUF_TAGE;
 		const b = a.bezug;
-		const rhythmus = b ? `${n} ${n === 1 ? 'Tag' : 'Tage'} vor „${b.titel}“` : 'ohne Bezug';
-		const danach = b ? `Danach wieder ${n} ${n === 1 ? 'Tag' : 'Tage'} vor dem nächsten „${b.titel}“.` : undefined;
+		const rhythmus = b ? `${n}\u00a0${n === 1 ? 'Tag' : 'Tage'} vor „${b.titel}“` : 'ohne Bezug';
+		const danach = b ? `Danach wieder ${n}\u00a0${n === 1 ? 'Tag' : 'Tage'} vor dem nächsten „${b.titel}“.` : undefined;
 		if (!b || !b.faellig_am) return { ...unbekannt(rhythmus), danach };
 		// Seit dem letzten Erledigen der Bezugsaufgabe schon erledigt: für diesen Durchgang erledigt.
 		if (letzte && letzte > b.seit) return { stand: 'spaeter', faellig_am: null, tage: null, rechts: 'erledigt', rhythmus, danach };
@@ -456,7 +461,7 @@ function nach_regel(
  */
 function sonne(a: AufgabeRegel, letzte: string | null, h: string): Faelligkeit {
 	const ab = Math.min(...(a.monate?.length ? a.monate : [6]));
-	const rhythmus = `im Sommer ab ${a.pvMinKwh} kWh PV`;
+	const rhythmus = `im Sommer ab ${a.pvMinKwh}\u00a0kWh PV`;
 	const danach = 'Danach wieder im nächsten Sommer.';
 	const jahr = tag(h).getUTCFullYear();
 	const monat = tag(h).getUTCMonth() + 1;

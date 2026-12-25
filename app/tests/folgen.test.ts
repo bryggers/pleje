@@ -101,7 +101,7 @@ describe('Der Zähler steht kurz auf 0', () => {
 		await abhaken(a.id);
 		setzen('532');
 		await staende_nachziehen();
-		expect((await lies(a.id)).rechts).toBe('noch 29 Läufe');
+		expect((await lies(a.id)).rechts).toBe('noch 29\u00a0Läufe');
 	});
 	it('zehn Minuten lang, dann ist die Maschine bis zum Morgen aus: ein Lauf, nicht der ganze Vorrat', async () => {
 		await db.insert(material).values({ name: 'Tabs', bestand: 20, entity: ZAEHLER });

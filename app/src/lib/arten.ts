@@ -26,7 +26,7 @@ export const ARTEN: Record<string, Art> = {
 	batterie: { name: 'Batterie', symbol: 'art-batterie', farbe: '#2f9e44' },
 	auto: { name: 'Auto', symbol: 'art-auto', farbe: '#48607a' },
 	garagentor: { name: 'Garagentor', symbol: 'art-garagentor', farbe: '#7a6650' },
-	rolladen: { name: 'Rolläden', symbol: 'art-rolladen', farbe: '#7a6650' },
+	rolladen: { name: 'Rollläden', symbol: 'art-rolladen', farbe: '#7a6650' },
 	fenster: { name: 'Fenster', symbol: 'art-fenster', farbe: '#3d7f99' },
 	kamera: { name: 'Kamera', symbol: 'art-kamera', farbe: '#48484a' },
 	solar: { name: 'Solar', symbol: 'art-solar', farbe: '#a87b00' },

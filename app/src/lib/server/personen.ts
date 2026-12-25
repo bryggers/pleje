@@ -30,7 +30,7 @@ export const PersonFehler = EingabeFehler;
 
 async function person(id: string): Promise<Benutzer> {
 	const [b] = await db.select().from(benutzer).where(eq(benutzer.id, id)).limit(1);
-	if (!b) throw new PersonFehler('Diese Person gibt es nicht.', 404);
+	if (!b) throw new PersonFehler('Diese Person gibt es nicht mehr.', 404);
 	return b;
 }
 
@@ -51,7 +51,7 @@ export async function person_entfernen(id: string, von: string, jetzt = new Date
 		await verbund_sperren(tx);
 		const beide = await tx.select().from(benutzer).where(inArray(benutzer.id, [id, von])).orderBy(asc(benutzer.id)).for('update');
 		const b = beide.find((x) => x.id === id);
-		if (!b) throw new PersonFehler('Diese Person gibt es nicht.', 404);
+		if (!b) throw new PersonFehler('Diese Person gibt es nicht mehr.', 404);
 		if (b.entferntAm) return { b, sitzungen: [], schluessel: null };
 		const wer = beide.find((x) => x.id === von);
 		if (!wer || wer.entferntAm) throw new PersonFehler('Du gehörst selbst nicht mehr zum Haushalt.');
@@ -121,7 +121,7 @@ export type LinkStand = 'gueltig' | 'benutzt' | 'abgelaufen' | 'unbekannt';
 export const LINK_TEXTE: Record<Exclude<LinkStand, 'gueltig'>, string> = {
 	benutzt: 'Mit diesem Link wurde das Passwort schon neu gesetzt. Für ein weiteres Mal um einen neuen Link bitten.',
 	abgelaufen: 'Dieser Link ist abgelaufen. Um einen neuen bitten.',
-	unbekannt: 'Diesen Link gibt es nicht (mehr). Vielleicht wurde inzwischen ein neuer erzeugt.'
+	unbekannt: 'Diesen Link gibt es nicht mehr. Vielleicht wurde inzwischen ein neuer erzeugt.'
 };
 
 export async function passwort_link_lesen(token: string): Promise<{

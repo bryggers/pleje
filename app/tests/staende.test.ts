@@ -45,16 +45,16 @@ describe('Läufe', () => {
 		const a = await aufgabe_neu((await geraet_neu()).id, { art: 'laeufe', entity: ZYKLEN, schwelle: 30 });
 		expect((await lies(a.id)).stand).toBe('unbekannt');
 		await staende_nachziehen();
-		expect((await lies(a.id)).rechts).toBe('noch 30 Läufe');
+		expect((await lies(a.id)).rechts).toBe('noch 30\u00a0Läufe');
 		setzen(ZYKLEN, '531');
 		await staende_nachziehen();
-		expect(await lies(a.id)).toMatchObject({ stand: 'ueberfaellig', rechts: '1 Lauf drüber' });
+		expect(await lies(a.id)).toMatchObject({ stand: 'ueberfaellig', rechts: '1\u00a0Lauf drüber' });
 		const r = await erledigen({ aufgabe_id: a.id, am: heute(), notiz: null, kosten_cent: null, benutzer_id: null });
-		expect((await lies(a.id)).rechts).toBe('noch 30 Läufe');
+		expect((await lies(a.id)).rechts).toBe('noch 30\u00a0Läufe');
 		setzen(ZYKLEN, '535');
-		expect((await lies(a.id)).rechts).toBe('noch 26 Läufe');
+		expect((await lies(a.id)).rechts).toBe('noch 26\u00a0Läufe');
 		await erledigt_loeschen(r!.id);
-		expect((await lies(a.id)).rechts).toBe('5 Läufe drüber');
+		expect((await lies(a.id)).rechts).toBe('5\u00a0Läufe drüber');
 	});
 	it('Erledigen, während der Zähler schweigt: Es zählt ab dem letzten bekannten Stand', async () => {
 		w = welt({ states: { [ZYKLEN]: '500' } });
@@ -63,12 +63,12 @@ describe('Läufe', () => {
 		setzen(ZYKLEN, '531');
 		await staende_nachziehen();
 		setzen(ZYKLEN, 'unavailable');
-		expect((await lies(a.id)).rechts).toBe('1 Lauf drüber');
+		expect((await lies(a.id)).rechts).toBe('1\u00a0Lauf drüber');
 		await erledigen({ aufgabe_id: a.id, am: heute(), notiz: null, kosten_cent: null, benutzer_id: null });
-		expect((await lies(a.id)).rechts).toBe('noch 30 Läufe');
+		expect((await lies(a.id)).rechts).toBe('noch 30\u00a0Läufe');
 		setzen(ZYKLEN, '533');
 		await staende_nachziehen();
-		expect((await lies(a.id)).rechts).toBe('noch 28 Läufe');
+		expect((await lies(a.id)).rechts).toBe('noch 28\u00a0Läufe');
 	});
 	it('noch einmal erledigt, bevor Pleje den Zähler wieder gelesen hat: Es fällt nicht hinter das erste zurück', async () => {
 		w = welt({ states: { [ZYKLEN]: '500' } });
@@ -80,7 +80,7 @@ describe('Läufe', () => {
 		setzen(ZYKLEN, 'unavailable');
 		await fertig();
 		setzen(ZYKLEN, '531');
-		expect((await lies(a.id)).rechts).toBe('noch 30 Läufe');
+		expect((await lies(a.id)).rechts).toBe('noch 30\u00a0Läufe');
 	});
 	it('neue Maschine, dann im Schweigen erledigt: Es zählt ab dem neuen Stand, nicht ab dem alten hohen', async () => {
 		w = welt({ states: { [ZYKLEN]: '520' }, verlauf: '520' });
@@ -95,7 +95,7 @@ describe('Läufe', () => {
 		setzen(ZYKLEN, 'unavailable');
 		await fertig();
 		setzen(ZYKLEN, '35');
-		expect((await lies(a.id)).rechts).toBe('noch 26 Läufe');
+		expect((await lies(a.id)).rechts).toBe('noch 26\u00a0Läufe');
 	});
 	it('zwei Aufgaben am selben Zähler, am selben Tag erledigt, zählen jede für sich', async () => {
 		w = welt({ states: { [ZYKLEN]: '340' } });
@@ -107,7 +107,7 @@ describe('Läufe', () => {
 			{ aufgabeId: a.id, am: tag, zaehlerStand: 300 },
 			{ aufgabeId: b.id, am: tag, zaehlerStand: 335 }
 		]);
-		expect([(await lies(a.id)).rechts, (await lies(b.id)).rechts]).toEqual(['noch 10 Läufe', 'noch 45 Läufe']);
+		expect([(await lies(a.id)).rechts, (await lies(b.id)).rechts]).toEqual(['noch 10\u00a0Läufe', 'noch 45\u00a0Läufe']);
 	});
 	it('aus Läufen wird ein Zähler und wieder Läufe: Es zählt ab dann', async () => {
 		w = welt({ states: { [ZYKLEN]: '100' } });
@@ -117,7 +117,7 @@ describe('Läufe', () => {
 		await sichern({ id: String(a.id), titel: 'x', art: 'zaehler', entity: ZYKLEN, schwelle: '500', richtung: 'auf' });
 		await sichern({ id: String(a.id), titel: 'x', art: 'laeufe', entity: ZYKLEN, schwelle: '50' });
 		setzen(ZYKLEN, '410');
-		expect((await lies(a.id)).rechts).toBe('noch 40 Läufe');
+		expect((await lies(a.id)).rechts).toBe('noch 40\u00a0Läufe');
 	});
 	it('schweigt der Zähler, gilt der letzte Wert zwei Wochen; gibt es ihn nicht mehr, gleich nicht', async () => {
 		w = welt({ states: { [ZYKLEN]: '500' } });
@@ -126,7 +126,7 @@ describe('Läufe', () => {
 		w.aus.add(HA);
 		vergessen('ha:');
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
-		expect((await lies(a.id)).rechts).toBe('noch 30 Läufe');
+		expect((await lies(a.id)).rechts).toBe('noch 30\u00a0Läufe');
 		await db.update(aufgabe).set({ letzterWertAm: new Date(Date.now() - 15 * 86_400_000) });
 		expect((await lies(a.id)).stand).toBe('unbekannt');
 		await db.update(aufgabe).set({ letzterWertAm: new Date() });
@@ -139,20 +139,20 @@ describe('Läufe', () => {
 		w = welt({ states: { [ZYKLEN]: '540' }, verlauf: '520' });
 		const a = await aufgabe_neu((await geraet_neu()).id, { art: 'laeufe', entity: ZYKLEN, schwelle: 30 });
 		await erledigen({ aufgabe_id: a.id, am: plus(heute(), -3, 'tage'), notiz: null, kosten_cent: null, benutzer_id: null });
-		expect((await lies(a.id)).rechts).toBe('noch 10 Läufe');
+		expect((await lies(a.id)).rechts).toBe('noch 10\u00a0Läufe');
 	});
 	it('reicht der Verlauf nicht so weit, zählt es ab jetzt', async () => {
 		w = welt({ states: { [ZYKLEN]: '540' }, verlauf: null });
 		const a = await aufgabe_neu((await geraet_neu()).id, { art: 'laeufe', entity: ZYKLEN, schwelle: 30 });
 		await erledigen({ aufgabe_id: a.id, am: plus(heute(), -40, 'tage'), notiz: null, kosten_cent: null, benutzer_id: null });
-		expect((await lies(a.id)).rechts).toBe('noch 30 Läufe');
+		expect((await lies(a.id)).rechts).toBe('noch 30\u00a0Läufe');
 	});
 	it('neue Maschine: Der Zähler fängt von vorn an', async () => {
 		w = welt({ states: { [ZYKLEN]: '500' } });
 		const a = await aufgabe_neu((await geraet_neu()).id, { art: 'laeufe', entity: ZYKLEN, schwelle: 30 });
 		await staende_nachziehen();
 		setzen(ZYKLEN, '4');
-		expect((await lies(a.id)).rechts).toBe('noch 26 Läufe');
+		expect((await lies(a.id)).rechts).toBe('noch 26\u00a0Läufe');
 	});
 });
 
@@ -255,7 +255,7 @@ describe('Zähler springt zurück', () => {
 		expect(await staende_nachziehen()).toBe(1);
 		setzen(KAFFEE, 'unavailable');
 		await vergehen(1);
-		expect((await lies(a.id)).rechts).toBe('noch 200 Getränke');
+		expect((await lies(a.id)).rechts).toBe('noch 200\u00a0Getränke');
 	});
 	it('von mehreren Patronen verstummt gerade die leere: Die Aufgabe bleibt fällig, auch nach dem nächsten Blick', async () => {
 		w = welt({ states: { 'sensor.a': '2', 'sensor.b': '80' } });
@@ -275,7 +275,7 @@ describe('Zähler springt zurück', () => {
 		w.ha.state = 'STARTING';
 		delete w.states[KAFFEE];
 		vergessen('ha:');
-		expect((await lies(a.id)).rechts).toBe('noch 3 Getränke');
+		expect((await lies(a.id)).rechts).toBe('noch 3\u00a0Getränke');
 		w.ha.state = 'RUNNING';
 		vergessen('ha:');
 		expect((await lies(a.id)).stand).toBe('unbekannt');

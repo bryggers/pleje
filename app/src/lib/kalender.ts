@@ -4,6 +4,7 @@
  * getestet.
  */
 import { termine, type JahrAufgabe } from './jahr.ts';
+import { schlicht } from './umbruch.ts';
 
 type Aufgabe = JahrAufgabe & { raum: string | null; wichtig: boolean; notiz: string | null };
 type Erledigt = { art: string; id: number; aufgabe_id: number | null; am: string; titel: string; neben: string; notiz: string | null; quelle: string };
@@ -34,7 +35,7 @@ export function kalender(aufgaben: Aufgabe[], erledigt: Erledigt[], von: string,
 				raum: a.raum,
 				art: 'faellig',
 				wichtig: a.wichtig,
-				beschreibung: [a.faellig.rhythmus, a.notiz].filter(Boolean).join('\n') || null
+				beschreibung: [schlicht(a.faellig.rhythmus), a.notiz].filter(Boolean).join('\n') || null
 			}))
 	);
 	const vergangen = erledigt

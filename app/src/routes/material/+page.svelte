@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** Tab „Material“: alles mit Bestand, Fehlendes und Bestelltes oben; ein Tipp öffnet es zum Zählen und Bestellen, ＋ legt neues an. */
 	import Seite from '#lib/components/Seite.svelte';
+	import Leer from '#lib/components/Leer.svelte';
 	import Symbol from '#lib/components/Symbol.svelte';
 	import MaterialListe from '#lib/components/MaterialListe.svelte';
 	import MaterialNeuBlatt from '#lib/components/MaterialNeuBlatt.svelte';
@@ -38,7 +39,7 @@
 	{#if data.material.length}
 		<p class="fussnote">Batterien zählt Styr.</p>
 	{:else}
-		<p class="leer">Noch kein Material. Oben mit ＋ anlegen, etwa Filter oder Entkalker.</p>
+		<Leer symbol="material" titel="Noch kein Material" text="Oben mit ＋ anlegen, etwa Filter oder Entkalker." />
 	{/if}
 </Seite>
 
@@ -54,12 +55,6 @@
 		background: none;
 		color: var(--akzent);
 		cursor: pointer;
-	}
-
-	.leer {
-		color: var(--text-zweit);
-		text-align: center;
-		padding: var(--raum-5) var(--raum-4);
 	}
 
 	.fussnote {

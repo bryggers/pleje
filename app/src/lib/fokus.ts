@@ -23,8 +23,8 @@ const TEXTFELD = 'input:not([type="checkbox"], [type="radio"], [type="button"], 
 const WURZELN = 'dialog, [role="dialog"], [popover], main';
 
 type Stelle = { eltern: Element; davor: Node | null; danach: Node | null };
-/** `gesperrt`: `disabled`, solange etwas läuft. */
-type Lage = { wurzel: Element; el: HTMLElement; gesperrt?: boolean };
+/** `merkmal`: So sah es aus, als er darauf kam. `gesperrt`: `disabled`, solange etwas läuft. */
+type Lage = { wurzel: Element; el: HTMLElement; merkmal: string; gesperrt?: boolean };
 
 const steht = (e: Element) => e.isConnected && !e.closest('[inert]');
 const taugt = (e: Element): e is HTMLElement => e.matches(ZIELE) && !e.closest(TABU) && !e.matches(':disabled') && e.getClientRects().length > 0;
@@ -71,7 +71,7 @@ function stelle(el: Element, akte: MutationRecord[]): (Stelle & { weg: Element |
 	return { eltern: akt.target as Element, davor: nachbar('previousSibling'), danach: nachbar('nextSibling'), weg: null };
 }
 
-/** Woran man wiedererkennt, was ging und mit „Rückgängig“ neu entsteht. */
+/** Woran man wiedererkennt, was ging und mit „Rückgängig“ neu entsteht. Unterwegs heißt ein Knopf vielleicht anders. */
 const merkmal = (e: Element) => [e.tagName, e.getAttribute('href'), e.getAttribute('aria-label') ?? e.textContent?.replace(/\s+/g, ' ').trim()].join('|');
 
 const verloren = () => !document.activeElement || document.activeElement === document.body;
@@ -101,7 +101,12 @@ function nachsehen(akte: MutationRecord[]) {
 	for (const [i, l] of lagen.entries()) {
 		const oben = i === lagen.length - 1;
 		const feld = l.el.matches(TEXTFELD);
-		if (!l.wurzel.isConnected || (feld && !steht(l.el))) return void (lagen = lagen.slice(0, i));
+		if (!l.wurzel.isConnected || (feld && !steht(l.el))) {
+			lagen = lagen.slice(0, i);
+			// Ein offenes Blatt, das mit seinem Anlass verschwand, schließt sich nicht mehr und gibt ihn nicht zurück.
+			if (!l.wurzel.isConnected && verloren()) setzen(lagen.at(-1)?.el);
+			return;
+		}
 		if (feld) continue;
 		if (steht(l.el)) {
 			if (l.el.matches(':disabled')) l.gesperrt = true;
@@ -123,10 +128,11 @@ function nachsehen(akte: MutationRecord[]) {
 			}
 			continue;
 		}
-		if (i === 0) gegangen = merkmal(l.el);
+		if (i === 0) gegangen = l.merkmal;
 		const neu = nachfolger(s, l.wurzel) ?? ueberschrift(l.wurzel);
 		if (!neu) continue;
 		l.el = neu;
+		l.merkmal = merkmal(neu);
 		if (oben && (verloren() || !steht(document.activeElement!))) setzen(neu);
 	}
 }
@@ -165,7 +171,7 @@ export function fokus_bewahren(): () => void {
 		else {
 			const i = lagen.findIndex((l) => l.wurzel === wurzel);
 			// Aus dem Blatt oder vom Hinweis zurück auf die Seite: Was darüber lag, zählt nicht mehr.
-			lagen = [...(i < 0 ? lagen.filter((l) => l.wurzel.isConnected) : lagen.slice(0, i)), { wurzel, el }];
+			lagen = [...(i < 0 ? lagen.filter((l) => l.wurzel.isConnected) : lagen.slice(0, i)), { wurzel, el, merkmal: merkmal(el) }];
 		}
 		wachen();
 	};

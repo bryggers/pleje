@@ -124,7 +124,7 @@
 			<Plakette anzeigename={benutzer?.anzeigename} bildUrl={benutzer?.bild ?? null} groesse={60} />
 			<div {...EIN_SATZ}>
 				<div class="konto-name">{benutzer?.anzeigename}</div>
-				<div class="konto-neben">{[data.personen.find((p) => p.id === data.ich.id)?.art, benutzer?.benutzername].filter(Boolean).join(' · ')}</div>
+				<div class="konto-neben">{[data.personen.find((p) => p.id === data.ich.id)?.art, benutzer?.benutzername].filter(Boolean).join('\u00a0· ')}</div>
 			</div>
 		</div>
 	</div>
@@ -150,10 +150,10 @@
 	{:else}
 		<ul class="liste" inert={!steht_fest}>
 			<li>
-				<Schalter text="Samstag, 9 Uhr" bind:checked={arten.woche} disabled={beschaeftigt || zustand === 'verweigert'} onchange={() => void umschalten()} />
+				<Schalter text="Woche im Voraus" neben="samstags, 9&nbsp;Uhr" bind:checked={arten.woche} disabled={beschaeftigt || zustand === 'verweigert'} onchange={() => void umschalten()} />
 			</li>
 			<li>
-				<Schalter text="Abends, 19 Uhr" bind:checked={arten.abend} disabled={beschaeftigt || zustand === 'verweigert'} onchange={() => void umschalten()} />
+				<Schalter text="Heute noch offen" neben="abends, 19&nbsp;Uhr" bind:checked={arten.abend} disabled={beschaeftigt || zustand === 'verweigert'} onchange={() => void umschalten()} />
 			</li>
 			{#if arten.woche || arten.abend}
 				<li>

@@ -26,9 +26,9 @@ describe('Hilfen', () => {
 	it('Rhythmus in Worten', () => {
 		expect(rhythmus_intervall(6, 'monate')).toBe('halbjährlich');
 		expect(rhythmus_intervall(1, 'jahre')).toBe('jährlich');
-		expect(rhythmus_intervall(2, 'jahre')).toBe('alle 2 Jahre');
+		expect(rhythmus_intervall(2, 'jahre')).toBe('alle 2\u00a0Jahre');
 		expect(rhythmus_intervall(1, 'wochen', 6)).toBe('samstags');
-		expect(rhythmus_intervall(2, 'wochen', 1)).toBe('alle 2 Wochen montags');
+		expect(rhythmus_intervall(2, 'wochen', 1)).toBe('alle 2\u00a0Wochen montags');
 		expect(rhythmus_intervall(1, 'monate', 6)).toBe('monatlich');
 		expect(rhythmus_saison([10])).toBe('im Oktober');
 		expect(rhythmus_saison([3, 10])).toBe('im März und Oktober');
@@ -39,7 +39,7 @@ describe('Rechts in der Zeile und Stand, an jeder Grenze', () => {
 	const bezug = '2026-12-20';
 	const rechts = (t: number) => rechts_nach_tagen(t, plus(bezug, t, 'tage'), bezug);
 	it('zurück, heute, diese Woche, bis 30 Tage, danach das Datum', () => {
-		expect([-30, -2, -1, 0, 1, 2, 6, 7, 30, 31].map(rechts)).toEqual(['seit 30 Tagen', 'seit 2 Tagen', 'seit gestern', 'heute', 'morgen', 'Di', 'Sa', 'in 7 Tagen', 'in 30 Tagen', '20. Januar 2027']);
+		expect([-30, -2, -1, 0, 1, 2, 6, 7, 30, 31].map(rechts)).toEqual(['seit 30\u00a0Tagen', 'seit 2\u00a0Tagen', 'seit gestern', 'heute', 'morgen', 'Di', 'Sa', 'in 7\u00a0Tagen', 'in 30\u00a0Tagen', '20.\u00a0Januar 2027']);
 	});
 	it('der Stand wechselt nach 0, 7 und 30 Tagen', () => {
 		expect([-1, 0, 7, 8, 30, 31].map(stand_nach_tagen)).toEqual(['ueberfaellig', 'woche', 'woche', 'bald', 'bald', 'spaeter']);
@@ -63,14 +63,14 @@ describe('intervall', () => {
 	it('überfällig mit Tagen', () => {
 		const f = faelligkeit(filter, '2026-06-14', null, am('2026-12-20'));
 		expect(f.stand).toBe('ueberfaellig');
-		expect(f.rechts).toBe('seit 6 Tagen');
+		expect(f.rechts).toBe('seit 6\u00a0Tagen');
 	});
 	it('ohne Erledigen zählt startAm (Herstelljahr)', () => {
 		const melder = { ...basis, art: 'intervall', intervallWert: 10, intervallEinheit: 'jahre', startAm: '2019-01-01' };
 		const f = faelligkeit(melder, null, null, am('2026-12-20'));
 		expect(f.faellig_am).toBe('2029-01-01');
 		expect(f.stand).toBe('spaeter');
-		expect(f.rechts).toBe('1. Januar 2029');
+		expect(f.rechts).toBe('1.\u00a0Januar 2029');
 	});
 	it('ohne Erledigen und Start zählt das Anlegen', () => {
 		const f = faelligkeit({ ...filter, angelegtAm: '2026-12-20' }, null, null, am('2026-12-20'));
@@ -79,7 +79,7 @@ describe('intervall', () => {
 	it('bald innerhalb von 30 Tagen', () => {
 		const f = faelligkeit(filter, '2026-07-10', null, am('2026-12-20'));
 		expect(f.stand).toBe('bald');
-		expect(f.rechts).toBe('in 21 Tagen');
+		expect(f.rechts).toBe('in 21\u00a0Tagen');
 	});
 
 	const alle = (intervallWert: number, intervallEinheit: string) => ({ ...basis, art: 'intervall', intervallWert, intervallEinheit });
@@ -105,16 +105,16 @@ describe('intervall', () => {
 	});
 	it('wöchentlich: erst am Tag selbst fällig, egal wie es eingetragen ist', () => {
 		for (const brunnen of [alle(1, 'wochen'), alle(7, 'tage')]) {
-			expect(stand(brunnen, '2026-12-23', '2026-12-23')).toEqual(['bald', 'in 7 Tagen']);
+			expect(stand(brunnen, '2026-12-23', '2026-12-23')).toEqual(['bald', 'in 7\u00a0Tagen']);
 			expect(stand(brunnen, '2026-12-23', '2026-12-29')).toEqual(['bald', 'morgen']);
 			expect(stand(brunnen, '2026-12-23', '2026-12-30')).toEqual(['woche', 'heute']);
-			expect(stand(brunnen, '2026-12-23', '2027-01-02')).toEqual(['ueberfaellig', 'seit 3 Tagen']);
+			expect(stand(brunnen, '2026-12-23', '2027-01-02')).toEqual(['ueberfaellig', 'seit 3\u00a0Tagen']);
 		}
 	});
 	it('ab acht Tagen Abstand wie bisher eine Woche vorher', () => {
-		expect(stand(alle(8, 'tage'), '2026-12-23', '2026-12-23')).toEqual(['bald', 'in 8 Tagen']);
-		expect(stand(alle(8, 'tage'), '2026-12-23', '2026-12-24')).toEqual(['woche', 'in 7 Tagen']);
-		expect(stand(alle(1, 'monate'), '2027-02-01', '2027-02-22')).toEqual(['woche', 'in 7 Tagen']);
+		expect(stand(alle(8, 'tage'), '2026-12-23', '2026-12-23')).toEqual(['bald', 'in 8\u00a0Tagen']);
+		expect(stand(alle(8, 'tage'), '2026-12-23', '2026-12-24')).toEqual(['woche', 'in 7\u00a0Tagen']);
+		expect(stand(alle(1, 'monate'), '2027-02-01', '2027-02-22')).toEqual(['woche', 'in 7\u00a0Tagen']);
 	});
 	describe('fester Wochentag', () => {
 		const samstags = { ...alle(1, 'wochen'), wochentag: 6 };
@@ -146,17 +146,17 @@ describe('intervall', () => {
 		it('am Tag selbst fällig, danach überfällig', () => {
 			expect(stand(samstags, '2026-12-27', '2027-01-01')).toEqual(['bald', 'morgen']);
 			expect(stand(samstags, '2026-12-27', '2027-01-02')).toEqual(['woche', 'heute']);
-			expect(stand(samstags, '2026-12-27', '2027-01-04')).toEqual(['ueberfaellig', 'seit 2 Tagen']);
+			expect(stand(samstags, '2026-12-27', '2027-01-04')).toEqual(['ueberfaellig', 'seit 2\u00a0Tagen']);
 		});
 		it('sagt im Erledigen-Blatt nichts von „ab diesem Tag“, und gilt nur bei Wochen', () => {
 			expect(faelligkeit(samstags, '2026-12-26', null, am('2026-12-26'))).toMatchObject({ rhythmus: 'samstags', danach: 'Danach wieder samstags.' });
-			expect(faelligkeit({ ...alle(10, 'tage'), wochentag: 6 }, '2026-12-23', null, am('2026-12-23'))).toMatchObject({ faellig_am: '2027-01-02', rhythmus: 'alle 10 Tage' });
+			expect(faelligkeit({ ...alle(10, 'tage'), wochentag: 6 }, '2026-12-23', null, am('2026-12-23'))).toMatchObject({ faellig_am: '2027-01-02', rhythmus: 'alle 10\u00a0Tage' });
 			expect(faelligkeit({ ...alle(1, 'monate'), wochentag: 6 }, '2026-12-23', null, am('2026-12-23')).faellig_am).toBe('2027-01-23');
 		});
 	});
 	it('„Später“ geht auch bei täglichen vor', () => {
 		const f = faelligkeit({ ...alle(1, 'tage'), verschobenBis: '2026-12-27' }, '2026-12-23', null, am('2026-12-24'));
-		expect([f.stand, f.rechts]).toEqual(['spaeter', 'ab 27. Dezember']);
+		expect([f.stand, f.rechts]).toEqual(['spaeter', 'ab 27.\u00a0Dezember']);
 	});
 });
 
@@ -187,7 +187,7 @@ describe('saison', () => {
 		const f = faelligkeit(einwintern, '2025-10-05', null, am('2026-11-04'));
 		expect(f.faellig_am).toBe('2026-10-01');
 		expect(f.stand).toBe('ueberfaellig');
-		expect(f.rechts).toBe('seit 4 Tagen');
+		expect(f.rechts).toBe('seit 4\u00a0Tagen');
 	});
 	it('erledigt im Oktober: nächstes Jahr', () => {
 		const f = faelligkeit(einwintern, '2026-10-15', null, am('2026-12-20'));
@@ -206,7 +206,7 @@ describe('zaehler', () => {
 	it('Countdown: noch N', () => {
 		const f = faelligkeit(kaffee, null, 34);
 		expect(f.stand).toBe('spaeter');
-		expect(f.rechts).toBe('noch 34 Getränke');
+		expect(f.rechts).toBe('noch 34\u00a0Getränke');
 	});
 	it('Countdown: Vorwarnung', () => {
 		expect(faelligkeit(kaffee, null, 12).stand).toBe('woche');
@@ -219,10 +219,16 @@ describe('zaehler', () => {
 	it('Verschleiß: Wert mit Einheit', () => {
 		const f = faelligkeit(messer, null, 86);
 		expect(f.stand).toBe('woche');
-		expect(f.rechts).toBe('86 %');
+		expect(f.rechts).toBe('86\u00a0%');
 	});
 	it('ohne Wert: unbekannt', () => {
 		expect(faelligkeit(kaffee, null, null).stand).toBe('unbekannt');
+	});
+	it('kommt „nach Nutzung“ dran, auch laut Erledigen-Blatt', () => {
+		const h = heute();
+		for (const f of [faelligkeit(kaffee, null, 34), faelligkeit(kaffee, null, 0), faelligkeit(kaffee, null, null), faelligkeit(kaffee, h, 0)]) {
+			expect(f).toMatchObject({ rhythmus: 'nach Nutzung', danach: 'Danach wieder nach Nutzung.' });
+		}
 	});
 });
 
@@ -232,8 +238,8 @@ describe('laeufe', () => {
 	it('noch N Läufe', () => {
 		const f = faelligkeit(sieb, null, 10);
 		expect(f.stand).toBe('spaeter');
-		expect(f.rechts).toBe('noch 20 Läufe');
-		expect(f.rhythmus).toBe('alle 30 Läufe');
+		expect(f.rechts).toBe('noch 20\u00a0Läufe');
+		expect(f.rhythmus).toBe('alle 30\u00a0Läufe');
 	});
 	it('die letzten 20 %: diese Woche', () => {
 		expect(faelligkeit(sieb, null, 25).stand).toBe('woche');
@@ -241,7 +247,7 @@ describe('laeufe', () => {
 	it('drüber: überfällig', () => {
 		const f = faelligkeit(sieb, null, 33);
 		expect(f.stand).toBe('ueberfaellig');
-		expect(f.rechts).toBe('3 Läufe drüber');
+		expect(f.rechts).toBe('3\u00a0Läufe drüber');
 	});
 });
 
@@ -267,15 +273,15 @@ describe('vorlauf', () => {
 		expect(f.faellig_am).toBe('2027-04-11');
 		expect(f.tage).toBe(111);
 		expect(f.stand).toBe('spaeter');
-		expect(f.rhythmus).toBe('14 Tage vor „Filter tauschen“');
-		expect(f.danach).toBe('Danach wieder 14 Tage vor dem nächsten „Filter tauschen“.');
+		expect(f.rhythmus).toBe('14\u00a0Tage vor „Filter tauschen“');
+		expect(f.danach).toBe('Danach wieder 14\u00a0Tage vor dem nächsten „Filter tauschen“.');
 	});
 	it('Stände wie beim Intervall, auch überfällig vor dem Tausch', () => {
 		expect(faelligkeit(kauf, null, null, am('2027-04-05')).stand).toBe('woche');
 		expect(faelligkeit(kauf, null, null, am('2027-03-20')).stand).toBe('bald');
 		const f = faelligkeit(kauf, null, null, am('2027-04-20'));
 		expect(f.stand).toBe('ueberfaellig');
-		expect(f.rechts).toBe('seit 9 Tagen');
+		expect(f.rechts).toBe('seit 9\u00a0Tagen');
 	});
 	it('erledigt im laufenden Durchgang zählt bis zum nächsten Tausch', () => {
 		const f = faelligkeit(kauf, '2027-03-01', null, am('2027-04-20'));
@@ -295,7 +301,7 @@ describe('vorlauf', () => {
 	});
 	it('ohne Vorlauf 14 Tage, ein Tag in Einzahl', () => {
 		expect(faelligkeit({ ...kauf, vorlaufTage: null }, null, null, am('2026-12-21')).faellig_am).toBe('2027-04-11');
-		expect(faelligkeit({ ...kauf, vorlaufTage: 1 }, null, null, am('2026-12-21')).rhythmus).toBe('1 Tag vor „Filter tauschen“');
+		expect(faelligkeit({ ...kauf, vorlaufTage: 1 }, null, null, am('2026-12-21')).rhythmus).toBe('1\u00a0Tag vor „Filter tauschen“');
 	});
 	it('ohne Bezug oder ohne Termin der Bezugsaufgabe unbekannt', () => {
 		expect(faelligkeit({ ...kauf, bezug: null }, null, null, am('2026-12-21')).stand).toBe('unbekannt');
@@ -383,9 +389,9 @@ describe('Läufe mit Einheit', () => {
 	});
 	it('Einzahl, wo eins übrig oder darüber ist', () => {
 		const rechts = (einheit: string, messung: number) => faelligkeit({ art: 'laeufe', schwelle: 10, einheit, angelegtAm: '2026-01-01' }, null, messung).rechts;
-		expect([9, 8, 10, 11, 12].map((n) => rechts('Läufe', n))).toEqual(['noch 1 Lauf', 'noch 2 Läufe', 'jetzt', '1 Lauf drüber', '2 Läufe drüber']);
-		expect([9, 11].map((n) => rechts('Tassen', n))).toEqual(['noch 1 Tasse', '1 Tasse drüber']);
-		expect(rechts('Std.', 9)).toBe('noch 1 Std.');
+		expect([9, 8, 10, 11, 12].map((n) => rechts('Läufe', n))).toEqual(['noch 1\u00a0Lauf', 'noch 2\u00a0Läufe', 'jetzt', '1\u00a0Lauf drüber', '2\u00a0Läufe drüber']);
+		expect([9, 11].map((n) => rechts('Tassen', n))).toEqual(['noch 1\u00a0Tasse', '1\u00a0Tasse drüber']);
+		expect(rechts('Std.', 9)).toBe('noch 1\u00a0Std.');
 	});
 });
 

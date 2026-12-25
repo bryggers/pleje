@@ -11,6 +11,7 @@
 	import { datum_lesbar, einheit_text, heute } from '#lib/faellig';
 	import { gelesen, nachfragen } from '#lib/tippen';
 	import { auf_vorrat, erinnern_text, type Bestellung, type GeraetWahl, type Posten } from '#lib/material';
+	import { fest } from '#lib/umbruch';
 
 	let {
 		offen,
@@ -53,7 +54,7 @@
 	let wohin = $state(false);
 	let wohin_text: HTMLElement | undefined = $state();
 	const verbrauch = $derived([wann, wann && entity].join('|'));
-	const hinweis = $derived([p?.aufgaben.length ? `Für ${p.aufgaben.map((a) => `${a.titel} (${a.geraet})`).join(', ')}.` : '', erinnern_text(erinnern_ab, einheit)].filter(Boolean).join(' '));
+	const hinweis = $derived([p?.aufgaben.length ? `Für ${p.aufgaben.map((a) => `${fest(a.titel)} (${a.geraet})`).join(', ')}.` : '', erinnern_text(erinnern_ab, einheit)].filter(Boolean).join(' '));
 	let fehler = $state<string | null>(null);
 	let sendet = $state(false);
 	let sicher = $state<string | null>(null);
@@ -148,9 +149,9 @@
 	}
 </script>
 
-<Formblatt {offen} titel="Material" {onschliessen} onweg={letzter.leeren}>
-	{#snippet links()}
-		<button type="button" class="kopfknopf" onclick={onschliessen}>Abbrechen</button>
+<Formblatt fragt {offen} ruht="unveraendert" titel="Material" {onschliessen} onweg={letzter.leeren}>
+	{#snippet links(weg)}
+		<button type="button" class="kopfknopf" onclick={weg}>Abbrechen</button>
 	{/snippet}
 	{#snippet rechts()}
 		<button type="submit" form={formular} class="kopfknopf fett" aria-disabled={sendet}>Sichern</button>
@@ -212,7 +213,7 @@
 				<h3 class="blatt-kopf">Unterwegs</h3>
 				{#each p.unterwegs as b (b.id)}
 					<div class="blatt-karte">
-						<div class="blatt-zeile" {...EIN_SATZ}><span>{b.menge} {p.einheit ? einheit_text(b.menge, p.einheit) : 'Stück'}</span> <span class="wert">bestellt am {datum_lesbar(b.bestellt_am, heute())}</span></div>
+						<div class="blatt-zeile" {...EIN_SATZ}><span>{b.menge}&nbsp;{p.einheit ? einheit_text(b.menge, p.einheit) : 'Stück'}</span> <span class="wert">bestellt am {datum_lesbar(b.bestellt_am, heute())}</span></div>
 						<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => onangekommen(p, b)}>Angekommen</button>
 						<button
 							type="button"
@@ -234,7 +235,7 @@
 			{#if !p.aufgaben.length}
 				<div class="blatt-karte weg">
 					<button type="button" class="blatt-knopfzeile blatt-rot" aria-live="polite" disabled={sendet} onclick={() => mit_nachfrage('weg', () => void senden('entfernen', { id: String(p.id) }))}>
-						{sicher === 'weg' ? 'Wirklich entfernen?' : 'Material entfernen'}
+						{sicher === 'weg' ? 'Wirklich löschen?' : 'Material löschen'}
 					</button>
 				</div>
 			{/if}

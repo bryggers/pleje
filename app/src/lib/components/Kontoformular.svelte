@@ -61,7 +61,7 @@
 		type="password"
 		autocomplete="new-password"
 		minlength={10}
-		hinweis="Mindestens 10 Zeichen."
+		hinweis="Mindestens 10&nbsp;Zeichen."
 		fehler={fehler_bei('passwort')}
 		required
 	/>

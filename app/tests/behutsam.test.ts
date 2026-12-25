@@ -97,10 +97,24 @@ describe('Eine Antwort für SvelteKit', () => {
 			expect(await holen(s), s instanceof Error ? s.message : String(s.antwort.status)).toMatchObject({ text: null, gescheitert: 1 });
 		}
 	});
+	it('einem 404 ohne Fassung glaubt es beim Nachladen nicht, auch wenn es aussieht wie von SvelteKit: Die Seite gibt es ja', async () => {
+		const fremd = antwortet(['{"status":404,"message":"Proxy blockiert"}'], { status: 404, art: 'application/json', davor: true });
+		fremd.zu();
+		expect(await holen(fremd)).toMatchObject({ text: null, gescheitert: 1 });
+	});
+
+	it('fragt gar nicht erst, wenn es vorher schon abgebrochen ist', async () => {
+		let gefragt = 0;
+		let gescheitert = 0;
+		void behutsam_holen(async () => (gefragt++, new Response()), { signal: AbortSignal.abort(), gescheitert: () => void gescheitert++ });
+		await geht(1);
+		expect([gefragt, gescheitert]).toEqual([0, 1]);
+	});
+
 	it('geht eine Seite auf, kommt ein Fehler der App selbst an, einer von davor auch dann nicht', async () => {
-		const eigen = antwortet(['{"type":"data","nodes":[null,{"type":"error","error":{"message":"Paperless antwortet gerade nicht.","status":502}}]}\n']);
+		const eigen = antwortet(['{"type":"data","nodes":[null,{"type":"error","error":{"message":"Home Assistant antwortet gerade nicht.","status":502}}]}\n']);
 		eigen.zu();
-		expect(await holen(eigen, undefined, true)).toMatchObject({ text: expect.stringContaining('Paperless'), gescheitert: 0 });
+		expect(await holen(eigen, undefined, true)).toMatchObject({ text: expect.stringContaining('Home Assistant'), gescheitert: 0 });
 		const kaputt = antwortet(['{"message":"Internal Error"}'], { status: 500, art: 'application/json' });
 		kaputt.zu();
 		expect(await holen(kaputt, undefined, true)).toMatchObject({ text: '{"message":"Internal Error"}', gescheitert: 0 });

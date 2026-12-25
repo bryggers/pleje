@@ -22,6 +22,7 @@ import { aufgaben_mit_stand, batterien_mit_stand, type AufgabeMitStand } from '.
 import { styr } from './styr';
 import { vm_bereit } from './vm';
 import { kopf, verbindung, type Zugang } from './zugang';
+import { schlicht } from '#lib/umbruch';
 import { vink_deuten } from '#lib/zugang';
 import { grund } from './log';
 
@@ -47,7 +48,7 @@ export function pflege_alarme(aufgaben: Pick<AufgabeMitStand, 'id' | 'titel' | '
 			labels: { alertname: 'PflegeUeberfaellig', severity: 'warning', quelle: 'pleje', aufgabe_id: String(a.id) },
 			annotations: {
 				summary: `${a.geraet.name}: ${a.titel} ist überfällig`,
-				description: `${a.titel} (${a.geraet.name}), ${a.faellig.rechts}. In Pleje erledigen oder verschieben.`,
+				description: `${a.titel} (${a.geraet.name}), ${schlicht(a.faellig.rechts)}. In Pleje erledigen oder verschieben.`,
 				...(adresse ? { pleje: `${adresse}/geraete/${a.geraet.id}` } : {})
 			},
 			...(a.faellig.faellig_am ? { startsAt: `${a.faellig.faellig_am}T00:00:00Z` } : {})

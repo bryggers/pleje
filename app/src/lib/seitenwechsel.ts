@@ -17,6 +17,8 @@ import { behutsam_holen, nur_noch } from './behutsam';
 type Rahmen = {
 	/** Antwortet der Server überhaupt? Höchstens so lange fragen. */
 	erreichbar: (ms: number) => Promise<boolean>;
+	/** Die Seite kam nicht. Gleich steht eine von vorhin da oder weiter die alte: Was sie zusagen, ist ab jetzt nicht mehr belegt. */
+	zweifel?: () => void;
 	/** Jetzt steht da, was dort um diese Zeit zuletzt stand. Sagen, und nachladen, sobald es geht. */
 	von_vorhin: (um: Date) => void;
 	/** Die Seite ließ sich nicht öffnen, alles ist, wie es war. */
@@ -133,7 +135,7 @@ export const nachgeladen = (url: URL, antwort: Promise<Response>): Promise<Respo
 /** Für eine Seite, die aufgeht oder vorgeladen wird. */
 export function seite_holen(url: URL, holen: Holen): Promise<Response> {
 	if (!rahmen) return holen(new AbortController().signal);
-	const { erreichbar, von_vorhin, geblieben } = rahmen;
+	const { erreichbar, zweifel, von_vorhin, geblieben } = rahmen;
 	const beginn = performance.now();
 	const dieser = { wo: adresse(url), geoeffnet: geht_auf(url) };
 	laufend.add(dieser);
@@ -182,6 +184,7 @@ export function seite_holen(url: URL, holen: Holen): Promise<Response> {
 			if (!offen) return;
 			vorbei();
 			if (!geht_auf(url)) return dieser.geoeffnet ? fertig(neu_ansetzen(url)) : scheitern(new TypeError('Failed to fetch'));
+			zweifel?.();
 			const alt = gemerkt(url);
 			if (alt) {
 				void navigating.complete?.then(() => von_vorhin(alt.um), () => undefined);
@@ -196,6 +199,8 @@ export function seite_holen(url: URL, holen: Holen): Promise<Response> {
 
 /** Erst danach: Beim Start gibt es Wichtigeres. */
 const START_MERKEN_MS = 3000;
+/** Kommt es nicht ganz, soll es keine Verbindung belegen. */
+const START_FRIST_MS = 10_000;
 
 /**
  * Die Daten der Seite, mit der die App aufging, kamen mit dem HTML und nicht über einen Abruf. Damit
@@ -204,9 +209,14 @@ const START_MERKEN_MS = 3000;
  */
 export function start_merken(holen: typeof fetch): () => void {
 	const url = new URL(`${location.pathname.replace(/\/$/, '')}/__data.json${location.search}`, location.href);
-	const uhr = setTimeout(() => {
+	const halt = new AbortController();
+	let uhr = setTimeout(() => {
 		const f = frage();
-		void holen(url).then((a) => merken(url, a, f).text()).catch(() => undefined);
+		uhr = setTimeout(() => halt.abort(), START_FRIST_MS);
+		void holen(url, { signal: halt.signal }).then((a) => merken(url, a, f).text()).catch(() => undefined).finally(() => clearTimeout(uhr));
 	}, START_MERKEN_MS);
-	return () => clearTimeout(uhr);
+	return () => {
+		clearTimeout(uhr);
+		halt.abort();
+	};
 }

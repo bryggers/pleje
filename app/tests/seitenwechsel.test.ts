@@ -354,6 +354,18 @@ describe('Gemerkt bleibt nur, was noch stimmt', () => {
 			await vor(1);
 			expect(x.bekam).toBe(`200 ${daten('/offen')}`);
 		});
+
+		test('Kommt es nicht ganz, belegt es nach zehn Sekunden keine Verbindung mehr', async () => {
+			let halt: AbortSignal | null | undefined;
+			wechsel.start_merken(((_was, wie) => {
+				halt = wie?.signal;
+				return Promise.resolve(new Response(new ReadableStream({ start: (s) => halt!.addEventListener('abort', () => s.error(halt!.reason)) }), { headers: { 'x-sveltekit-version': '7' } }));
+			}) as typeof fetch);
+			await vor(12_900);
+			expect(halt?.aborted).toBe(false);
+			await vor(200);
+			expect([halt?.aborted, vi.getTimerCount()]).toEqual([true, 0]);
+		});
 	});
 
 	test('höchstens dreißig Seiten', async () => {
@@ -364,8 +376,8 @@ describe('Gemerkt bleibt nur, was noch stimmt', () => {
 });
 
 test('einen Fehler der App selbst soll man lesen können', async () => {
-	server = async () => eigene('{"type":"data","nodes":[null,{"type":"error","error":{"message":"Paperless antwortet gerade nicht.","status":502}}]}\n');
+	server = async () => eigene('{"type":"data","nodes":[null,{"type":"error","error":{"message":"Home Assistant antwortet gerade nicht.","status":502}}]}\n');
 	const x = oeffnen('/dokument/3');
 	await vor(1);
-	expect([x.bekam?.includes('Paperless'), geblieben.mock.calls.length]).toEqual([true, 0]);
+	expect([x.bekam?.includes('Home Assistant'), geblieben.mock.calls.length]).toEqual([true, 0]);
 });

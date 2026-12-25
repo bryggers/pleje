@@ -177,9 +177,9 @@
 	}
 </script>
 
-<Formblatt {offen} titel={id ? 'Aufgabe' : 'Neue Aufgabe'} {onschliessen}>
-	{#snippet links()}
-		<button type="button" class="kopfknopf" onclick={onschliessen}>Abbrechen</button>
+<Formblatt fragt {offen} ruht={id ? 'unveraendert' : !titel.trim()} tippen={!id} titel={id ? 'Aufgabe' : 'Neue Aufgabe'} {onschliessen}>
+	{#snippet links(weg)}
+		<button type="button" class="kopfknopf" onclick={weg}>Abbrechen</button>
 	{/snippet}
 	{#snippet rechts()}
 		<button type="submit" form="aufgabe" class="kopfknopf fett" aria-disabled={sendet}>Sichern</button>
@@ -287,7 +287,7 @@
 					</label>
 				</div>
 				<p class="blatt-fussnote">
-					Für Werte, die das Gerät selbst führt: „noch 34 Getränke bis zum Entkalken“, „Filter zu 90 % verbraucht“. Springt der Wert zurück,
+					Für Werte, die das Gerät selbst führt: „noch 34&nbsp;Getränke bis zum Entkalken“, „Filter zu 90&nbsp;% verbraucht“. Springt der Wert zurück,
 					trägt Pleje die Aufgabe von selbst als erledigt ein.
 				</p>
 			{:else if art === 'vorlauf'}
@@ -311,7 +311,7 @@
 				</div>
 				<p class="blatt-fussnote">Zum Beispiel „Filter kaufen“ zwei Wochen vor „Filter tauschen“. Braucht die andere Aufgabe Material, das noch da ist, ruht diese hier.</p>
 			{:else}
-				<div class="blatt-karte monate">
+				<div class="blatt-karte raster monate">
 					{#each MONATE as m, i (m)}
 						<button
 							type="button"
@@ -382,7 +382,7 @@
 		{#if id}
 			<div class="blatt-karte">
 				<button type="button" class="blatt-knopfzeile blatt-rot" aria-live="polite" onclick={entfernen}>
-					{sicher ? 'Wirklich entfernen?' : 'Aufgabe entfernen'}
+					{sicher ? 'Wirklich löschen?' : 'Aufgabe löschen'}
 				</button>
 			</div>
 			<p class="blatt-fussnote">Der Verlauf bleibt erhalten.</p>
@@ -408,7 +408,7 @@
 	form .monate button {
 		min-height: var(--treffflaeche);
 		border: none;
-		border-radius: var(--radius-klein);
+		border-radius: var(--radius-innen);
 		background: none;
 		color: var(--text);
 		font: inherit;

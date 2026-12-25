@@ -14,6 +14,7 @@
 	import { datum_lesbar, heute } from '#lib/faellig';
 	import { auffrischen, rueckgaengig } from '#lib/rueckgaengig';
 	import { einzeln } from '#lib/tippen';
+	import { fest } from '#lib/umbruch';
 
 	let {
 		posten,
@@ -37,18 +38,19 @@
 	const blatt = $derived(posten.find((p) => p.id === gewaehlt) ?? null);
 
 	function wofuer(p: Posten): string {
-		if (p.zaehler?.schweigt) return `Zähler schweigt seit ${p.zaehler.schweigt} Tagen`;
+		if (p.zaehler?.schweigt) return `Zähler schweigt seit ${p.zaehler.schweigt}\u00a0Tagen`;
 		if (p.fehlt > 0 && p.auf_der_liste) return 'steht auf der Liste';
 		const a = p.aufgaben.find((x) => x.geraet === geraet) ?? p.aufgaben[0];
-		if (a) return `${a.titel}${a.geraet === geraet ? '' : ` (${a.geraet})`}${p.aufgaben.length > 1 ? ` und ${p.aufgaben.length - 1} weitere` : ''}`;
+		if (a) return `${fest(a.titel)}${a.geraet === geraet ? '' : ` (${a.geraet})`}${p.aufgaben.length > 1 ? ` und ${p.aufgaben.length - 1}\u00a0weitere` : ''}`;
 		if (p.geraet && p.geraet.name !== geraet) return p.geraet.name;
 		return p.zaehler ? 'zählt mit' : p.geraet ? 'von Hand gezählt' : 'Keiner Aufgabe zugeordnet';
 	}
 
 	function unterzeile(p: Posten): string {
 		const b = p.unterwegs[0];
-		if (p.fehlt === 0 && b) return `${p.unterwegs.reduce((s, x) => s + x.menge, 0)} bestellt am ${datum_lesbar(b.bestellt_am, heute())} · ${wofuer(p)}`;
-		return `${p.knapp && p.bestand ? 'noch ' : ''}${bestand_text(p.bestand, p.einheit)} · ${wofuer(p)}`;
+		// Vor dem Punkt hier ein gewöhnliches Leerzeichen: Neben „Angekommen“ passt er hinter „23. Dezember“ nicht mehr, und mit dem Datum zusammen kostete er eine dritte Zeile.
+		if (p.fehlt === 0 && b) return `${p.unterwegs.reduce((s, x) => s + x.menge, 0)}\u00a0bestellt am ${datum_lesbar(b.bestellt_am, heute())} · ${wofuer(p)}`;
+		return `${p.knapp && p.bestand ? 'noch ' : ''}${bestand_text(p.bestand, p.einheit)}\u00a0· ${wofuer(p)}`;
 	}
 
 	const oeffnen = (p: Posten) => ((gewaehlt = p.id), (offen = true));
@@ -98,8 +100,8 @@
 	{#each posten as p (p.id)}
 		<li>
 			<div class="zeile">
-				<button type="button" class="inhalt" onclick={() => oeffnen(p)}>
-					<span class="haupt">{p.name}{p.fehlt > 1 && !p.knapp ? ` × ${p.fehlt}` : ''}</span>
+				<button type="button" class="inhalt kern" onclick={() => oeffnen(p)}>
+					<span class="haupt">{p.name}{p.fehlt > 1 && !p.knapp ? `\u00a0× ${p.fehlt}` : ''}</span>
 					<span class="neben">{unterzeile(p)}</span>
 				</button>
 				{#if p.fehlt > 0 && p.auf_der_liste === false}
@@ -137,6 +139,7 @@
 		flex-direction: column;
 		align-items: stretch;
 		min-height: var(--treffflaeche);
+		margin-block: -1px;
 		justify-content: center;
 		padding: 0;
 		border: none;
@@ -145,31 +148,5 @@
 		font: inherit;
 		text-align: left;
 		cursor: pointer;
-	}
-
-	.kapselknopf {
-		flex: none;
-		position: relative;
-		border: none;
-		border-radius: var(--radius-rund);
-		padding: 6px 14px;
-		background: var(--akzent-leise);
-		color: var(--akzent);
-		font: inherit;
-		font-size: var(--unterzeile);
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	/* Treffer 44 px hoch, auch wenn die Kapsel flacher ist. */
-	.kapselknopf::after {
-		content: '';
-		position: absolute;
-		inset: -8px 0;
-	}
-
-	/* `aria-disabled`: Mit `disabled` verlöre der Knopf den Fokus, und VoiceOver begänne von vorn. */
-	.kapselknopf[aria-disabled='true'] {
-		opacity: 0.5;
 	}
 </style>

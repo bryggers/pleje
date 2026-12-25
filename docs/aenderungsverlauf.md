@@ -2,6 +2,30 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-25: **Pleje sieht aus und bewegt sich wie eine App von iOS 27.**
+  - Karten sind runder, einzeilige Zeilen überall gleich hoch, Trennlinien enden vor dem Rand.
+    Überschriften stehen in normaler Schrift über dem Text statt in Großbuchstaben. Schalter
+    und Umschalter haben die neue, längliche Form und gleiten. Das Jahr ist eine Karte.
+  - Die angetippte Zeile bleibt grau, bis die Seite da ist, und blendet beim Zurückkommen aus.
+    Dauert ein Wechsel länger als 0,8 Sekunden, dreht sich oben ein Kringel. „‹ …“ und die
+    Knöpfe oben stehen still, nur der Inhalt schiebt.
+  - Jeder Bereich merkt sich zehn Minuten lang, wo man war. Noch ein Tipp auf ihn führt an
+    seinen Anfang.
+  - Wer ein Blatt mit Getipptem schließt, wird gefragt: „Änderungen verwerfen“ oder „Weiter
+    bearbeiten“. „Sichern“ ist grau, solange es nichts zu sichern gibt. Neue Geräte, Aufgaben
+    und neues Material öffnen gleich mit Tastatur.
+- 2026-12-25: **Dieselbe Sache heißt überall gleich, und Zeilen brechen besser um.**
+  - Die beiden Mitteilungen sagen, was kommt: „Woche im Voraus“ (samstags, 9 Uhr) und „Heute
+    noch offen“ (abends, 19 Uhr). Aufgaben, die an einem Wert aus Home Assistant hängen,
+    kommen „nach Nutzung“ dran.
+  - „Löschen“ heißt, dass es danach weg ist (Gerät, Aufgabe, Material, Foto), „entfernen“,
+    dass es nur aus einer Liste geht. „Fertig“ steht im Kopf eines Blatts rechts.
+  - Was kopiert ist, steht unten als Hinweis, etwa „Link kopiert“. Ging es nicht, steht das
+    jetzt auch da. Im Dunkeln hebt er sich von einem offenen Blatt ab.
+  - Zahl und Einheit bleiben in einer Zeile, und kein Absatz endet mit einem einzelnen Wort.
+  - Das Blatt „Home Assistant“ fragt nicht mehr nach ungesicherten Änderungen, wenn dort nur
+    etwas umgestellt wurde, das sofort gilt.
+  - An der [Schnittstelle](api.md) ändert sich nichts.
 - 2026-12-25: **Ohne Netz bleibt Pleje stehen.** Tippte man im Keller auf einen anderen
   Bereich, wich bisher die ganze App einer leeren Seite „Keine Verbindung“, ohne Leiste und
   ohne Weg zurück.

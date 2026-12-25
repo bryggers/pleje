@@ -10,7 +10,7 @@
 	{#if data.hilfe}
 		<p class="hilfe">{data.hilfe}</p>
 	{/if}
-	<a class="haupt" href={pfad('/anmelden')} data-sveltekit-reload>Noch einmal versuchen</a>
+	<a class="haupt" href={pfad('/anmelden')} data-sveltekit-reload>Erneut versuchen</a>
 </Anmeldeseite>
 
 <style>

@@ -18,5 +18,5 @@ export const am_netz = (fehler: unknown) =>
 	(typeof fehler === 'object' && fehler !== null && (fehler as App.Error).netz === true);
 
 export function keine_verbindung(was?: string, zustand = 'ist unverändert') {
-	hinweis_zeigen({ text: was ? `Keine Verbindung – ${was} ${zustand}.` : 'Keine Verbindung – später noch einmal versuchen.' });
+	hinweis_zeigen({ text: was ? `Keine Verbindung – ${was} ${zustand}.` : 'Keine Verbindung zu Pleje.' });
 }

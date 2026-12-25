@@ -72,13 +72,13 @@
 
 	function zusammenfassung(): string {
 		const teile: string[] = [];
-		if (ueberfaellig.length) teile.push(`${ueberfaellig.length} überfällig`);
-		if (woche.length) teile.push(`${woche.length} diese Woche`);
-		if (!teile.length && bald.length) teile.push(`${bald.length} in den nächsten 30 Tagen`);
+		if (ueberfaellig.length) teile.push(`${ueberfaellig.length}\u00a0überfällig`);
+		if (woche.length) teile.push(`${woche.length}\u00a0diese Woche`);
+		if (!teile.length && bald.length) teile.push(`${bald.length}\u00a0in den nächsten 30\u00a0Tagen`);
 		return teile.join(', ') + '.';
 	}
 
-	const zettel = $derived(data.batterien.zettel.map((z) => (z.n > 1 ? `${z.typ} × ${z.n}` : z.typ)).join(', '));
+	const zettel = $derived(data.batterien.zettel.map((z) => (z.n > 1 ? `${z.typ}\u00a0× ${z.n}` : z.typ)).join(', '));
 </script>
 
 <svelte:head><title>Fällig – Pleje</title></svelte:head>
@@ -137,7 +137,7 @@
 			</svg>
 			<h2>Alles gepflegt</h2>
 			<p>
-				{gruss()}{vorname ? `, ${vorname}` : ''}. {bald_diese_woche ? 'Heute' : 'Diese Woche'} ist nichts dran{bald.length ? `, demnächst ${bald.length === 1 ? 'eine Aufgabe' : `${bald.length} Aufgaben`}` : ''}.
+				{gruss()}{vorname ? `, ${vorname}` : ''}. {bald_diese_woche ? 'Heute' : 'Diese Woche'} ist nichts dran{bald.length ? `, demnächst ${bald.length === 1 ? 'eine Aufgabe' : `${bald.length}\u00a0Aufgaben`}` : ''}.
 			</p>
 		</div>
 	{:else}
@@ -173,7 +173,7 @@
 		<section class="gruppe">
 			<Gruppenkopf
 				titel="Batterien"
-				zahl={[data.batterien.zahl.leer && `${data.batterien.zahl.leer} leer`, data.batterien.zahl.bald && `${data.batterien.zahl.bald} bald`, data.batterien.zahl.still && `${data.batterien.zahl.still} ohne Lebenszeichen`].filter(Boolean).join(' · ') || 'alles voll'}
+				zahl={[data.batterien.zahl.leer && `${data.batterien.zahl.leer}\u00a0leer`, data.batterien.zahl.bald && `${data.batterien.zahl.bald}\u00a0bald`, data.batterien.zahl.still && `${data.batterien.zahl.still}\u00a0ohne Lebenszeichen`].filter(Boolean).join('\u00a0· ') || 'alles voll'}
 			/>
 			<ul class="liste" style:--trenner-links="57px">
 				<li>
@@ -182,7 +182,7 @@
 						<div class="inhalt">
 							<div class="haupt">{zettel ? `Besorgen: ${zettel}` : 'Kein Ersatz nötig'}</div>
 							<div class="neben">
-								{#if data.batterien.still.length}{data.batterien.still[0]}{data.batterien.still.length > 1 ? ` und ${data.batterien.still.length - 1} weitere` : ''} ohne Lebenszeichen{:else}{data.batterien.zahl.alle} Geräte mit Batterie{/if}
+								{#if data.batterien.still.length}{data.batterien.still[0]}{data.batterien.still.length > 1 ? ` und ${data.batterien.still.length - 1}\u00a0weitere` : ''} ohne Lebenszeichen{:else}{data.batterien.zahl.alle}&nbsp;Geräte mit Batterie{/if}
 							</div>
 						</div>
 						<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
@@ -194,7 +194,7 @@
 
 	{#if data.ohne_wert > 0}
 		<p class="fussnote">
-			{data.ohne_wert === 1 ? 'Eine Aufgabe hat' : `${data.ohne_wert} Aufgaben haben`} noch keinen Wert aus Home Assistant. Sie stehen bei den
+			{data.ohne_wert === 1 ? 'Eine Aufgabe hat' : `${data.ohne_wert}\u00a0Aufgaben haben`} noch keinen Wert aus Home Assistant. Sie stehen bei den
 			<a href={pfad('/geraete')}>Geräten</a>.
 		</p>
 	{/if}

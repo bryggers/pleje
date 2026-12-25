@@ -78,7 +78,7 @@ describe('Speichern', () => {
 		const g = await neues_geraet();
 		expect(await sichern({ geraet: String(g.id), art: 'laeufe', entity: 'sensor.zyklen', schwelle: '60' })).toEqual({ ok: true });
 		expect((await db.select().from(aufgabe))[0]).toMatchObject({ art: 'laeufe', zaehlerBasis: 212, einheit: 'Läufe' });
-		expect((await aufgaben_mit_stand())[0].faellig).toMatchObject({ stand: 'spaeter', rechts: 'noch 60 Läufe' });
+		expect((await aufgaben_mit_stand())[0].faellig).toMatchObject({ stand: 'spaeter', rechts: 'noch 60\u00a0Läufe' });
 		states['sensor.zyklen'] = '272';
 		vergessen('');
 		expect((await aufgaben_mit_stand())[0].faellig.stand).toBe('ueberfaellig');

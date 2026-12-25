@@ -70,7 +70,7 @@ it('Läufe am Tag des Anlegens: Steht der Zähler kurz auf 0, ist nicht auf einm
 	vergessen('');
 	const sieb = (await aufgaben_mit_stand()).find((x) => x.id === a.id)!;
 	tagesende = null;
-	expect(sieb.faellig.rechts).toBe('noch 30 Läufe');
+	expect(sieb.faellig.rechts).toBe('noch 30\u00a0Läufe');
 });
 it('ein echtes Entkalken steht nach drei Läufen einmal da', async () => {
 	reihe = stunden(5, 3, 200, 199);

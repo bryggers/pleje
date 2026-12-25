@@ -7,7 +7,7 @@
 	 */
 	import Formblatt from './Formblatt.svelte';
 	import { aktion, kam_an } from '#lib/aktion';
-	import { kopierer } from '#lib/kopieren.svelte';
+	import { kopieren } from '#lib/kopieren';
 	import { ansagen } from '#lib/ansage';
 	import { gelesen, nachfragen } from '#lib/tippen';
 	import { EIN_SATZ } from '#lib/vorlesen';
@@ -33,7 +33,6 @@
 	let fehler = $state<string | null>(null);
 	let sendet = $state(false);
 	let sicher = $state<string | null>(null);
-	const ablage = kopierer();
 
 	let war_offen = false;
 	$effect(() => {
@@ -51,7 +50,7 @@
 	function benutzt(iso: string | null): string {
 		if (!iso) return 'noch nie benutzt';
 		const min = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-		return min < 3 ? 'gerade benutzt' : min < 90 ? `vor ${min} Min. benutzt` : `zuletzt am ${tag.format(new Date(iso))}`;
+		return min < 3 ? 'gerade benutzt' : min < 90 ? `vor ${min}\u00a0Min. benutzt` : `zuletzt am ${tag.format(new Date(iso))}`;
 	}
 
 	async function anlegen(e: SubmitEvent) {
@@ -89,7 +88,7 @@
 	}
 </script>
 
-<Formblatt {offen} titel="Schlüssel" {onschliessen}>
+<Formblatt {offen} ruht={!name.trim()} titel="Schlüssel" klein {onschliessen}>
 	{#snippet links()}
 		<button type="button" class="kopfknopf" onclick={onschliessen}>Fertig</button>
 	{/snippet}
@@ -101,12 +100,10 @@
 		<h3 class="blatt-kopf">Neu: {neu.name}</h3>
 		<div class="blatt-karte">
 			<p class="blatt-zeile klartext">{neu.klartext}</p>
-			<button type="button" class="blatt-knopfzeile" onclick={() => void ablage.kopieren(neu!.klartext, 'schluessel')} aria-live="polite">
-				{ablage.gerade === 'schluessel' ? 'Kopiert' : 'Schlüssel kopieren'}
-			</button>
+			<button type="button" class="blatt-knopfzeile" onclick={() => void kopieren(neu!.klartext, 'Schlüssel')}>Schlüssel kopieren</button>
 			{#if adresse}
-				<button type="button" class="blatt-knopfzeile" onclick={() => void ablage.kopieren(adresse, 'adresse')} aria-live="polite">
-					{ablage.gerade === 'adresse' ? 'Kopiert' : `Adresse kopieren (${adresse.replace(/^https?:\/\//, '')})`}
+				<button type="button" class="blatt-knopfzeile" onclick={() => void kopieren(adresse, 'Adresse')}>
+					Adresse kopieren ({adresse.replace(/^https?:\/\//, '')})
 				</button>
 			{/if}
 		</div>
@@ -139,7 +136,7 @@
 				<div class="blatt-zeile">
 					<span class="wer" {...EIN_SATZ}>
 						<span>{s.name}</span>
-						<span class="klein">{s.anfang}… · {s.bereich === 'lesen' ? 'nur lesen' : 'alles'} · {benutzt(s.zuletztBenutztAm)}</span>
+						<span class="klein">{s.anfang}…&nbsp;· {s.bereich === 'lesen' ? 'nur lesen' : 'alles'}&nbsp;· {benutzt(s.zuletztBenutztAm)}</span>
 					</span>
 					{#if s.fuer}
 						<span class="klein">Verbindung</span>

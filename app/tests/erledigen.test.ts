@@ -72,7 +72,7 @@ describe('Erledigen durch Wischen', () => {
 		expect([aufgabe_stand(7), texte()]).toEqual(['unterwegs', []]);
 		await vor(2);
 		expect([aufgabe_stand(7), kit.geladen]).toEqual(['weg', 1]);
-		expect(texte()).toEqual(['„Sieb reinigen“ erledigt. Wieder am 5. Januar 2027.']);
+		expect(texte()).toEqual(['„Sieb reinigen“ erledigt. Wieder am 5.\u00a0Januar 2027.']);
 		await vor(400);
 		expect(aufgabe_stand(7)).toBeUndefined();
 	});
@@ -209,7 +209,7 @@ describe('Aus dem Blatt „Später“', () => {
 		void verschieben(sieb, '2027-01-08').then((x) => (ergebnis = x));
 		await vor(301);
 		expect([ergebnis, aufgabe_stand(7)]).toEqual([null, 'unterwegs']);
-		expect(texte()).toEqual(['„Sieb reinigen“ verschoben auf den 8. Januar 2027.']);
+		expect(texte()).toEqual(['„Sieb reinigen“ verschoben auf den 8.\u00a0Januar 2027.']);
 		await vor(400);
 		expect(aufgabe_stand(7)).toBeUndefined();
 	});

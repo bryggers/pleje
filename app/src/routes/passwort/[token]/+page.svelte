@@ -17,7 +17,7 @@
 	const zeit = new Intl.DateTimeFormat('de-DE', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
 	const text = $derived(
 		data.person && data.bis
-			? `${data.von ? `${data.von} hat diesen Link erzeugt. ` : ''}Er gilt einmal und bis ${zeit.format(new Date(data.bis))} Uhr. Danach bist du auf allen anderen Geräten abgemeldet.`
+			? `${data.von ? `${data.von} hat diesen Link erzeugt. ` : ''}Er gilt einmal und bis ${zeit.format(new Date(data.bis))}\u00a0Uhr. Danach bist du auf allen anderen Geräten abgemeldet.`
 			: ''
 	);
 </script>
@@ -49,7 +49,7 @@
 				type="password"
 				autocomplete="new-password"
 				minlength={10}
-				hinweis="Mindestens 10 Zeichen."
+				hinweis="Mindestens 10&nbsp;Zeichen."
 				fehler={form?.fehler ?? null}
 				required
 			/>

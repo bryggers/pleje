@@ -66,10 +66,13 @@ Kopf jeder Datei:
 | `lib/uebergang.ts`, `lib/ebenen.ts` | Schieben zwischen den Ebenen, die Leiste unten bleibt stehen |
 | `lib/zurueck.ts`, `lib/verlauf.svelte.ts` | Zurückwischen schließt zuerst das Blatt, „‹ …“ findet die Liste wieder |
 | `lib/haptik.ts`, `lib/eingabe.ts` | der spürbare Tipp, die Eingabetaste |
+| `lib/zeile.ts`, `lib/wo_war.ts` | die angetippte Zeile bleibt grau, jeder Bereich merkt sich zehn Minuten, wo man war |
+| `Formblatt.svelte`: `fragt`, `ruht`, `tippen` | nachfragen vor dem Verwerfen, „Sichern“ grau ohne Änderung, gleich mit Tastatur |
 | `lib/fokus.ts`, `lib/ansage.ts`, `lib/vorlesen.ts` | VoiceOver: wohin der Fokus geht, wenn eine Zeile geht, was angesagt wird, eine Zeile als ein Satz |
 | `lib/auftrag.ts` | was gerade zum Server unterwegs ist. Ein Auftrag gehört keiner Seite |
 | `lib/still.ts`, `lib/nachlesen.ts` | nachladen, ohne die Seite zu riskieren |
 | `lib/seitenwechsel.ts` | ohne Netz steht da, was dort zuletzt stand, oder die App bleibt, wo sie ist |
+| `lib/umbruch.ts` | Zahl und Einheit bleiben in einer Zeile |
 | `lib/gemeint.ts` | ein Klick gilt nur dem, worauf der Finger kam, auch wenn beim Loslassen etwas anderes dort liegt |
 | `lib/neue_fassung.ts` | nach einem Update lädt der nächste Wechsel ganz neu |
 
@@ -80,7 +83,7 @@ Was man dabei leicht wieder kaputtmacht:
   den Tipp überleben: Baut ihn jemand im selben Augenblick neu, ist nichts zu spüren.
 - **Ansagen** nur über `ansagen()`. Ein `role="status"`, das erst mit seinem Text erscheint, bleibt in Safari stumm, und
   derselbe Text zweimal auch. Ausnahmen: `role="alert"` für Fehler im Blatt, `aria-live` an einem Knopf, der nur sein Wort
-  wechselt („Wirklich entfernen?“).
+  wechselt („Wirklich löschen?“).
 - **Knöpfe, die während des Sendens ruhen,** bekommen `aria-disabled`, nicht `disabled`: Sonst verlieren sie den Fokus, und
   VoiceOver beginnt wieder oben. Der zweite Tipp muss dann im Code abgefangen sein.
 - **Die Leiste steht im Dokument nach dem Inhalt,** in einer Zeile kommen die Wischknöpfe zuletzt. So liest VoiceOver
@@ -95,6 +98,22 @@ Was man dabei leicht wieder kaputtmacht:
   immer `laden()` aus `lib/nachlesen.ts` nehmen.
 - **Nach dem Warten** nichts mehr aus den Daten der Seite lesen: Sie gehören dann vielleicht schon zu einer anderen.
 - **Startbilder** im Kopf der Seite ohne `device-height` ([WebKit 326500](https://bugs.webkit.org/show_bug.cgi?id=326500)).
+
+## Wörter
+
+- **„Löschen“**, wenn es danach weg ist (Gerät, Aufgabe, Material, Foto), **„entfernen“**,
+  wenn es nur aus einer Liste geht (Person, sie lässt sich zurückholen).
+- **Immer derselbe Wortlaut:** „Erneut versuchen“, „… gibt es nicht mehr.“, „Link kopiert“ als
+  Hinweis, ohne Netz „Keine Verbindung zu Pleje.“ und, wenn nur die Antwort ausbleibt, „Pleje
+  antwortet nicht. Ob es ankam, ist noch unklar.“
+- **„Fertig“ steht im Kopf eines Blatts rechts**, „Abbrechen“ links. Nur bei „Schlüssel“ bleibt
+  „Fertig“ links, rechts steht dort „Anlegen“.
+- **Eine Aufgabe nach einem Wert aus Home Assistant** kommt „nach Nutzung“ dran. In der
+  [Schnittstelle](api.md) heißt ihr Rhythmus weiter `Zähler aus HA`, dort lesen ihn Programme.
+- **Zahl und Einheit bleiben in einer Zeile**, und der Punkt zwischen zwei Angaben steht an ihrem
+  Ende, nicht am Anfang der nächsten. Dafür sorgt ein geschütztes Leerzeichen, bei eigenen Texten dort, wo sie entstehen, bei
+  Titeln und Notizen beim Anzeigen (`lib/umbruch.ts`). In der Schnittstelle, in Mitteilungen, in
+  der Datenbank und in der Suche steht ein gewöhnliches, dort vergleicht sie vielleicht jemand.
 
 ## Farbe
 

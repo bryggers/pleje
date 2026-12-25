@@ -358,3 +358,17 @@ describe('Formulare vor der Anmeldung', () => {
 		expect(am_netz(nach({ kind: 'unknown', error: new Error('kaputt') }))).toBe(false);
 	});
 });
+
+describe('Kopieren', () => {
+	it('nennt, was kopiert ist, und sagt es auch, wenn es nicht ging', async () => {
+		const { kopieren } = await import('../src/lib/kopieren');
+		const writeText = vi.fn(async (_text: string) => undefined);
+		vi.stubGlobal('navigator', { clipboard: { writeText } });
+		await kopieren('https://pleje.example.net/einladung/abc', 'Link');
+		expect([writeText.mock.calls, hinweis_zeigen.mock.calls]).toEqual([[['https://pleje.example.net/einladung/abc']], [[{ text: 'Link kopiert' }]]]);
+		// Über http gibt es keine Zwischenablage.
+		vi.stubGlobal('navigator', {});
+		await kopieren('pleje_abc', 'Schlüssel');
+		expect(hinweis_zeigen).toHaveBeenLastCalledWith({ text: 'Kopieren ging nicht. Zum Markieren lange drücken.' });
+	});
+});

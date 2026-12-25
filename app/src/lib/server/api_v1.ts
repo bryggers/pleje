@@ -4,10 +4,11 @@
  * außen aussehen. Einlass und Schlüsselbereich prüft hooks.server.ts.
  */
 import { json, type RequestEvent } from '@sveltejs/kit';
-import { heute, ist_tag, type Faelligkeit } from '#lib/faellig';
+import { NACH_NUTZUNG, heute, ist_tag, type Faelligkeit } from '#lib/faellig';
 import { schritte } from '#lib/anleitung';
 import { auslassbar } from '#lib/aufgabe_form';
 import { fehlmenge, type Posten } from '#lib/material';
+import { schlicht } from '#lib/umbruch';
 import { EingabeFehler } from './fehler';
 import { fuers_log } from './log';
 import type { AufgabeMitStand, BatterieMitStand, VerlaufEintrag } from './pflege';
@@ -76,7 +77,7 @@ export function zahl_aus(url: URL, name: string, standard: number, min: number, 
 
 /* --- Wie etwas nach außen aussieht ------------------------------------------ */
 
-export const faelligkeit_json = (f: Faelligkeit) => ({ stand: f.stand, faellig_am: f.faellig_am, tage: f.tage, text: f.rechts });
+export const faelligkeit_json = (f: Faelligkeit) => ({ stand: f.stand, faellig_am: f.faellig_am, tage: f.tage, text: schlicht(f.rechts) });
 
 export const aufgabe_json = (a: AufgabeMitStand) => ({
 	id: a.id,
@@ -86,7 +87,8 @@ export const aufgabe_json = (a: AufgabeMitStand) => ({
 	geraet: a.geraet,
 	raum: a.raum,
 	...faelligkeit_json(a.faellig),
-	rhythmus: a.faellig.rhythmus,
+	// Hier lesen Programme mit, der Wortlaut bleibt.
+	rhythmus: a.faellig.rhythmus === NACH_NUTZUNG ? 'Zähler aus HA' : schlicht(a.faellig.rhythmus),
 	letzte: a.letzte,
 	verschoben: a.faellig.verschoben ?? false,
 	notiz: a.notiz,

@@ -95,7 +95,7 @@ async function dienst(): Promise<ServiceWorkerRegistration> {
 	try {
 		return await Promise.race([bereit, zu_lang]);
 	} catch {
-		throw new Error('Keine Verbindung – später noch einmal versuchen.');
+		throw new Error('Keine Verbindung zu Pleje.');
 	} finally {
 		clearTimeout(frist);
 	}

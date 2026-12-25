@@ -92,12 +92,16 @@
 	}
 </script>
 
-<Formblatt {offen} titel={d.name} {onschliessen}>
-	{#snippet links()}
-		<button type="button" class="kopfknopf" onclick={onschliessen}>{fest ? 'Fertig' : 'Abbrechen'}</button>
+<Formblatt fragt {offen} ruht={!adresse.trim()} titel={d.name} {onschliessen}>
+	{#snippet links(weg)}
+		{#if !fest}<button type="button" class="kopfknopf" onclick={weg}>Abbrechen</button>{/if}
 	{/snippet}
 	{#snippet rechts()}
-		{#if !fest}<button type="submit" form="verbindung-{dienst}" class="kopfknopf fett" aria-disabled={sendet}>{sendet ? 'Prüft …' : 'Verbinden'}</button>{/if}
+		{#if fest}
+			<button type="button" class="kopfknopf fett" onclick={onschliessen}>Fertig</button>
+		{:else}
+			<button type="submit" form="verbindung-{dienst}" class="kopfknopf fett" aria-disabled={sendet}>{sendet ? 'Prüft …' : 'Verbinden'}</button>
+		{/if}
 	{/snippet}
 
 	{#if fest}
@@ -133,7 +137,7 @@
 
 		{#if url && dienst === 'ha' && offen}<HaOptionen />{/if}
 		{#if url && dienst === 'vink'}
-			<div class="blatt-karte">
+			<div class="blatt-karte" data-sofort>
 				<Schalter text="Überfälliges melden" checked={meldet} onchange={melden_schalten} />
 			</div>
 			<p class="blatt-fussnote">

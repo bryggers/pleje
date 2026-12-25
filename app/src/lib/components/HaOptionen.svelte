@@ -17,7 +17,7 @@
 		const r = await fetch(pfad('/einstellungen/ha')).catch(() => null);
 		const d = (await r?.json().catch(() => null)) as (HaOptionen & { fehler?: string }) | null;
 		if (r?.ok) o = d;
-		else fehler = d?.fehler ?? 'Keine Verbindung.';
+		else fehler = d?.fehler ?? 'Keine Verbindung zu Pleje.';
 	}
 	onMount(() => void laden());
 
@@ -36,7 +36,7 @@
 
 {#if o}
 	<h3 class="blatt-kopf">Was Pleje benutzt</h3>
-	<div class="blatt-karte">
+	<div class="blatt-karte" data-sofort>
 		<label class="blatt-zeile">
 			<span>Wetter</span>
 			<select value={o.wetter} onchange={(e) => void wetter_setzen(e.currentTarget)} disabled={!o.wetter_moeglich.length}>
@@ -48,7 +48,7 @@
 			<Schalter text="Batteriewechsel zurückmelden" checked={o.batterien_melden} onchange={(an) => setzen('batterien_melden', an ? 'an' : 'aus')} />
 		{/if}
 	</div>
-	<div class="blatt-karte">
+	<div class="blatt-karte" data-sofort>
 		<WertSuche text="PV-Prognose" entity={o.pv} platzhalter={o.pv_standard ? 'automatisch' : 'optional'} onwahl={(w) => void setzen('pv', w.entity)} />
 	</div>
 	<p class="blatt-fussnote">

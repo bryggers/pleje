@@ -242,7 +242,7 @@ async function geraet_feld(form: FormData): Promise<number | null> {
 	const id = zahl_feld(form, 'geraet');
 	if (id === null) return null;
 	const [g] = await db.select({ id: geraet.id }).from(geraet).where(and(eq(geraet.id, id), eq(geraet.aktiv, true)));
-	if (!g) throw new EingabeFehler('Dieses Gerät gibt es nicht (mehr).');
+	if (!g) throw new EingabeFehler('Dieses Gerät gibt es nicht mehr.');
 	return g.id;
 }
 

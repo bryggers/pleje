@@ -15,6 +15,7 @@
 	import { bestand_text, fehlmenge, genug, type Material } from '#lib/material';
 	import { laden } from '#lib/nachlesen';
 	import Schalter from './Schalter.svelte';
+	import { fest } from '#lib/umbruch';
 	import { EIN_SATZ } from '#lib/vorlesen';
 	import { zuletzt as bis_zuletzt } from '#lib/zuletzt.svelte';
 
@@ -84,9 +85,9 @@
 
 </script>
 
-<Formblatt offen={!!aufgabe} titel="Erledigt" klein {onschliessen} onweg={gezeigt.leeren}>
-	{#snippet links()}
-		<button type="button" class="kopfknopf" onclick={onschliessen}>Abbrechen</button>
+<Formblatt fragt offen={!!aufgabe} titel="Erledigt" klein {onschliessen} onweg={gezeigt.leeren}>
+	{#snippet links(weg)}
+		<button type="button" class="kopfknopf" onclick={weg}>Abbrechen</button>
 	{/snippet}
 	{#snippet rechts()}
 		<button type="submit" form="erledigen" class="kopfknopf fett" aria-disabled={sendet}>{sendet ? 'Sichert …' : 'Sichern'}</button>
@@ -95,20 +96,20 @@
 	{#if gezeigt.wert}
 		{@const x = gezeigt.wert}
 		<form id="erledigen" onsubmit={sichern} oninput={() => (fehler = null)} novalidate>
-			<p class="blatt-fussnote worum">{x.titel} · {x.geraet.name}</p>
+			<p class="blatt-fussnote worum">{fest(x.titel)}&nbsp;· {x.geraet.name}</p>
 			{#if hat_anleitung(x.anleitung)}
 				{@const a = x.anleitung}
 				{#if a.schritte}
-					<h3 class="blatt-kopf">So gehts</h3>
+					<h3 class="blatt-kopf">So geht’s</h3>
 					<div class="blatt-karte">
 						<ol class="schritte">
-							{#each schritte(a.schritte) as s, i (i)}<li>{s}</li>{/each}
+							{#each schritte(a.schritte) as s, i (i)}<li>{fest(s)}</li>{/each}
 						</ol>
 					</div>
 				{/if}
 				<div class="blatt-karte">
 					<button type="button" class="blatt-knopfzeile" onclick={() => (anleitung_offen = true)}>
-						{[a.teilenummer || a.url ? 'Material' : '', a.fotos.length === 1 ? '1 Foto' : a.fotos.length ? `${a.fotos.length} Fotos` : '']
+						{[a.teilenummer || a.url ? 'Material' : '', a.fotos.length === 1 ? '1\u00a0Foto' : a.fotos.length ? `${a.fotos.length}\u00a0Fotos` : '']
 							.filter(Boolean)
 							.join(' und ') || 'Anleitung'} zeigen
 					</button>
@@ -120,12 +121,12 @@
 				<div class="blatt-karte">
 					<div class="blatt-zeile" {...EIN_SATZ}>
 						<span>{m.name}</span>
-						<span class="bestand">{[bestand_text(m.bestand), m.unterwegs ? `${m.unterwegs} unterwegs` : ''].filter(Boolean).join(', ')}</span>
+						<span class="bestand">{[bestand_text(m.bestand), m.unterwegs ? `${m.unterwegs}\u00a0unterwegs` : ''].filter(Boolean).join(', ')}</span>
 					</div>
 					{#if x.art === 'vorlauf'}
-						{#if fehlmenge(m)}<Schalter text="{fehlmenge(m)} Stück als bestellt eintragen" bind:checked={() => ausbuchen, (an) => (gestellt = an)} />{/if}
+						{#if fehlmenge(m)}<Schalter text="{fehlmenge(m)}&nbsp;Stück als bestellt eintragen" bind:checked={() => ausbuchen, (an) => (gestellt = an)} />{/if}
 					{:else if genug(m)}
-						<Schalter text="{m.menge} Stück abziehen" bind:checked={() => ausbuchen, (an) => (gestellt = an)} />
+						<Schalter text="{m.menge}&nbsp;Stück abziehen" bind:checked={() => ausbuchen, (an) => (gestellt = an)} />
 					{/if}
 				</div>
 			{/if}
@@ -169,7 +170,9 @@
 
 <style>
 	.bestand {
+		margin-left: auto;
 		color: var(--text-zweit);
+		text-align: right;
 	}
 
 	.schritte {

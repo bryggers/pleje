@@ -92,7 +92,7 @@ describe('Der Zähler steht kurz auf 0 und kommt zurück: Niemand hat etwas gema
 		setzen(ZYKLEN, '531');
 		await staende_nachziehen();
 		await erledigen({ aufgabe_id: a.id, am: heute(), notiz: null, kosten_cent: null, benutzer_id: null });
-		expect((await lies(a.id)).rechts).toBe('noch 30 Läufe');
+		expect((await lies(a.id)).rechts).toBe('noch 30\u00a0Läufe');
 		setzen(ZYKLEN, '530');
 		expect(await lies(a.id)).toMatchObject({ stand: 'spaeter' });
 	});
@@ -262,6 +262,6 @@ describe('Gilt weiter', () => {
 		w.aus.clear();
 		setzen(KAFFEE, '2');
 		await staende_nachziehen();
-		expect({ eintraege: await eintraege(), tabs: await bestand(), stand: (await lies(a.id)).rechts }).toEqual({ eintraege: 0, tabs: 10, stand: 'noch 2 Getränke' });
+		expect({ eintraege: await eintraege(), tabs: await bestand(), stand: (await lies(a.id)).rechts }).toEqual({ eintraege: 0, tabs: 10, stand: 'noch 2\u00a0Getränke' });
 	});
 });

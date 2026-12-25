@@ -12,6 +12,7 @@
 	import { spuerbar } from '#lib/haptik';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { pfad } from '#lib/pfad';
+	import { fest } from '#lib/umbruch';
 	import { VORLAGEN, vorlage_text } from '#lib/vorlagen';
 
 	let { data } = $props();
@@ -35,8 +36,8 @@
 		if (r?.type === 'success') {
 			const zahl = Number(r.data?.zahl ?? 0);
 			await goto(pfad('/geraete'), { replaceState: true, invalidateAll: true });
-			hinweis_zeigen({ text: zahl === 1 ? 'Ein Gerät angelegt. Alles zählt ab heute.' : `${zahl} Geräte angelegt. Alles zählt ab heute.` });
-		} else fehler = r?.type === 'failure' ? String(r.data?.fehler ?? 'Das ging nicht.') : 'Keine Verbindung. Bitte noch einmal.';
+			hinweis_zeigen({ text: zahl === 1 ? 'Ein Gerät angelegt. Alles zählt ab heute.' : `${zahl}\u00a0Geräte angelegt. Alles zählt ab heute.` });
+		} else fehler = r?.type === 'failure' ? String(r.data?.fehler ?? 'Das ging nicht.') : 'Keine Verbindung zu Pleje.';
 	}
 </script>
 
@@ -50,7 +51,7 @@
 
 	{#each VORLAGEN as g (g.gruppe)}
 		<section class="gruppe" aria-label={g.gruppe}>
-			<h2>{g.gruppe}</h2>
+			<h2 class="kopf">{g.gruppe}</h2>
 			<ul class="liste" style:--trenner-links="57px">
 				{#each g.geraete as v (v.name)}
 					<li>
@@ -58,7 +59,7 @@
 							<ArtSymbol schluessel={v.art} />
 							<span class="inhalt">
 								<span class="haupt">{v.name}</span>
-								<span class="neben">{da(v.name) ? 'schon angelegt' : vorlage_text(v)}</span>
+								<span class="neben">{da(v.name) ? 'schon angelegt' : fest(vorlage_text(v))}</span>
 							</span>
 							<span class="kreis" aria-hidden="true">{#if gewaehlt.includes(v.name)}<Symbol name="haken" groesse="14px" />{/if}</span>
 						</button>
@@ -71,7 +72,7 @@
 	<div class="leiste">
 		{#if fehler}<p class="fehler" role="alert">{fehler}</p>{/if}
 		<button type="button" class="hauptknopf" disabled={!gewaehlt.length || sendet} onclick={() => void anlegen()}>
-			{gewaehlt.length === 0 ? 'Geräte wählen' : gewaehlt.length === 1 ? 'Ein Gerät anlegen' : `${gewaehlt.length} Geräte anlegen`}
+			{gewaehlt.length === 0 ? 'Geräte wählen' : gewaehlt.length === 1 ? 'Ein Gerät anlegen' : `${gewaehlt.length}\u00a0Geräte anlegen`}
 		</button>
 	</div>
 </Seite>
@@ -79,7 +80,7 @@
 <style>
 	.vorspann {
 		color: var(--text-zweit);
-		padding: 0 var(--raum-4) var(--raum-4);
+		padding: 0 0 var(--raum-5);
 	}
 
 	.wahl {
@@ -92,9 +93,14 @@
 		cursor: pointer;
 	}
 
+	/* Blass sind Zeichen und Name. Warum die Zeile gesperrt ist, muss zu lesen sein. */
 	.wahl:disabled {
 		cursor: default;
-		opacity: 0.55;
+	}
+
+	.wahl:disabled > :global(.art),
+	.wahl:disabled .haupt {
+		opacity: 0.5;
 	}
 
 	.wahl .inhalt {
@@ -152,7 +158,7 @@
 
 	.hauptknopf {
 		width: 100%;
-		min-height: 50px;
+		min-height: var(--zeile);
 		border: none;
 		border-radius: var(--radius-rund);
 		background: var(--akzent-voll);
@@ -172,7 +178,7 @@
 	.fehler {
 		padding: var(--raum-2) var(--raum-4);
 		margin-bottom: var(--raum-2);
-		border-radius: var(--radius-gross);
+		border-radius: var(--radius);
 		background: var(--flaeche);
 		color: var(--schwere-kritisch);
 	}

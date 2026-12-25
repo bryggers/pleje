@@ -5,6 +5,7 @@
 	 * Ein Tipp auf eine Pflege öffnet das Gerät.
 	 */
 	import Seite from '#lib/components/Seite.svelte';
+	import Leer from '#lib/components/Leer.svelte';
 	import Symbol from '#lib/components/Symbol.svelte';
 	import ArtSymbol from '#lib/components/ArtSymbol.svelte';
 	import FaelligAnsicht from '#lib/components/FaelligAnsicht.svelte';
@@ -13,6 +14,7 @@
 	import { heute } from '#lib/faellig';
 	import { euro } from '#lib/geld';
 	import { pfad } from '#lib/pfad';
+	import { fest } from '#lib/umbruch';
 	import { EIN_SATZ } from '#lib/vorlesen';
 
 	let { data } = $props();
@@ -47,11 +49,11 @@
 {#snippet inhalt(e: E)}
 	<ArtSymbol schluessel={e.geraet_art} />
 	<div class="inhalt">
-		<div class="haupt">{e.titel}</div>
+		<div class="haupt">{fest(e.titel)}</div>
 		<div class="neben">
-			{[e.quelle === 'uebersprungen' ? 'Übersprungen' : null, e.neben, (e.mal ?? 1) > 1 ? `${e.mal}-mal` : null, e.wer, e.kosten_cent ? euro(e.kosten_cent) : null].filter(Boolean).join(' · ')}
+			{[e.quelle === 'uebersprungen' ? 'Übersprungen' : null, e.neben, (e.mal ?? 1) > 1 ? `${e.mal}-mal` : null, e.wer, e.kosten_cent ? euro(e.kosten_cent) : null].filter(Boolean).join('\u00a0· ')}
 		</div>
-		{#if e.notiz}<div class="notiz">{e.notiz}</div>{/if}
+		{#if e.notiz}<div class="notiz">{fest(e.notiz)}</div>{/if}
 	</div>
 	<span class="tag">{TAG.format(new Date(`${e.am}T00:00:00Z`))}</span>
 {/snippet}
@@ -62,10 +64,10 @@
 	<FaelligAnsicht ansicht="verlauf" />
 
 	{#if data.eintraege.length === 0}
-		<p class="leer">Noch nichts erledigt. Was hier landet, steht auch beim Gerät.</p>
+		<Leer symbol="erledigt" titel="Noch nichts erledigt" text="Was hier landet, steht auch beim Gerät." />
 	{:else}
 		<p class="jahr">
-			{jahr}: {zahl_jahr === 1 ? 'ein Eintrag' : `${zahl_jahr} Einträge`}{kosten_jahr ? `, zusammen ${euro(kosten_jahr)}` : ''}.
+			{jahr}: {zahl_jahr === 1 ? 'ein Eintrag' : `${zahl_jahr}\u00a0Einträge`}{kosten_jahr ? `, zusammen ${euro(kosten_jahr)}` : ''}.
 		</p>
 	{/if}
 
@@ -91,12 +93,6 @@
 </Seite>
 
 <style>
-	.leer {
-		color: var(--text-zweit);
-		text-align: center;
-		padding: var(--raum-5) var(--raum-4);
-	}
-
 	.jahr {
 		margin: calc(-1 * var(--raum-3)) 0 var(--raum-4);
 		color: var(--text-zweit);

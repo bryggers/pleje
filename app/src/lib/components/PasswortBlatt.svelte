@@ -36,7 +36,7 @@
 	}
 </script>
 
-<Formblatt {offen} titel="Passwort" klein {onschliessen}>
+<Formblatt {offen} ruht={!alt || !neu} tippen titel="Passwort" klein {onschliessen}>
 	{#snippet links()}
 		<button type="button" class="kopfknopf" onclick={onschliessen}>Abbrechen</button>
 	{/snippet}
@@ -60,7 +60,7 @@
 		{#if fehler}
 			<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>
 		{:else}
-			<p class="blatt-fussnote">Mindestens 10 Zeichen. Alle anderen Geräte werden dabei abgemeldet.</p>
+			<p class="blatt-fussnote">Mindestens 10&nbsp;Zeichen. Alle anderen Geräte werden dabei abgemeldet.</p>
 		{/if}
 	</form>
 </Formblatt>

@@ -42,9 +42,9 @@
 
 	/** Hat ein Gerät zwei Batterien, nennt Home Assistant für beide dieselbe Kennung. */
 	const schluessel = (b: B) => b.entity ?? b.id;
-	const zellen = (b: B) => (b.zelltyp ? (b.anzahl && b.anzahl > 1 ? `${b.zelltyp} × ${b.anzahl}` : b.zelltyp) : 'Zelle unbekannt');
+	const zellen = (b: B) => (b.zelltyp ? (b.anzahl && b.anzahl > 1 ? `${b.zelltyp}\u00a0× ${b.anzahl}` : b.zelltyp) : 'Zelle unbekannt');
 	const monate = (tage: number | null) =>
-		tage === null ? null : tage < 45 ? `vor ${tage} Tagen gewechselt` : `vor ${Math.round(tage / 30.44)} Monaten gewechselt`;
+		tage === null ? null : tage < 45 ? `gewechselt vor\u00a0${tage}\u00a0Tagen` : `gewechselt vor\u00a0${Math.round(tage / 30.44)}\u00a0Monaten`;
 
 	const sache = (b: B) => `batterie ${schluessel(b)}`;
 	/** Als Auftrag (lib/auftrag.ts): Der Hinweis kommt auch an, wenn man inzwischen woanders ist. */
@@ -72,7 +72,7 @@
 			hinweis_zeigen({ text: r.fehler });
 			return;
 		}
-		hinweis_zeigen({ text: r.daten.schon_drauf ? `${z.typ} stand schon auf der Einkaufsliste.` : `${z.typ} × ${z.fehlt} steht auf der Einkaufsliste.` });
+		hinweis_zeigen({ text: r.daten.schon_drauf ? `${z.typ} stand schon auf der Einkaufsliste.` : `${z.typ}\u00a0× ${z.fehlt} steht auf der Einkaufsliste.` });
 		await auffrischen(r);
 	}
 </script>
@@ -89,14 +89,14 @@
 			<div class="inhalt">
 				<div class="haupt">{b.name}</div>
 				<div class="neben">
-					{[zellen(b), b.still ? `seit ${b.still_seit_tagen === 1 ? 'gestern' : `${b.still_seit_tagen} Tagen`} still` : monate(b.alter_tage)].filter(Boolean).join(' · ')}
+					{[zellen(b), b.still ? `seit ${b.still_seit_tagen === 1 ? 'gestern' : `${b.still_seit_tagen}\u00a0Tagen`} still` : monate(b.alter_tage)].filter(Boolean).join('\u00a0· ')}
 				</div>
 			</div>
 			<span class="rechts">
 				{#if b.stand !== null}
 					<span class="stand" class:leer={b.leer} class:bald={b.bald}>
 						<span class="balken" aria-hidden="true"><span style:width="{Math.max(4, b.stand)}%"></span></span>
-						{b.stand} %
+						{b.stand}&nbsp;%
 					</span>
 				{:else}
 					<span class="stand">–</span>
@@ -120,7 +120,7 @@
 			{:else if !data.styr}
 				<div class="zettel">
 					{#each data.zettel as z (z.typ)}
-						<span class="zelle"><strong>{z.typ}</strong> × {z.n}</span>
+						<span class="zelle"><strong>{z.typ}</strong>&nbsp;× {z.n}</span>
 					{/each}
 				</div>
 			{:else}
@@ -129,9 +129,9 @@
 						<li>
 							<div class="zeile">
 								<div class="inhalt" {...EIN_SATZ}>
-									<div class="haupt"><strong>{z.typ}</strong> × {z.n}</div>
+									<div class="haupt"><strong>{z.typ}</strong>&nbsp;× {z.n}</div>
 									<div class="neben">
-										{z.vorrat ? `${z.vorrat} im Vorrat` : 'Keine im Vorrat'}{z.fehlt === 0 ? ', reicht' : `, fehlen ${z.fehlt}`}
+										{z.vorrat ? `${z.vorrat}\u00a0im Vorrat` : 'Keine im Vorrat'}{z.fehlt === 0 ? ', reicht' : `, fehlen\u00a0${z.fehlt}`}
 									</div>
 								</div>
 								{#if z.fehlt > 0}
@@ -149,8 +149,8 @@
 				</ul>
 			{/if}
 			<p class="fuss">
-				Für alles unter 25 %.{' '}{#if data.styr}
-					Im Vorrat liegen {data.lager.length ? data.lager.map((l) => `${l.typ} × ${l.menge}`).join(', ') : 'keine Batterien'} (Styr).
+				Für alles unter 25&nbsp;%.{' '}{#if data.styr}
+					Im Vorrat liegen {data.lager.length ? data.lager.map((l) => `${l.typ}\u00a0× ${l.menge}`).join(', ') : 'keine Batterien'} (Styr).
 				{:else}
 					Ohne Styr: kein Abgleich mit dem Vorrat.
 				{/if}
@@ -183,7 +183,7 @@
 					{#each rest as b (schluessel(b))}<li transition:slide={gleiten}>{@render zeile(b)}</li>{/each}
 				</ul>
 				{#if data.alter_mittel_monate !== null}
-					<p class="fuss">Im Mittel halten die Batterien hier seit {data.alter_mittel_monate} Monaten.</p>
+					<p class="fuss">Im Mittel halten die Batterien hier seit {data.alter_mittel_monate}&nbsp;Monaten.</p>
 				{/if}
 			</section>
 		{/if}
@@ -206,32 +206,6 @@
 		background: var(--akzent-leise);
 		color: var(--akzent);
 		font-variant-numeric: tabular-nums;
-	}
-
-	.kapselknopf {
-		flex: none;
-		position: relative;
-		border: none;
-		border-radius: var(--radius-rund);
-		padding: 6px 14px;
-		background: var(--akzent-leise);
-		color: var(--akzent);
-		font: inherit;
-		font-size: var(--unterzeile);
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	/* Treffer 44 px hoch, auch wenn die Kapsel flacher ist. */
-	.kapselknopf::after {
-		content: '';
-		position: absolute;
-		inset: -8px 0;
-	}
-
-	/* `aria-disabled`: Mit `disabled` verlöre der Knopf den Fokus, und VoiceOver begänne von vorn. */
-	.kapselknopf[aria-disabled='true'] {
-		opacity: 0.5;
 	}
 
 	.nichts {

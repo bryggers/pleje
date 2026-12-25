@@ -10,13 +10,15 @@ afterEach(() => {
 describe('Ansagen', () => {
 	let ansagen: (text: string) => void;
 	let blatt_geht = false;
+	/** Die Zeile, auf der man steht, ist noch zum Server unterwegs. */
+	let unterwegs = false;
 	beforeEach(async () => {
 		vi.useFakeTimers();
 		vi.resetModules();
-		blatt_geht = false;
+		blatt_geht = unterwegs = false;
 		({ ansagen } = await import('#lib/ansage'));
 	});
-	const seite = (mehr: object) => vi.stubGlobal('document', { querySelector: () => (blatt_geht ? {} : null), ...mehr });
+	const seite = (mehr: object) => vi.stubGlobal('document', { querySelector: () => (blatt_geht ? {} : null), activeElement: { closest: () => (unterwegs ? {} : null) }, ...mehr });
 	const mit_browser = () => {
 		const ariaNotify = vi.fn();
 		seite({ ariaNotify });
@@ -60,6 +62,17 @@ describe('Ansagen', () => {
 		ansagen('Hängt.');
 		vi.advanceTimersByTime(3000);
 		expect(gesagt()).toEqual(['Erledigt.', 'Hängt.']);
+	});
+
+	it('wartet auch auf die Zeile, auf der man steht: Geht sie gleich, rückt der Fokus weiter', () => {
+		const gesagt = mit_browser();
+		unterwegs = true;
+		ansagen('Erledigt.');
+		vi.advanceTimersByTime(500);
+		expect(gesagt()).toEqual([]);
+		unterwegs = false;
+		vi.advanceTimersByTime(130);
+		expect(gesagt()).toEqual(['Erledigt.']);
 	});
 
 	it('zwei kurz nacheinander kommen beide an', () => {

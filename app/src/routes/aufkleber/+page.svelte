@@ -28,7 +28,7 @@
 	<section class="gruppe">
 		<div class="liste">
 			<button type="button" class="zeile knopf" disabled={!karten.length || !data.adresse} onclick={() => window.print()}>
-				{karten.length ? `${karten.length} Aufkleber drucken` : 'Unten Geräte wählen'}
+				{karten.length ? `${karten.length}\u00a0Aufkleber drucken` : 'Erst Geräte wählen'}
 			</button>
 		</div>
 		<p class="fuss">
@@ -40,11 +40,11 @@
 	{#each data.gruppen as g, i (i)}
 		<section class="gruppe" aria-label={g.raum}>
 			<h2>{g.raum}</h2>
-			<div class="liste">
+			<ul class="liste">
 				{#each g.geraete as x (x.id)}
-					<Schalter text={x.name} bind:checked={() => !!gewaehlt[x.id], (v) => (gewaehlt[x.id] = v)} />
+					<li><Schalter text={x.name} bind:checked={() => !!gewaehlt[x.id], (v) => (gewaehlt[x.id] = v)} /></li>
 				{/each}
-			</div>
+			</ul>
 		</section>
 	{/each}
 </Seite>

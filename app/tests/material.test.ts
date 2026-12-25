@@ -60,13 +60,13 @@ describe('materialliste', () => {
 		expect([liste({ erinnern_ab: 1 }, []), liste({ erinnern_ab: 1 }, null)]).toEqual([false, null]);
 	});
 	it('nennt die Einheit, wenn es eine hat', () => {
-		expect([null, 0, 1, 45].map((n) => bestand_text(n, 'Tassen'))).toEqual(['Bestand nicht gezählt', '0 Tassen', '1 Tasse', '45 Tassen']);
-		expect([null, 0, 1, 45].map((n) => bestand_text(n))).toEqual(['Bestand nicht gezählt', 'keins da', '1 da', '45 da']);
-		expect([menge_text(45, { name: 'Kaffee', einheit: 'Tassen' }), menge_text(2, { name: 'Filter G4', einheit: null })]).toEqual(['45 Tassen Kaffee', '2 × Filter G4']);
+		expect([null, 0, 1, 45].map((n) => bestand_text(n, 'Tassen'))).toEqual(['Bestand nicht gezählt', '0\u00a0Tassen', '1\u00a0Tasse', '45\u00a0Tassen']);
+		expect([null, 0, 1, 45].map((n) => bestand_text(n))).toEqual(['Bestand nicht gezählt', 'keins da', '1\u00a0da', '45\u00a0da']);
+		expect([menge_text(45, { name: 'Kaffee', einheit: 'Tassen' }), menge_text(2, { name: 'Filter G4', einheit: null })]).toEqual(['45\u00a0Tassen Kaffee', '2\u00a0× Filter G4']);
 		expect(['0', '1', '40'].map((n) => erinnern_text(n, 'Tassen'))).toEqual([
 			'Ist nichts mehr da, erinnert Pleje ans Nachkaufen.',
-			'Ist nur noch 1 Tasse da, erinnert Pleje ans Nachkaufen.',
-			'Sind nur noch 40 Tassen da, erinnert Pleje ans Nachkaufen.'
+			'Ist nur noch 1\u00a0Tasse da, erinnert Pleje ans Nachkaufen.',
+			'Sind nur noch 40\u00a0Tassen da, erinnert Pleje ans Nachkaufen.'
 		]);
 		const kaffee = (bestand: number) => geht_zur_neige([{ name: 'Kaffee', bestand, einheit: 'Tassen', knapp: true, auf_der_liste: false }]);
 		expect([kaffee(38), kaffee(1), kaffee(0)]).toEqual(['Geht zur Neige: Kaffee (noch 38 Tassen)', 'Geht zur Neige: Kaffee (noch 1 Tasse)', 'Geht zur Neige: Kaffee (nichts mehr)']);

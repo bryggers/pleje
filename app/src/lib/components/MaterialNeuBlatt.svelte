@@ -55,9 +55,9 @@
 	}
 </script>
 
-<Formblatt {offen} titel="Neues Material" {onschliessen}>
-	{#snippet links()}
-		<button type="button" class="kopfknopf" onclick={onschliessen}>Abbrechen</button>
+<Formblatt fragt {offen} ruht={!name.trim()} tippen titel="Neues Material" {onschliessen}>
+	{#snippet links(weg)}
+		<button type="button" class="kopfknopf" onclick={weg}>Abbrechen</button>
 	{/snippet}
 	{#snippet rechts()}
 		<button type="submit" form="material-neu" class="kopfknopf fett" aria-disabled={sendet}>Sichern</button>

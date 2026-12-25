@@ -207,6 +207,26 @@ describe('Blätter und Hinweis', () => {
 		expect(auf()).toBe('b');
 	});
 
+	it('auch, wenn der Knopf unterwegs anders hieß', async () => {
+		const [alt, k] = [li('b'), wischknopf('b')];
+		k.focus();
+		d.setzen(k, 'aria-label', 'Abgehakt: b');
+		await verschwinden(alt);
+		anhaengen(li('a').parentElement!, zeile('b'));
+		m.fokus_zurueck();
+		expect(auf()).toBe('b');
+	});
+
+	it('verschwindet ein offenes Blatt samt seinem Anlass, geht es auf der Seite weiter', async () => {
+		finde('a[href="/a"]').focus();
+		const blatt = h('dialog', h('button', 'Fertig'));
+		anhaengen(d.body, blatt);
+		blatt.querySelector('button')!.focus();
+		d.gehen(li('a'));
+		await verschwinden(blatt);
+		expect(auf()).toBe('b');
+	});
+
 	it('verschwindet der Hinweis unter ihm und war vorher nichts gemerkt, beginnt es bei der Überschrift', async () => {
 		const hinweis = h('div[popover]', h('div', h('button', 'Ansehen')));
 		anhaengen(d.body, hinweis);

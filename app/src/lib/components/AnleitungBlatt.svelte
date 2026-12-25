@@ -11,6 +11,7 @@
 	import { laden } from '#lib/nachlesen';
 	import { pfad } from '#lib/pfad';
 	import { gelesen, nachfragen } from '#lib/tippen';
+	import { fest } from '#lib/umbruch';
 	import { EIN_SATZ } from '#lib/vorlesen';
 
 	let {
@@ -109,19 +110,21 @@
 	}
 </script>
 
-<Formblatt {offen} titel="Anleitung" {onschliessen}>
-	{#snippet links()}
-		<button type="button" class="kopfknopf" onclick={onschliessen}>{bearbeiten ? 'Abbrechen' : 'Fertig'}</button>
+<Formblatt fragt {offen} ruht="unveraendert" titel="Anleitung" {onschliessen}>
+	{#snippet links(weg)}
+		{#if bearbeiten}<button type="button" class="kopfknopf" onclick={weg}>Abbrechen</button>{/if}
 	{/snippet}
 	{#snippet rechts()}
 		{#if bearbeiten}
 			<button type="submit" form="anleitung" class="kopfknopf fett" aria-disabled={sendet}>Sichern</button>
+		{:else}
+			<button type="button" class="kopfknopf fett" onclick={onschliessen}>Fertig</button>
 		{/if}
 	{/snippet}
 
 	{#if aufgabe}
 		{@const a = aufgabe.anleitung}
-		<p class="blatt-fussnote worum">{aufgabe.titel} · {aufgabe.geraet.name}</p>
+		<p class="blatt-fussnote worum">{fest(aufgabe.titel)}&nbsp;· {aufgabe.geraet.name}</p>
 		{#if fehler}<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>{/if}
 
 		{#if bearbeiten}
@@ -150,7 +153,7 @@
 			{#if a.schritte}
 				<div class="blatt-karte">
 					<ol class="schritte">
-						{#each schritte(a.schritte) as s, i (i)}<li>{s}</li>{/each}
+						{#each schritte(a.schritte) as s, i (i)}<li>{fest(s)}</li>{/each}
 					</ol>
 				</div>
 			{/if}
@@ -179,7 +182,7 @@
 								</button>
 								{#if bearbeiten}
 									<button type="button" class="weg blatt-rot" aria-live="polite" disabled={sendet} onclick={() => foto_weg(id)}>
-										{sicher === id ? 'Wirklich?' : 'Entfernen'}
+										{sicher === id ? 'Wirklich?' : 'Löschen'}
 									</button>
 								{/if}
 							</figure>
@@ -274,7 +277,8 @@
 		width: 100%;
 		aspect-ratio: 4 / 3;
 		object-fit: cover;
-		border-radius: 8px;
+		/* Konzentrisch zur Karte, in der sie mit 12 px Abstand liegen. */
+		border-radius: calc(var(--radius) - var(--raum-3));
 	}
 
 	.gross img {

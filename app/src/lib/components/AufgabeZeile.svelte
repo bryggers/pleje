@@ -17,6 +17,7 @@
 	import { aufgabe_stand } from '#lib/erledigen';
 	import type { Faelligkeit } from '#lib/faellig';
 	import { pfad } from '#lib/pfad';
+	import { fest } from '#lib/umbruch';
 	import { vorladen } from '#lib/vorladen';
 
 	let {
@@ -42,7 +43,7 @@
 	} = $props();
 
 	const laeuft = $derived(aufgabe_stand(a.id) !== undefined);
-	const unter = $derived(mit_geraet ? `${a.geraet.name} · ${a.faellig.rhythmus}` : a.faellig.rhythmus);
+	const unter = $derived(mit_geraet ? `${a.geraet.name}\u00a0· ${a.faellig.rhythmus}` : a.faellig.rhythmus);
 </script>
 
 {#snippet wann()}
@@ -67,7 +68,7 @@
 		<a class="zeile" class:laeuft aria-busy={laeuft ? 'true' : undefined} use:vorladen href={pfad(`/geraete/${a.geraet.id}?von=${von}`)}>
 			<ArtSymbol schluessel={a.geraet.art} />
 			<div class="inhalt">
-				<div class="haupt">{a.titel}</div>
+				<div class="haupt">{fest(a.titel)}</div>
 				<div class="neben">{unter}</div>
 			</div>
 			{@render wann()}
@@ -76,7 +77,7 @@
 	{:else}
 		<button class="zeile" class:laeuft aria-busy={laeuft ? 'true' : undefined} type="button" onclick={() => onerledigen(false)}>
 			<div class="inhalt">
-				<div class="haupt">{a.titel}</div>
+				<div class="haupt">{fest(a.titel)}</div>
 				<div class="neben">{unter}</div>
 			</div>
 			{@render wann()}

@@ -100,9 +100,9 @@
 	}
 </script>
 
-<Formblatt {offen} titel={geraet ? 'Gerät' : 'Neues Gerät'} {onschliessen}>
-	{#snippet links()}
-		<button type="button" class="kopfknopf" onclick={onschliessen}>Abbrechen</button>
+<Formblatt fragt {offen} ruht={geraet ? 'unveraendert' : !name.trim()} tippen={!geraet} titel={geraet ? 'Gerät' : 'Neues Gerät'} {onschliessen}>
+	{#snippet links(weg)}
+		<button type="button" class="kopfknopf" onclick={weg}>Abbrechen</button>
 	{/snippet}
 	{#snippet rechts()}
 		<button type="submit" form="geraet" class="kopfknopf fett" aria-disabled={sendet}>Sichern</button>
@@ -131,7 +131,7 @@
 		</div>
 
 		<h3 class="blatt-kopf">Symbol</h3>
-		<div class="blatt-karte symbole">
+		<div class="blatt-karte raster symbole">
 			{#each Object.entries(ARTEN) as [schluessel, a] (schluessel)}
 				<!-- Nur `title`: Mit `aria-label` dazu läse VoiceOver den Namen zweimal. -->
 				<button type="button" title={a.name} aria-pressed={art === schluessel} onclick={() => (art = schluessel)}>
@@ -163,7 +163,7 @@
 			</div>
 			<div class="blatt-karte">
 				<button type="button" class="blatt-knopfzeile blatt-rot" aria-live="polite" onclick={entfernen}>
-					{sicher ? 'Wirklich entfernen?' : 'Gerät entfernen'}
+					{sicher ? 'Wirklich löschen?' : 'Gerät löschen'}
 				</button>
 			</div>
 			<p class="blatt-fussnote">Seine Aufgaben verschwinden mit. Der Verlauf bleibt erhalten.</p>
@@ -193,7 +193,7 @@
 		min-height: 48px;
 		padding: 0;
 		border: 2px solid transparent;
-		border-radius: var(--radius);
+		border-radius: var(--radius-innen);
 		background: none;
 		cursor: pointer;
 	}
