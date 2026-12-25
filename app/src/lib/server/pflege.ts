@@ -3,7 +3,8 @@
  * Batteriewechsel. Die Fälligkeit rechnet lib/faellig.ts, die Werte aus
  * HA liefert lib/server/quelle.ts.
  */
-import { and, asc, between, desc, eq, gt, gte, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, between, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { unionAll } from 'drizzle-orm/pg-core';
 import { db } from './db';
 import { fotos_je_aufgabe } from './anleitung';
 import type { Anleitung } from '#lib/anleitung';
@@ -21,6 +22,8 @@ import { auf_die_liste, buchung_zuruecknehmen, einkaufsliste, entnehmen, styr, z
 import { HAND_NACH_SPRUNG_TAGE, SPRUNG_NACH_HAND_TAGE } from './sprung';
 import { lager_lesen, material_lesen, material_verbuchen, material_zurueck, offene_bestellungen } from './material';
 import { am_geraet, auf_vorrat, materialliste, mit_material, type Lager, type Material, type Posten } from '#lib/material';
+import type { Jahreszahl } from '#lib/jahressumme';
+import type { Stueck } from '#lib/nachschub';
 import { fuers_log, grund } from './log';
 import { BALD_AB, LEER_AB } from './batterie_stand';
 
@@ -281,10 +284,10 @@ export async function geraet_lesen(id: number) {
 	const [z] = await db.select({ g: geraet, r: raum }).from(geraet).leftJoin(raum, eq(geraet.raumId, raum.id)).where(eq(geraet.id, id));
 	if (!z || !z.g.aktiv) return null;
 	// Alle Aufgaben, nicht nur seine: Was vom Material fehlt, hängt auch am Bedarf der anderen Geräte.
-	const [alle, verlauf] = await Promise.all([aufgaben_mit_stand(), verlauf_lesen({ geraet_id: id, grenze: 50, buendeln: true })]);
+	const [alle, verlauf, kosten] = await Promise.all([aufgaben_mit_stand(), verlauf_stueck({ geraet_id: id }), kosten_von(id)]);
 	const aufgaben = alle.filter((a) => a.geraet.id === id);
 	const material = await material_mit_stand(alle, (m) => am_geraet(m, id, aufgaben));
-	return { geraet: z.g, raum: z.r?.name ?? null, aufgaben, material, verlauf };
+	return { geraet: z.g, raum: z.r?.name ?? null, aufgaben, material, verlauf: verlauf.zeilen, verlauf_weiter: verlauf.weiter, kosten };
 }
 
 /**
@@ -452,7 +455,7 @@ const nur_abgehakt = and(
  * Ansichten) steht nur Abgehaktes je Monat in einer Zeile und zählt nicht zur
  * `grenze`: Tägliches verdrängte sonst nach wenigen Wochen alles andere.
  */
-export async function verlauf_lesen(o: { geraet_id?: number; grenze?: number; ab?: string; buendeln?: boolean } = {}): Promise<VerlaufEintrag[]> {
+export async function verlauf_lesen(o: { geraet_id?: number; grenze?: number; ab?: string; vor?: string; buendeln?: boolean } = {}): Promise<VerlaufEintrag[]> {
 	const grenze = o.grenze ?? 300;
 	const e = await db
 		.select({ e: erledigt, a: aufgabe, g: geraet, wer: benutzer.anzeigename })
@@ -460,7 +463,7 @@ export async function verlauf_lesen(o: { geraet_id?: number; grenze?: number; ab
 		.innerJoin(aufgabe, eq(erledigt.aufgabeId, aufgabe.id))
 		.innerJoin(geraet, eq(aufgabe.geraetId, geraet.id))
 		.leftJoin(benutzer, eq(erledigt.benutzerId, benutzer.id))
-		.where(and(o.geraet_id === undefined ? undefined : eq(aufgabe.geraetId, o.geraet_id), o.ab ? gte(erledigt.am, o.ab) : undefined, o.buendeln ? sql`(${nur_abgehakt}) is not true` : undefined))
+		.where(and(o.geraet_id === undefined ? undefined : eq(aufgabe.geraetId, o.geraet_id), o.ab ? gte(erledigt.am, o.ab) : undefined, o.vor ? lt(erledigt.am, o.vor) : undefined, o.buendeln ? sql`(${nur_abgehakt}) is not true` : undefined))
 		.orderBy(desc(erledigt.am), desc(erledigt.id))
 		.limit(grenze);
 	const liste: VerlaufEintrag[] = e.map((z) => ({
@@ -484,7 +487,7 @@ export async function verlauf_lesen(o: { geraet_id?: number; grenze?: number; ab
 			.select({ b: batteriewechsel, wer: benutzer.anzeigename })
 			.from(batteriewechsel)
 			.leftJoin(benutzer, eq(batteriewechsel.benutzerId, benutzer.id))
-			.where(and(eq(batteriewechsel.verworfen, false), o.ab ? gte(batteriewechsel.am, o.ab) : undefined))
+			.where(and(eq(batteriewechsel.verworfen, false), o.ab ? gte(batteriewechsel.am, o.ab) : undefined, o.vor ? lt(batteriewechsel.am, o.vor) : undefined))
 			.orderBy(desc(batteriewechsel.am), desc(batteriewechsel.id))
 			.limit(grenze);
 		for (const z of b) {
@@ -507,10 +510,10 @@ export async function verlauf_lesen(o: { geraet_id?: number; grenze?: number; ab
 	}
 	const neueste_zuerst = (x: VerlaufEintrag, y: VerlaufEintrag) => (x.am < y.am ? 1 : x.am > y.am ? -1 : y.id - x.id);
 	const einzeln = liste.sort(neueste_zuerst).slice(0, grenze);
-	return o.buendeln ? [...einzeln, ...(await abgehakt_je_monat(o.geraet_id))].sort(neueste_zuerst) : einzeln;
+	return o.buendeln ? [...einzeln, ...(await abgehakt_je_monat(o))].sort(neueste_zuerst) : einzeln;
 }
 
-async function abgehakt_je_monat(geraet_id?: number): Promise<VerlaufEintrag[]> {
+async function abgehakt_je_monat({ geraet_id, ab, vor }: { geraet_id?: number; ab?: string; vor?: string }): Promise<VerlaufEintrag[]> {
 	const monat = sql<string>`to_char(${erledigt.am}, 'YYYY-MM')`;
 	const zeilen = await db
 		.select({
@@ -528,7 +531,7 @@ async function abgehakt_je_monat(geraet_id?: number): Promise<VerlaufEintrag[]> 
 		.from(erledigt)
 		.innerJoin(aufgabe, eq(erledigt.aufgabeId, aufgabe.id))
 		.innerJoin(geraet, eq(aufgabe.geraetId, geraet.id))
-		.where(and(nur_abgehakt, geraet_id === undefined ? undefined : eq(aufgabe.geraetId, geraet_id)))
+		.where(and(nur_abgehakt, geraet_id === undefined ? undefined : eq(aufgabe.geraetId, geraet_id), ab ? gte(erledigt.am, ab) : undefined, vor ? lt(erledigt.am, vor) : undefined))
 		.groupBy(aufgabe.id, geraet.id, monat);
 	return zeilen.map((z) => ({
 		schluessel: `t${z.aufgabe_id}-${z.monat}`,
@@ -546,6 +549,52 @@ async function abgehakt_je_monat(geraet_id?: number): Promise<VerlaufEintrag[]> 
 		geraet_art: z.geraet_art,
 		mal: z.mal
 	}));
+}
+
+/** So viele Zeilen bringt der Verlauf mindestens auf einmal, immer in ganzen Monaten: Sonst stimmte nicht, was ein Monat gekostet hat. */
+export const VERLAUF_ZEILEN = 60;
+
+/**
+ * Ein Stück des Verlaufs, neueste zuerst, ab dem Monat vor `vor`. `weiter` ist der Monatserste, vor dem es weitergeht,
+ * `null` am Ende. Mit `bis` reicht das Stück genau bis dahin zurück (`null`: bis zum Anfang): So holt eine offene Liste
+ * noch einmal, was sie schon zeigt.
+ */
+export async function verlauf_stueck(o: { geraet_id?: number; vor?: string; bis?: string | null } = {}): Promise<Stueck<VerlaufEintrag>> {
+	let ab = o.bis ?? null;
+	if (o.bis === undefined) {
+		const einzeln = db
+			.select({ am: erledigt.am })
+			.from(erledigt)
+			.innerJoin(aufgabe, eq(erledigt.aufgabeId, aufgabe.id))
+			.where(and(o.geraet_id === undefined ? undefined : eq(aufgabe.geraetId, o.geraet_id), o.vor ? lt(erledigt.am, o.vor) : undefined, sql`(${nur_abgehakt}) is not true`));
+		const gewechselt = db
+			.select({ am: batteriewechsel.am })
+			.from(batteriewechsel)
+			.where(and(eq(batteriewechsel.verworfen, false), o.geraet_id === undefined ? undefined : sql`false`, o.vor ? lt(batteriewechsel.am, o.vor) : undefined));
+		const [letzte] = await unionAll(einzeln, gewechselt).orderBy(sql`am desc`).offset(VERLAUF_ZEILEN - 1).limit(1);
+		ab = letzte ? `${letzte.am.slice(0, 7)}-01` : null;
+	}
+	const zeilen = await verlauf_lesen({ geraet_id: o.geraet_id, ab: ab ?? undefined, vor: o.vor, grenze: 100_000, buendeln: true });
+	return { zeilen, weiter: ab };
+}
+
+/** Wie oft in jedem Jahr etwas getan wurde und was es gekostet hat. Ausgelassenes zählt nicht: Da hat niemand etwas getan. */
+export async function jahreszahlen(): Promise<Jahreszahl[]> {
+	const getan = db.select({ am: erledigt.am, cent: erledigt.kostenCent }).from(erledigt).where(ne(erledigt.quelle, 'uebersprungen'));
+	const gewechselt = db.select({ am: batteriewechsel.am, cent: sql<number | null>`null::int` }).from(batteriewechsel).where(eq(batteriewechsel.verworfen, false));
+	const x = unionAll(getan, gewechselt).as('x');
+	const jahr = sql<string>`to_char(${x.am}, 'YYYY')`;
+	return db.select({ jahr, zahl: sql<number>`count(*)::int`, kosten: sql<number>`coalesce(sum(${x.cent}), 0)::int` }).from(x).groupBy(jahr);
+}
+
+/** Was ein Gerät bisher gekostet hat, auch das, was die Seite noch nicht geladen hat. */
+async function kosten_von(geraet_id: number): Promise<number> {
+	const [z] = await db
+		.select({ cent: sql<number>`coalesce(sum(${erledigt.kostenCent}), 0)::int` })
+		.from(erledigt)
+		.innerJoin(aufgabe, eq(erledigt.aufgabeId, aufgabe.id))
+		.where(eq(aufgabe.geraetId, geraet_id));
+	return z.cent;
 }
 
 /** „CR2032“, „AAA × 2“. */

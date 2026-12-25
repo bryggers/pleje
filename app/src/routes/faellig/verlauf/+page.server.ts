@@ -1,10 +1,11 @@
 import type { Actions, PageServerLoad } from './$types';
-import { verlauf_lesen } from '#lib/server/pflege';
+import { jahreszahlen, verlauf_stueck } from '#lib/server/pflege';
 import { zuruecknehmen_aktion } from '#lib/server/aktionen';
 
 export const load: PageServerLoad = async ({ depends }) => {
 	depends('app:pflege');
-	return { eintraege: await verlauf_lesen({ grenze: 500, buendeln: true }) };
+	const [{ zeilen, weiter }, jahre] = await Promise.all([verlauf_stueck(), jahreszahlen()]);
+	return { eintraege: zeilen, weiter, jahre };
 };
 
 export const actions: Actions = { zuruecknehmen: zuruecknehmen_aktion };

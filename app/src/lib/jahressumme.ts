@@ -1,15 +1,12 @@
 /**
- * Die Zeile über dem Verlauf: „2026: 17 Einträge, zusammen 38,90 €.“ Rein, getestet.
+ * Die Zeile über dem Verlauf: „2026: 17 Einträge, zusammen 38,90 €.“ Rein, getestet. Gezählt hat die Datenbank
+ * (`jahreszahlen` in lib/server/pflege.ts), denn die Seite hat meist nur den Anfang des Verlaufs.
  * Am 1. Januar steht im neuen Jahr noch nichts. Bis dahin gilt das letzte weiter, statt „2027: 0 Einträge“.
  */
-type Eintrag = { am: string; quelle: string; mal?: number; kosten_cent: number | null };
+export type Jahreszahl = { jahr: string; zahl: number; kosten: number };
 
-/** Ausgelassenes zählt nicht: Da hat niemand etwas getan. `null`, wenn es nichts zu zählen gibt. */
-export function jahressumme(eintraege: Eintrag[], heute: string): { jahr: string; zahl: number; kosten: number } | null {
-	const getan = eintraege.filter((e) => e.quelle !== 'uebersprungen');
-	const jahre = getan.map((e) => e.am.slice(0, 4)).filter((j) => j <= heute.slice(0, 4));
-	if (!jahre.length) return null;
-	const jahr = jahre.reduce((x, y) => (y > x ? y : x));
-	const darin = getan.filter((e) => e.am.startsWith(jahr));
-	return { jahr, zahl: darin.reduce((n, e) => n + (e.mal ?? 1), 0), kosten: darin.reduce((n, e) => n + (e.kosten_cent ?? 0), 0) };
+/** `null`, wenn es nichts zu zählen gibt. */
+export function jahressumme(jahre: Jahreszahl[], heute: string): Jahreszahl | null {
+	const bisher = jahre.filter((j) => j.jahr <= heute.slice(0, 4));
+	return bisher.length ? bisher.reduce((x, y) => (y.jahr > x.jahr ? y : x)) : null;
 }

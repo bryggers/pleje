@@ -11,24 +11,29 @@
 	import FaelligAnsicht from '#lib/components/FaelligAnsicht.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
 	import Gruppenkopf from '#lib/components/Gruppenkopf.svelte';
+	import ListenEnde from '#lib/components/ListenEnde.svelte';
 	import { heute } from '#lib/faellig';
 	import { euro } from '#lib/geld';
 	import { jahressumme } from '#lib/jahressumme';
 	import { pfad } from '#lib/pfad';
 	import { fest } from '#lib/umbruch';
+	import { verlauf_liste } from '#lib/verlauf_liste';
 	import { EIN_SATZ } from '#lib/vorlesen';
 
 	let { data } = $props();
 
 	type E = (typeof data.eintraege)[number];
+	const liste = verlauf_liste(() => ({ zeilen: data.eintraege, weiter: data.weiter }));
 	const MONAT = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 	const TAG = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
 
 	const monate = $derived.by(() => {
 		const m = new Map<string, E[]>();
-		for (const e of data.eintraege) {
+		for (const e of liste.zeilen) {
 			const k = e.am.slice(0, 7);
-			m.set(k, [...(m.get(k) ?? []), e]);
+			const darin = m.get(k);
+			if (darin) darin.push(e);
+			else m.set(k, [e]);
 		}
 		return [...m.entries()].map(([k, liste]) => ({
 			schluessel: k,
@@ -39,7 +44,7 @@
 	});
 
 	// Mit den Daten neu gerechnet: Bleibt die Seite über Silvester offen, zählt danach das neue Jahr.
-	const jahr = $derived(jahressumme(data.eintraege, heute()));
+	const jahr = $derived(jahressumme(data.jahre, heute()));
 </script>
 
 <svelte:head><title>Verlauf – Pleje</title></svelte:head>
@@ -61,11 +66,11 @@
 
 	<FaelligAnsicht ansicht="verlauf" />
 
-	{#if data.eintraege.length === 0}
+	{#if liste.zeilen.length === 0}
 		<Leer symbol="erledigt" titel="Noch nichts erledigt" text="Was hier landet, steht auch beim Gerät." />
 	{:else if jahr}
 		<p class="jahr">
-			{jahr.jahr}: {jahr.zahl === 1 ? 'ein Eintrag' : `${jahr.zahl}\u00a0Einträge`}{jahr.kosten ? `, zusammen ${euro(jahr.kosten)}` : ''}.
+			{jahr.jahr}: {jahr.zahl === 1 ? 'ein Eintrag' : `${jahr.zahl.toLocaleString('de-DE')}\u00a0Einträge`}{jahr.kosten ? `, zusammen ${euro(jahr.kosten)}` : ''}.
 		</p>
 	{/if}
 
@@ -88,6 +93,7 @@
 			</ul>
 		</section>
 	{/each}
+	<ListenEnde {liste} />
 </Seite>
 
 <style>

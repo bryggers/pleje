@@ -83,7 +83,7 @@ describe('Tägliches im Verlauf', () => {
 			['2026-09-12', 'Düngen', null, 'hand', null],
 			['2026-09-01', 'Umtopfen', null, 'hand', null]
 		]);
-		// Beim Gerät stehen höchstens 50 Zeilen, Seltenes ist trotzdem dabei.
+		// Beim Gerät kommt der Verlauf stückweise. Gebündelt zählt nicht mit, Seltenes ist gleich im ersten dabei.
 		expect((await geraet_lesen(g.id))!.verlauf.map((e) => e.titel)).toContain('Umtopfen');
 		// Die Schnittstelle bekommt weiter jedes einzelne Mal.
 		expect((await verlauf_lesen({ ab: '2026-01-01', grenze: 1000 })).length).toBe(80);

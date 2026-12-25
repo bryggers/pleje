@@ -16,6 +16,7 @@
 	import GeraetBlatt from '#lib/components/GeraetBlatt.svelte';
 	import ErledigenBlatt from '#lib/components/ErledigenBlatt.svelte';
 	import Kringel from '#lib/components/Kringel.svelte';
+	import ListenEnde from '#lib/components/ListenEnde.svelte';
 	import { aufgabe_stand, schnell_erledigen } from '#lib/erledigen';
 	import { spuerbar } from '#lib/haptik';
 	import { nach_safari } from '#lib/nach_safari';
@@ -24,6 +25,7 @@
 	import { datum_lesbar, heute, monat_lesbar } from '#lib/faellig';
 	import { euro } from '#lib/geld';
 	import { fest } from '#lib/umbruch';
+	import { verlauf_liste } from '#lib/verlauf_liste';
 	import { EIN_SATZ } from '#lib/vorlesen';
 
 	let { data } = $props();
@@ -63,7 +65,10 @@
 			data.geraet.garantieBis && { name: 'Garantie bis', wert: datum_lesbar(data.geraet.garantieBis, heute()) }
 		].filter(Boolean) as { name: string; wert: string }[]
 	);
-	const kosten = $derived(data.verlauf.reduce((s, e) => s + (e.kosten_cent ?? 0), 0));
+	const verlauf = verlauf_liste(
+		() => ({ zeilen: data.verlauf, weiter: data.verlauf_weiter }),
+		() => data.geraet.id
+	);
 </script>
 
 <svelte:head><title>{data.geraet.name} – Pleje</title></svelte:head>
@@ -155,9 +160,9 @@
 
 	<section class="gruppe" aria-label="Verlauf">
 		<h2>Verlauf</h2>
-		{#if data.verlauf.length}
+		{#if verlauf.zeilen.length}
 			<ul class="liste">
-				{#each data.verlauf as e (e.schluessel)}
+				{#each verlauf.zeilen as e (e.schluessel)}
 					{@const neben = [(e.mal ?? 1) > 1 ? `${e.mal}-mal im ${monat_lesbar(e.am, heute())}` : null, e.wer, e.quelle === 'ha' ? 'aus Home Assistant' : null, e.quelle === 'uebersprungen' ? 'Übersprungen' : null, e.kosten_cent ? euro(e.kosten_cent) : null].filter(Boolean).join('\u00a0· ')}
 					<li>
 						<div class="zeile" {...EIN_SATZ}>
@@ -173,7 +178,8 @@
 					</li>
 				{/each}
 			</ul>
-			{#if kosten > 0}<p class="fuss">Zusammen {euro(kosten)}.</p>{/if}
+			<ListenEnde liste={verlauf} />
+			{#if !verlauf.mehr && data.kosten > 0}<p class="fuss">Zusammen {euro(data.kosten)}.</p>{/if}
 		{:else}
 			<p class="fuss">Noch nichts eingetragen.</p>
 		{/if}

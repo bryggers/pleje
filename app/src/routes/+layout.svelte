@@ -28,7 +28,7 @@
 	import { nur_gemeintes } from '#lib/gemeint';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { bereich_getippt, bewegung_zu_ende, laeuft, tipp_weiterreichen, uebergang } from '#lib/uebergang';
-	import { verlasse, wieder_da, wo_war } from '#lib/wo_war';
+	import { verlasse, wieder_da, wo_war, zurueck_zur_liste } from '#lib/wo_war';
 	import { ort as ort_von } from '#lib/ebenen';
 	import { zeile_halten, zeile_loslassen } from '#lib/zeile';
 	import { merken, verlassen } from '#lib/verlauf.svelte';
@@ -152,6 +152,7 @@
 			const s = wo_war(ziel);
 			if (!s) return;
 			e.preventDefault();
+			zurueck_zur_liste(s.href);
 			// Vielleicht gibt es sie inzwischen nicht mehr, dann an den Anfang des Bereichs.
 			void goto(pfad(s.href)).then(() => (page.error ? goto(pfad(ziel), { replace: true }) : window.scrollTo(0, s.y)));
 			return;

@@ -54,17 +54,19 @@ describe('Der Tag beginnt um Mitternacht in Berlin', () => {
 });
 
 describe('Die Zeile über dem Verlauf', () => {
-	const e = (am: string, kosten_cent: number | null = null, mehr = {}) => ({ am, kosten_cent, quelle: 'hand', ...mehr });
-	const alt = [e('2026-12-31', 1000), e('2026-12-24', null, { mal: 12 }), e('2025-12-31', 9900)];
+	const [j2025, j2026, j2027] = [
+		{ jahr: '2025', zahl: 1, kosten: 9900 },
+		{ jahr: '2026', zahl: 13, kosten: 1000 },
+		{ jahr: '2027', zahl: 1, kosten: 250 }
+	];
 	it('zählt das laufende Jahr und an Neujahr noch das alte, bis etwas darin steht', () => {
-		expect(jahressumme(alt, '2026-12-31')).toEqual({ jahr: '2026', zahl: 13, kosten: 1000 });
-		expect(jahressumme(alt, '2027-01-01')).toEqual({ jahr: '2026', zahl: 13, kosten: 1000 });
-		expect(jahressumme([e('2027-01-01', 250), ...alt], '2027-01-01')).toEqual({ jahr: '2027', zahl: 1, kosten: 250 });
+		expect(jahressumme([j2025, j2026], '2026-12-31')).toEqual(j2026);
+		expect(jahressumme([j2026, j2025], '2027-01-01')).toEqual(j2026);
+		expect(jahressumme([j2025, j2027, j2026], '2027-01-01')).toEqual(j2027);
 	});
-	it('Ausgelassenes macht noch kein neues Jahr', () => {
-		expect(jahressumme([e('2027-01-01', null, { quelle: 'uebersprungen' }), ...alt], '2027-01-01')?.jahr).toBe('2026');
-		// Im Dezember schon für den Januar ausgelassen (tag_des_auslassens), oder gar nichts getan.
-		expect(jahressumme([e('2027-01-01', null, { quelle: 'uebersprungen' })], '2026-12-31')).toBeNull();
+	it('was schon für nächstes Jahr dasteht, zählt erst dann', () => {
+		expect(jahressumme([j2026, j2027], '2026-12-31')).toEqual(j2026);
+		expect(jahressumme([j2027], '2026-12-31')).toBeNull();
 		expect(jahressumme([], '2027-01-01')).toBeNull();
 	});
 });
