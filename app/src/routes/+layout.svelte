@@ -770,16 +770,22 @@
 			font-weight: 650;
 		}
 
-		/* Schmal: die Zahl klein neben dem Symbol, ohne eigenen Grund. */
+		/* Schmal: die Zahl klein an der Ecke des Symbols, auf dem Grund der Leiste. An der Kapsel des gewählten Bereichs spart er sie aus, sonst stünde Grau auf der Farbe. */
 		.zahl-leise {
 			display: block;
 			position: absolute;
-			top: 1px;
-			left: calc(50% + 17px);
+			top: -2px;
+			left: calc(50% + 13px);
+			box-sizing: border-box;
+			min-width: 17px;
+			padding-inline: 3px;
+			border-radius: var(--radius-rund);
+			background: var(--seitengrund);
 			color: var(--text-zweit);
 			font-size: 0.6875rem;
 			font-weight: 600;
 			line-height: 17px;
+			text-align: center;
 			font-variant-numeric: tabular-nums;
 		}
 
@@ -901,7 +907,10 @@
 
 		.geruest:not([data-seitenleiste='zu']) .zahl-leise {
 			position: static;
+			min-width: 0;
 			margin-left: auto;
+			padding: 0;
+			background: none;
 			font-size: var(--unterzeile);
 			font-weight: 400;
 		}

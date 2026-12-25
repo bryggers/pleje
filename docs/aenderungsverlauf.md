@@ -2,6 +2,8 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-25: Am iPad ist die Zahl am ausgewählten Bereich wieder zu lesen. Sie stand grau auf der
+  Farbe.
 - 2026-12-25: **VoiceOver ist auch in einem offenen Blatt zu hören.** Was Pleje dort ansagte,
   etwa „Foto gelöscht.“, ging bisher verloren. „Wirklich?“ liest beim zweiten Tipp nicht mehr
   den alten Knopf vor, sondern sagt, was geschehen ist.
