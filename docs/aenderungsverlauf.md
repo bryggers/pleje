@@ -2,6 +2,12 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-25: **Der Jahreswechsel ist durchgespielt.**
+  - Am 1. Januar steht über dem Verlauf weiter das alte Jahr, bis im neuen etwas erledigt ist,
+    statt „2027: 0 Einträge“.
+  - Wer „Dezember 2026“ im Jahresplan über Mitternacht offen lässt, landet danach im Jahresplan
+    und nicht auf einer Fehlerseite.
+  - „Gestern“ stimmt auch am Tag nach der Zeitumstellung.
 - 2026-12-25: **Blätter und Seitenwechsel laufen ruhig.** Nachgesehen Bild für Bild in Safaris Motor.
   - Ein Blatt kam manchmal leer herein und füllte sich erst, als es stand. Und es sprang los, statt
     anzulaufen.

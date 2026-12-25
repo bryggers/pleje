@@ -11,7 +11,7 @@
  * sagt, dass er selbst nichts gezeigt hat (`hasUAVisualTransition === false`).
  */
 import type { OnNavigate } from '$app/navigation';
-import { navigating, page } from '$app/state';
+import { navigating } from '$app/state';
 import { ebene, ohne_bewegung, ort } from './ebenen';
 
 type Griff = { art: 'zurueck' | 'oben' | 'bereich'; ziel?: string };
@@ -76,7 +76,7 @@ export function uebergang(nav: OnNavigate, fahrt?: (nav: OnNavigate, wohin: 'vor
 		delete document.documentElement.dataset.steht;
 		delete document.documentElement.dataset.rahmenNeu;
 		document.documentElement.dataset.richtung = wohin;
-		if (page.state.einstellungen || !document.querySelector('.navigation')) document.documentElement.dataset.rahmenNeu = '';
+		if (document.documentElement.classList.contains('einstellungen-offen') || !document.querySelector('.navigation')) document.documentElement.dataset.rahmenNeu = '';
 		const t = document.startViewTransition(async () => {
 			// Ein paar Millisekunden liegen zwischen Adresse und Bild. Ging es in der Zeit schon
 			// wieder zurück, setzte SvelteKit (3.5) die alte Seite trotzdem noch ein, unter der

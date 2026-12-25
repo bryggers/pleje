@@ -20,10 +20,11 @@ const wechsel = (von: string, nach: string, mehr = {}) => {
 
 /** Hat die Seite eine Leiste unten? */
 let rahmen = true;
+let einstellungen = false;
 const liegt = (y: number) => (y < 50 ? 'button' : y < 100 ? '.zurueck' : y < 700 ? '.zeile' : '.navigation a');
 /** Eine Seite, die nur kann, was der Übergang braucht. `bild()` ist der Augenblick, in dem der Browser die neue Seite haben will. */
 function buehne() {
-	const html = { dataset: {} as Record<string, string> };
+	const html = { dataset: {} as Record<string, string>, classList: { contains: (k: string) => k === 'einstellungen-offen' && einstellungen } };
 	const laeufe: { bild: () => Promise<void>; ende: () => void; uebersprungen: number }[] = [];
 	const unten: Record<string, () => void> = {};
 	vi.stubGlobal('window', { addEventListener: vi.fn() });
@@ -53,6 +54,7 @@ beforeEach(async () => {
 afterEach(() => {
 	page.state = {};
 	rahmen = true;
+	einstellungen = false;
 });
 const ruhe = () => new Promise((r) => setTimeout(r));
 /** Wohin es schiebt, `null`: gar nicht. */
@@ -143,8 +145,8 @@ describe('Mitten in der Bewegung', () => {
 		await ruhe();
 		expect([u.laeuft(), b.html.dataset.richtung]).toEqual([false, undefined]);
 	});
-	it.each([['aus den Einstellungen', { einstellungen: true }, true], ['von einer Seite ohne Leiste', {}, false]])('sagt app.css %s, dass der Rahmen erst dazukommt, und wann die neue Seite dasteht', async (_, state, leiste) => {
-		page.state = state;
+	it.each([['aus den Einstellungen', true, true], ['von einer Seite ohne Leiste', false, false]])('sagt app.css %s, dass der Rahmen erst dazukommt, und wann die neue Seite dasteht', async (_, darueber, leiste) => {
+		einstellungen = darueber;
 		rahmen = leiste;
 		const da = Promise.resolve();
 		const nav = wechsel('/faellig', '/aufkleber', { complete: da });

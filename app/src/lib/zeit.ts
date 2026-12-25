@@ -35,10 +35,9 @@ export function tag_schluessel(d: Date | string): string {
 
 /** „Heute“, „Gestern“ oder „Mo., 15. Dez.“ */
 export function tag_name(d: Date | string, jetzt = new Date()): string {
-	const k = tag_schluessel(d);
-	if (k === tag_schluessel(jetzt)) return 'Heute';
-	if (k === tag_schluessel(new Date(jetzt.getTime() - 86400000))) return 'Gestern';
-	return tag_kurz.format(als_datum(d));
+	// In Kalendertagen, nicht 24 Stunden zurück: Zur Zeitumstellung hat ein Tag 23 oder 25.
+	const tage = tage_seit(d, jetzt);
+	return tage === 0 ? 'Heute' : tage === 1 ? 'Gestern' : tag_kurz.format(als_datum(d));
 }
 
 export function tag_ausgeschrieben(d: Date | string): string {
