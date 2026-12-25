@@ -12,5 +12,5 @@ vi.mock('../src/lib/server/db/index.ts', async () => {
 	const schema = await import('../src/lib/server/db/schema');
 	const db = drizzle(new PGlite(), { schema });
 	await migrate(db, { migrationsFolder: './drizzle' });
-	return { db, schema };
+	return { db, schema, db_schliessen: vi.fn(async () => {}) };
 });

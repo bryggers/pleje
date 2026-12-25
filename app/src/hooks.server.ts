@@ -22,6 +22,7 @@ import {
 import { fuers_log, grund } from '#lib/server/log';
 import { verbrauch_nachziehen } from '#lib/server/material';
 import { batterien_uebernehmen } from '#lib/server/pflege';
+import { db_schliessen } from '#lib/server/db';
 import { metriken_starten } from '#lib/server/metriken';
 import { staende_nachziehen } from '#lib/server/staende';
 import { verbund_nachholen } from '#lib/server/verbund';
@@ -74,6 +75,8 @@ export const init: ServerInit = () => {
 	// Offene Ereignisströme sofort schließen, sonst wartet der Server beim Beenden auf sie.
 	process.once('SIGTERM', alle_stroeme_schliessen);
 	process.once('SIGINT', alle_stroeme_schliessen);
+	// Und wenn die letzte Antwort hinaus ist, die Datenbank. Sonst liefe er weiter, bis Docker ihn nach zehn Sekunden abbricht, und so lange wäre Pleje weg.
+	process.once('sveltekit:shutdown', () => void db_schliessen().catch((e) => console.error('Pleje: Fehler beim Beenden:', grund(e))));
 };
 
 /** Was niemand abgefangen hat. Ohne die Werte der Abfrage (lib/server/log.ts). */

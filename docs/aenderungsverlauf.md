@@ -2,6 +2,8 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-25: Beim Einspielen einer neuen Fassung ist Pleje nur noch kurz weg. War eine Seite offen,
+  wartete der Server bisher auf seine eigene Datenbank, bis Docker ihn nach zehn Sekunden abbrach.
 - 2026-12-25: Ein zweiter Tipp auf „Rückgängig“ öffnet nicht mehr, was darunter liegt.
 - 2026-12-25: Am iPad ist die Zahl am ausgewählten Bereich wieder zu lesen, sie stand grau auf der
   Farbe. Unter kleinen Blättern ist kein leerer Streifen mehr, und in der schmalen Leiste steht der
