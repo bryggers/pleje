@@ -84,6 +84,8 @@
 		padding: 0;
 		margin: 0 0 var(--raum-5);
 		display: grid;
+		/* Sonst schöben die Symbole bei großer Schrift die Zahl aus dem Bild. */
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--raum-1);
 	}
 
@@ -124,10 +126,21 @@
 		overflow: hidden;
 	}
 
+	@container style(--ab-ax1: 1px) {
+		.symbole {
+			flex-wrap: wrap;
+		}
+	}
+
 	em {
 		font-style: normal;
 		font-size: var(--fussnote);
 		color: var(--text-zweit);
+	}
+
+	/* In der Liste der Titel, die selbst schon klein ist (nur ab 700 px). */
+	.titel em {
+		font-size: 0.76em;
 	}
 
 	.lang,

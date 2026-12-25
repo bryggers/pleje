@@ -104,7 +104,7 @@
 		<p class="blatt-fussnote">Pleje läuft als App in Home Assistant und ist von selbst verbunden. Hier gibt es nichts einzutragen.</p>
 		{#if offen}<HaOptionen />{/if}
 	{:else}
-	<form id="verbindung-{dienst}" onsubmit={verbinden} novalidate>
+	<form id="verbindung-{dienst}" onsubmit={verbinden} oninput={() => (fehler = null)} novalidate>
 		<div class="blatt-karte">
 			<label class="blatt-zeile">
 				<span>Server</span>

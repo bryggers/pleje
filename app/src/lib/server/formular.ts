@@ -3,6 +3,7 @@
  * Ausnahmen. Datum als `JJJJ-MM-TT`, Kosten als „38,90“ oder „38.90“.
  */
 import { fail } from '@sveltejs/kit';
+import { adresse_gueltig } from '#lib/anleitung';
 import { heute, ist_tag } from '#lib/faellig';
 
 /** Mehr passt nicht in eine Spalte (`integer`), und die Abfrage damit scheiterte. */
@@ -23,17 +24,27 @@ export function datum_feld(form: FormData, name: string): string | null {
 
 /** Kosten in Cent; leer = null, Unsinn = undefined. */
 export function kosten_feld(form: FormData, name: string): number | null | undefined {
-	const roh = String(form.get(name) ?? '').trim().replace(/\s*€$/, '');
+	const roh = String(form.get(name) ?? '').replace(/€|EUR|\s/gi, '');
 	if (!roh) return null;
-	const m = roh.match(/^(\d{1,6})(?:[.,](\d{1,2}))?$/);
+	// „1.234,50“ kommt aus einer Rechnung hierher: Ein Punkt vor genau drei Ziffern trennt Tausender.
+	const m = roh.match(/^([1-9]\d{0,2}(?:\.\d{3})+|\d{1,6})(?:,(\d{1,2}))?$/) ?? roh.match(/^(\d{1,6})\.(\d{1,2})$/);
 	if (!m) return undefined;
-	return Number(m[1]) * 100 + Number((m[2] ?? '0').padEnd(2, '0'));
+	const cent = Number(m[1].replaceAll('.', '')) * 100 + Number((m[2] ?? '0').padEnd(2, '0'));
+	return cent < 100_000_000 ? cent : undefined;
 }
 
 export function text_feld(form: FormData, name: string, max = 2000): string | null {
-	// Ein Nullzeichen nimmt Postgres nicht an.
-	const roh = String(form.get(name) ?? '').replaceAll('\0', '').trim();
+	// Ein Nullzeichen nimmt Postgres nicht an. Und ein Formular schickt jede neue Zeile als zwei Zeichen, eine lange Notiz wäre damit am Ende abgeschnitten.
+	const roh = String(form.get(name) ?? '').replaceAll('\0', '').replace(/\r\n?/g, '\n').trim();
 	return roh ? roh.slice(0, max) : null;
+}
+
+/** Eine Adresse zum Öffnen, auch ohne „https://“ davor. Leer = null, was keine ist = undefined. */
+export function adresse_feld(form: FormData, name: string, max = 500): string | null | undefined {
+	const roh = text_feld(form, name, max);
+	if (!roh) return null;
+	const ganz = /^[\w-]+(\.[\w-]+)+([:/?#]|$)/.test(roh) ? `https://${roh}` : roh;
+	return adresse_gueltig(ganz) ? ganz : undefined;
 }
 
 export const falsch = (fehler: string) => fail(400, { fehler });

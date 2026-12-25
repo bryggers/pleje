@@ -15,7 +15,9 @@
 	import AufgabeBlatt from '#lib/components/AufgabeBlatt.svelte';
 	import GeraetBlatt from '#lib/components/GeraetBlatt.svelte';
 	import ErledigenBlatt from '#lib/components/ErledigenBlatt.svelte';
-	import { schnell_erledigen } from '#lib/erledigen';
+	import Kringel from '#lib/components/Kringel.svelte';
+	import { aufgabe_stand, schnell_erledigen } from '#lib/erledigen';
+	import { spuerbar } from '#lib/haptik';
 	import { nach_safari } from '#lib/nach_safari';
 	import { einzeln } from '#lib/tippen';
 	import { art } from '#lib/arten';
@@ -90,7 +92,7 @@
 							{a}
 							von="/geraete"
 							mit_geraet={false}
-							onerledigen={(schnell) => (schnell ? void schnell_erledigen(a) : (offen = a.id))}
+							onerledigen={(schnell) => (schnell ? schnell_erledigen(a) : (offen = a.id))}
 							onspaeter={() => ((spaeter = a.id), (spaeter_offen = true))}
 						/>
 					</li>
@@ -100,7 +102,8 @@
 		{#if dran.length}
 			<ul class="liste plus">
 				{#each dran as a (a.id)}
-					<li><button type="button" class="zeile knopf abhaken" onclick={() => void abhaken(a.id, () => schnell_erledigen(a))}>„{a.titel}“ erledigt</button></li>
+					{@const laeuft = aufgabe_stand(a.id) !== undefined}
+					<li><button type="button" class="zeile knopf abhaken" class:laeuft aria-busy={laeuft ? 'true' : undefined} use:spuerbar onclick={() => void abhaken(a.id, () => schnell_erledigen(a))}>„{a.titel}“ erledigt{#if laeuft}<Kringel />{/if}</button></li>
 				{/each}
 			</ul>
 		{/if}
@@ -194,6 +197,17 @@
 	button.abhaken {
 		color: var(--akzent);
 		font-weight: 600;
+		transition: color 0.15s ease;
+	}
+
+	/* Unterwegs zum Server. Der Kringel liegt am Rand, damit der Text nicht verrutscht. */
+	button.laeuft {
+		color: color-mix(in srgb, var(--akzent) 50%, transparent);
+	}
+
+	button.laeuft :global(.kringel) {
+		position: absolute;
+		right: var(--raum-4);
 	}
 
 	.textknopf {

@@ -17,19 +17,23 @@
 	import '../app.css';
 	import { flushSync, onMount, untrack } from 'svelte';
 	import { navigating, page } from '$app/state';
-	import { afterNavigate, goto, invalidate, onNavigate, preloadCode } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto, onNavigate, preloadCode } from '$app/navigation';
 	import Symbol from '#lib/components/Symbol.svelte';
 	import Aktualisieren from '#lib/components/Aktualisieren.svelte';
 	import Hinweis from '#lib/components/Hinweis.svelte';
 	import EinstellungenBlatt from '#lib/components/EinstellungenBlatt.svelte';
 	import Plakette from '#lib/components/Plakette.svelte';
 	import { nach_tipp_sehen } from '#lib/angetippt';
-	import { uebergang } from '#lib/uebergang';
-	import { merken } from '#lib/verlauf.svelte';
+	import { bereich_getippt, bewegung_zu_ende, laeuft, tipp_weiterreichen, uebergang } from '#lib/uebergang';
+	import { merken, verlassen } from '#lib/verlauf.svelte';
+	import { neue_fassung } from '#lib/neue_fassung';
+	import { blatt_zuerst, ueber_den_einstellungen } from '#lib/zurueck';
+	import { heute } from '#lib/faellig';
 	import { kapsel_gross, kapsel_rollen } from '#lib/kapsel';
 	import type { Symbolname } from '#lib/symbole';
 	import { cookie_pfad, ohne_basis, pfad } from '#lib/pfad';
 	import { mitteilung_schliessen, worker_anmelden } from '#lib/push';
+	import { nachlesen, seite_gewechselt } from '#lib/nachlesen';
 	import { server_abwarten } from '#lib/wecken';
 
 	let { data, children } = $props();
@@ -80,15 +84,31 @@
 
 	const in_einstellungen = $derived(ort.startsWith('/einstellungen'));
 
-	onNavigate(uebergang);
-	afterNavigate(({ from, to }) => {
-		if (to) merken(from?.url ?? null);
-		if (from?.url.pathname !== to?.url.pathname) kapsel = kapsel_gross(window.scrollY);
+	beforeNavigate((weg) => {
+		if (!blatt_zuerst(weg)) neue_fassung(weg);
+	});
+	/* Einen Augenblick später: Erst dann hört SvelteKit auf Verweise. */
+	onMount(() => void setTimeout(() => window.nachholen?.()));
+	onMount(() => {
+		window.addEventListener('popstate', ueber_den_einstellungen, true);
+		return () => window.removeEventListener('popstate', ueber_den_einstellungen, true);
+	});
+
+	onNavigate((nav) => {
+		verlassen(!!page.state.einstellungen);
+		return uebergang(nav);
+	});
+	afterNavigate((nav) => {
+		const { from, to } = nav;
+		merken(nav);
+		seite_gewechselt();
+		if (from?.url.pathname !== to?.url.pathname) void bewegung_zu_ende().then(() => (kapsel = kapsel_gross(window.scrollY)));
 	});
 
 	/** Der gewählte Tab noch einmal: aus der Tiefe an den Anfang, oben nach oben (tab-bars.md). */
 	function tab_tippen(e: MouseEvent, ziel: string) {
 		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+		bereich_getippt(ziel, aktiver_tab === ziel);
 		if (aktiver_tab !== ziel) return;
 		e.preventDefault();
 		if (ort !== ziel) {
@@ -103,6 +123,8 @@
 	let kapsel = $state.raw(kapsel_gross(0));
 	onMount(() => {
 		const rollen = () => {
+			// Beim Wechsel springt die Seite nach oben. Das hat niemand gerollt.
+			if (laeuft()) return;
 			const seite = document.documentElement;
 			kapsel = kapsel_rollen(kapsel, window.scrollY, seite.scrollHeight - window.innerHeight);
 		};
@@ -234,20 +256,25 @@
 	}
 
 	/*
-	 * Zurück aus dem Hintergrund: frisch laden, etwa nach Mitternacht. Mit `true`
-	 * bleibt `page.state`: Wer kurz in einer anderen App einen Schlüssel kopiert,
-	 * findet die Einstellungen danach noch offen und das Getippte noch da.
+	 * Zurück aus dem Hintergrund: frisch laden. Mit `true` bleibt `page.state`:
+	 * Wer kurz in einer anderen App einen Schlüssel kopiert, findet die
+	 * Einstellungen danach noch offen und das Getippte noch da.
 	 */
 	onMount(() => {
 		if (!data.benutzer) return;
-		const sichtbar = async () => {
-			if (document.visibilityState !== 'visible') return;
-			await server_abwarten();
-			// Inzwischen wieder weggelegt: beim nächsten Mal.
-			if (document.visibilityState === 'visible') await invalidate('app:pflege', true);
-		};
+		const sichtbar = () => void (document.visibilityState === 'visible' && nachlesen());
 		document.addEventListener('visibilitychange', sichtbar);
-		return () => document.removeEventListener('visibilitychange', sichtbar);
+		// Bleibt Pleje über Nacht offen stehen, hieße am Morgen noch „heute“, was gestern war.
+		let tag = heute();
+		const mitternacht = setInterval(() => {
+			if (tag === heute()) return;
+			tag = heute();
+			sichtbar();
+		}, 60_000);
+		return () => {
+			document.removeEventListener('visibilitychange', sichtbar);
+			clearInterval(mitternacht);
+		};
 	});
 
 	// Abends alles abgehakt: Die Mitteilung dazu hat sich erledigt.
@@ -267,6 +294,7 @@
 
 <svelte:window
 	onkeydown={taste}
+	onclickcapture={tipp_weiterreichen}
 	onpointerdowncapture={() => document.documentElement.classList.add('zeiger')}
 	onkeydowncapture={(e) => {
 		// Fokusrahmen nur für die Tastatur (app.css, `html.zeiger`, aus Styr).

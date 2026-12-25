@@ -47,11 +47,40 @@ weggewischt sieht für die App gleich aus ([architektur.md](architektur.md), „
 
 ## Gesten
 
-- Aufgabe nach links wischen: heute erledigt, Hinweis mit Rückgängig.
+- Aufgabe nach links wischen: heute erledigt, Hinweis mit Rückgängig. Bis der Server
+  geantwortet hat, ist die Zeile blass, und dauert es, dreht sich darin ein Kringel.
 - Auf der Geräteseite eine Aufgabe tippen: Blatt „Erledigt“ mit Datum
   (darf zurückliegen, nie in der Zukunft), Kosten und Notiz.
 - Batterie nach links wischen: Wechsel heute eingetragen, mit Rückgängig.
   Die Zeile gleitet in ihre neue Gruppe, bei reduzierter Bewegung springt sie.
+
+## Wie es sich anfühlt
+
+Blätter, Zeilen und Seitenwechsel sollen sich verhalten wie in iOS. Dafür gibt es eigene Bausteine, die Begründung steht im
+Kopf jeder Datei:
+
+| Baustein | Wofür |
+|---|---|
+| `lib/zug.ts`, `lib/feder.ts`, `lib/lauf.ts` | ein Finger zieht etwas: ab wann es ein Zug ist, Tempo, Gummiband, Feder auf dem Compositor |
+| `lib/dialog.ts`, `lib/blattzug.ts` | wie Blätter kommen, gehen und sich unterwegs greifen lassen |
+| `lib/uebergang.ts`, `lib/ebenen.ts` | Schieben zwischen den Ebenen, die Leiste unten bleibt stehen |
+| `lib/zurueck.ts`, `lib/verlauf.svelte.ts` | Zurückwischen schließt zuerst das Blatt, „‹ …“ findet die Liste wieder |
+| `lib/haptik.ts`, `lib/eingabe.ts` | der spürbare Tipp, die Eingabetaste |
+| `lib/auftrag.ts` | was gerade zum Server unterwegs ist. Ein Auftrag gehört keiner Seite |
+| `lib/still.ts`, `lib/nachlesen.ts` | nachladen, ohne die Seite zu riskieren |
+| `lib/neue_fassung.ts` | nach einem Update lädt der nächste Wechsel ganz neu |
+
+Was man dabei leicht wieder kaputtmacht:
+
+- **Haptik** gibt iOS seit 26.5 nur, wenn der Finger selbst ein Label trifft, zu dem ein `<input switch>` gehört. Aus Code
+  ausgelöst bleibt es stumm. Der Schalter muss im Label liegen, sonst tut der Knopf mit VoiceOver nichts. Und das Label muss
+  den Tipp überleben: Baut ihn jemand im selben Augenblick neu, ist nichts zu spüren.
+- **Blätter haben `overflow: clip`,** nicht `hidden`: Sonst rollt Safari den Dialog zum Knopf mit dem Fokus, während das Blatt
+  noch draußen ist, und alles kommt zu hoch herein.
+- **`invalidate` ohne Netz** ersetzt die ganze Seite durch die Fehlerseite, samt dem, was in einem Blatt getippt war. Deshalb
+  immer `laden()` aus `lib/nachlesen.ts` nehmen.
+- **Nach dem Warten** nichts mehr aus den Daten der Seite lesen: Sie gehören dann vielleicht schon zu einer anderen.
+- **Startbilder** im Kopf der Seite ohne `device-height` ([WebKit 326500](https://bugs.webkit.org/show_bug.cgi?id=326500)).
 
 ## Farbe
 

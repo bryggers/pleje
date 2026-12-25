@@ -52,6 +52,44 @@ describe('Mitteilungen auf diesem Gerät', () => {
 		expect(await zustand_lesen(true, ['https://push.example.org/alt'])).toBe('an');
 	});
 
+	it('zeigen sofort, was vermutlich gilt: Sonst rückten die Einstellungen, sobald der Browser geantwortet hat', async () => {
+		const { vom_konto_abmelden, zustand_lesen, zustand_vermutet } = await import('../src/lib/push');
+		const speicher = new Map<string, string>();
+		vi.stubGlobal('localStorage', { getItem: (k: string) => speicher.get(k) ?? null, setItem: (k: string, w: string) => void speicher.set(k, w), removeItem: (k: string) => void speicher.delete(k) });
+		const HIER = 'https://push.example.org/hier';
+		const geraete = [{ endpunkt: HIER, woche: false, abend: true }];
+		const AUS = { zustand: 'aus', arten: { woche: false, abend: false } };
+		hier = anmeldung(HIER);
+		// Beim allerersten Mal weiß es noch niemand.
+		expect(zustand_vermutet(true, geraete)).toEqual(AUS);
+		await zustand_lesen(true, [HIER]);
+		expect(zustand_vermutet(true, geraete)).toEqual({ zustand: 'an', arten: { woche: false, abend: true } });
+		// Hat der Push-Dienst das Gerät abgemeldet, gilt das Gemerkte nicht mehr.
+		expect(zustand_vermutet(true, [])).toEqual(AUS);
+		notification.permission = 'denied';
+		expect(zustand_vermutet(true, geraete)).toEqual({ zustand: 'verweigert', arten: AUS.arten });
+		notification.permission = 'granted';
+		vi.stubGlobal('fetch', async () => ({ ok: true, status: 200 }));
+		await vom_konto_abmelden();
+		expect(speicher.size).toBe(0);
+		vi.stubGlobal('localStorage', { getItem: () => { throw new Error('gesperrt'); } });
+		expect(zustand_vermutet(true, geraete)).toEqual(AUS);
+	});
+
+	it('warten nicht für immer auf eine Antwort: Sonst bliebe der Schalter gesperrt', async () => {
+		const { abmelden, anmelden, probe_senden } = await import('../src/lib/push');
+		const { am_netz } = await import('../src/lib/netz');
+		const fristen: number[] = [];
+		const uhr = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => (fristen.push(ms), AbortSignal.abort(new DOMException('signal timed out', 'TimeoutError'))));
+		vi.stubGlobal('fetch', async (_: string, { signal }: { signal: AbortSignal }) => Promise.reject(signal.reason));
+		for (const tun of [() => anmelden('AAAA', beide, []), () => abmelden(), () => probe_senden()]) {
+			hier = anmeldung('https://push.example.org/hier');
+			expect(am_netz(await tun().then(() => null, (f: unknown) => f))).toBe(true);
+		}
+		expect(fristen).toHaveLength(3);
+		uhr.mockRestore();
+	});
+
 	it('holen beim Einschalten eine frische Anmeldung statt der toten, und behalten eine, die der Server kennt', async () => {
 		const { anmelden } = await import('../src/lib/push');
 		hier = anmeldung('https://push.example.org/tot');
@@ -222,6 +260,8 @@ describe('Nach einer Aktion', () => {
 			if (!x || x === 'weg') throw new TypeError('Failed to fetch');
 			return { status: x.status, text: async () => JSON.stringify(x.text) };
 		});
+		vi.stubGlobal('location', new URL('https://pleje.example.org/faellig'));
+		vi.stubGlobal('window', { fetch });
 		return rufe;
 	};
 	const gut = { status: 200, text: { type: 'success', data: {} } };

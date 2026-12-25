@@ -11,6 +11,7 @@
 	import ArtSymbol from '#lib/components/ArtSymbol.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
 	import GeraetBlatt from '#lib/components/GeraetBlatt.svelte';
+	import { suchfeld } from '#lib/eingabe';
 	import { pfad } from '#lib/pfad';
 
 	let { data } = $props();
@@ -58,8 +59,9 @@
 			autocomplete="off"
 			autocorrect="off"
 			spellcheck="false"
+			autocapitalize="none"
 			enterkeyhint="search"
-			onkeydown={(e) => e.key === 'Escape' && (suche = '')}
+			use:suchfeld={() => (suche = '')}
 		/>
 		{#if suche}
 			<button type="button" class="leeren" aria-label="Suche leeren" onclick={() => (suche = '')}>
@@ -136,16 +138,23 @@
 
 	.zahl {
 		flex: none;
-		min-width: 22px;
-		height: 22px;
+		min-width: max(22px, 1.6em);
+		height: max(22px, 1.6em);
 		padding: 0 6px;
-		border-radius: 11px;
+		border-radius: var(--radius-rund);
 		display: grid;
 		place-items: center;
-		font-size: var(--fussnote);
+		font-size: min(var(--fussnote), 22px);
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
-		color: #fff;
+		color: var(--text-auf-voll);
 		background: var(--akzent-voll);
+	}
+
+	/* Unter dem Text, auf seiner Achse. */
+	@container style(--ab-ax1: 1px) {
+		.zahl {
+			margin: 0 auto 0 var(--einzug);
+		}
 	}
 </style>

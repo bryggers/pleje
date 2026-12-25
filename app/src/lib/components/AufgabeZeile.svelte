@@ -6,12 +6,18 @@
 	 *
 	 * Die Farbe rechts trägt nie allein: Der Text sagt dasselbe („seit 6
 	 * Tagen“), die Gruppe darüber auch (color.md › Inclusive color).
+	 *
+	 * Ist sie gerade unterwegs zum Server, wird sie blass, und statt „seit 6
+	 * Tagen“ kommt ein Kringel, wenn es dauert.
 	 */
 	import Wischzeile from './Wischzeile.svelte';
 	import ArtSymbol from './ArtSymbol.svelte';
+	import Kringel from './Kringel.svelte';
 	import Symbol from './Symbol.svelte';
+	import { aufgabe_stand } from '#lib/erledigen';
 	import type { Faelligkeit } from '#lib/faellig';
 	import { pfad } from '#lib/pfad';
+	import { vorladen } from '#lib/vorladen';
 
 	let {
 		a,
@@ -31,12 +37,17 @@
 		von: string;
 		/** Auf der Geräteseite steht das Gerät schon oben. */
 		mit_geraet?: boolean;
-		onerledigen: (schnell: boolean) => void;
+		onerledigen: (schnell: boolean) => unknown;
 		onspaeter: () => void;
 	} = $props();
 
+	const laeuft = $derived(aufgabe_stand(a.id) !== undefined);
 	const unter = $derived(mit_geraet ? `${a.geraet.name} · ${a.faellig.rhythmus}` : a.faellig.rhythmus);
 </script>
+
+{#snippet wann()}
+	<span class="wann {a.faellig.stand}"><span class="worte">{a.faellig.rechts}</span>{#if laeuft}<Kringel />{/if}</span>
+{/snippet}
 
 <Wischzeile
 	rechts_davor={{
@@ -53,28 +64,69 @@
 	}}
 >
 	{#if mit_geraet}
-		<a class="zeile" href={pfad(`/geraete/${a.geraet.id}?von=${von}`)}>
+		<a class="zeile" class:laeuft aria-busy={laeuft ? 'true' : undefined} use:vorladen href={pfad(`/geraete/${a.geraet.id}?von=${von}`)}>
 			<ArtSymbol schluessel={a.geraet.art} />
 			<div class="inhalt">
 				<div class="haupt">{a.titel}</div>
 				<div class="neben">{unter}</div>
 			</div>
-			<span class="wann {a.faellig.stand}">{a.faellig.rechts}</span>
+			{@render wann()}
 			<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
 		</a>
 	{:else}
-		<button class="zeile" type="button" onclick={() => onerledigen(false)}>
+		<button class="zeile" class:laeuft aria-busy={laeuft ? 'true' : undefined} type="button" onclick={() => onerledigen(false)}>
 			<div class="inhalt">
 				<div class="haupt">{a.titel}</div>
 				<div class="neben">{unter}</div>
 			</div>
-			<span class="wann {a.faellig.stand}">{a.faellig.rechts}</span>
+			{@render wann()}
 		</button>
 	{/if}
 </Wischzeile>
 
 <style>
+	/* Unterwegs: blass, bis der Server zugestimmt hat. Der Kringel liegt dort, wo eben noch „seit 6 Tagen“ stand. */
+	.zeile > :global(*) {
+		transition: opacity 0.15s ease;
+	}
+
+	.laeuft > :global(:not(.wann)) {
+		opacity: 0.5;
+	}
+
+	.worte {
+		grid-area: 1 / 1;
+	}
+
+	.laeuft .worte {
+		animation: weicht 0.5s ease forwards;
+	}
+
+	/* Erst blass wie der Rest, dann macht es dem Kringel Platz. */
+	@keyframes weicht {
+		20%,
+		60% {
+			opacity: 0.5;
+		}
+		to {
+			opacity: 0;
+		}
+	}
+
+	.wann :global(.kringel) {
+		grid-area: 1 / 1;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.zeile > :global(*) {
+			transition: none;
+		}
+	}
+
 	.wann {
+		display: inline-grid;
+		justify-items: end;
+		align-items: center;
 		flex: none;
 		font-size: var(--unterzeile);
 		color: var(--text-zweit);

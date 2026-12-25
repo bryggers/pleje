@@ -7,13 +7,13 @@
 	 * übliche Hinweis mit Rückgängig.
 	 */
 	import { onDestroy } from 'svelte';
-	import { invalidate } from '$app/navigation';
+	import { laden } from '#lib/nachlesen';
 	import Formblatt from './Formblatt.svelte';
 	import Symbol from './Symbol.svelte';
 	import { aktion } from '#lib/aktion';
 	import { erledigt_melden, erledigt_zurueck, type ErledigtAntwort } from '#lib/erledigen';
 	import { datum_lesbar, heute, type Faelligkeit } from '#lib/faellig';
-	import { tick as haptik } from '#lib/haptik';
+	import { spuerbar } from '#lib/haptik';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { rueckgaengig } from '#lib/rueckgaengig';
 
@@ -55,8 +55,13 @@
 		if (r.ok) abgehakt[id] = r.daten;
 		else {
 			delete abgehakt[id];
-			fehler = r.fehler;
+			fehler_melden(id, r.fehler);
 		}
+	}
+	/** Ist das Blatt schon zu, stünde es dort nirgends, und die Aufgabe schiene abgehakt. */
+	function fehler_melden(id: number, text: string) {
+		if (offen) fehler = text;
+		else hinweis_zeigen({ text: `„${aufgaben.find((a) => a.id === id)?.titel}“: ${text}` });
 	}
 
 	async function zuruecknehmen(id: number, d: ErledigtAntwort) {
@@ -64,7 +69,7 @@
 		const r = await aktion('/faellig?/zuruecknehmen', { id: String(d.erledigt_id) });
 		if (!r.ok) {
 			abgehakt[id] = d;
-			fehler = r.fehler;
+			fehler_melden(id, r.fehler);
 		}
 	}
 
@@ -74,7 +79,6 @@
 		const d = abgehakt[id];
 		clearTimeout(zeitgeber);
 		fehler = null;
-		haptik();
 		const lauf = d ? zuruecknehmen(id, d) : abhaken(id);
 		laufend.push(lauf);
 		await lauf;
@@ -89,7 +93,7 @@
 		await Promise.all(laufend);
 		const getan = aufgaben.flatMap((a) => (abgehakt[a.id] ? [{ titel: a.titel, d: abgehakt[a.id]! }] : []));
 		if (!getan.length) return;
-		await invalidate('app:pflege');
+		await laden();
 		if (getan.length === 1) return erledigt_melden(getan[0].titel, getan[0].d);
 		hinweis_zeigen({
 			text: `${getan.length} Aufgaben erledigt.`,
@@ -112,7 +116,7 @@
 		{#each aufgaben as a (a.id)}
 			{@const fertig = a.id in abgehakt}
 			<li>
-				<button type="button" role="checkbox" aria-checked={fertig} class:fertig onclick={() => void tippen(a.id)}>
+				<button type="button" role="checkbox" use:spuerbar aria-checked={fertig} class:fertig onclick={() => void tippen(a.id)}>
 					<span class="kreis" aria-hidden="true"><Symbol name="haken" groesse="16px" /></span>
 					<span class="text">
 						<span class="titel">{a.titel}</span>
@@ -194,6 +198,18 @@
 
 	.wann.ueberfaellig {
 		color: var(--schwere-kritisch);
+	}
+
+	/* Bei großer Schrift steht „seit 3 Tagen“ unter dem Text. */
+	@container style(--ab-ax1: 1px) {
+		button[role='checkbox'] {
+			grid-template-columns: 28px minmax(0, 1fr);
+			row-gap: 2px;
+		}
+
+		.wann {
+			grid-column: 2;
+		}
 	}
 
 	@media (prefers-reduced-motion: no-preference) {

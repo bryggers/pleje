@@ -1,6 +1,8 @@
 <script lang="ts">
 	/** Neues Gerät oder bestehendes ändern, mit Raum und Symbol. */
-	import { goto, invalidate } from '$app/navigation';
+	import { goto } from '$app/navigation';
+	import { laden } from '#lib/nachlesen';
+	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import Formblatt from './Formblatt.svelte';
 	import ArtSymbol from './ArtSymbol.svelte';
 	import { aktion } from '#lib/aktion';
@@ -62,6 +64,7 @@
 		e.preventDefault();
 		if (sendet) return;
 		sendet = true;
+		const wer = name;
 		const r = await aktion<{ geraet_id: number }>(geraet ? `/geraete/${geraet.id}?/geraet` : '/geraete?/geraet', {
 			name,
 			art,
@@ -71,11 +74,13 @@
 		});
 		sendet = false;
 		if (!r.ok) {
-			fehler = r.fehler;
+			// Ist das Blatt schon zu, stünde die Meldung nirgends, und es schiene gesichert.
+			if (offen) fehler = r.fehler;
+			else hinweis_zeigen({ text: `${wer}: ${r.fehler}` });
 			return;
 		}
 		onschliessen();
-		await invalidate('app:pflege');
+		await laden();
 		if (!geraet) await goto(pfad(`/geraete/${r.daten.geraet_id}?von=/geraete`));
 	}
 
@@ -103,7 +108,7 @@
 		<button type="submit" form="geraet" class="kopfknopf fett" disabled={sendet}>Sichern</button>
 	{/snippet}
 
-	<form id="geraet" onsubmit={sichern} novalidate>
+	<form id="geraet" onsubmit={sichern} oninput={() => (fehler = null)} novalidate>
 		{#if fehler}<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>{/if}
 		<div class="blatt-karte">
 			<label class="blatt-zeile">
@@ -141,18 +146,18 @@
 				<label class="blatt-zeile"><span>Garantie bis</span><input type="date" bind:value={garantie} /></label>
 				<label class="blatt-zeile">
 					<span>Paperless-Nr.</span>
-					<input class="blatt-feld" type="text" inputmode="numeric" bind:value={paperless} />
+					<input class="blatt-feld" type="text" inputmode="numeric" bind:value={paperless} autocomplete="off" />
 				</label>
 				<label class="blatt-zeile">
 					<span>Handbuch</span>
-					<input class="blatt-feld" type="url" bind:value={handbuch} placeholder="https://" autocomplete="off" />
+					<input class="blatt-feld" type="url" bind:value={handbuch} maxlength="500" placeholder="https://" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" />
 				</label>
 			</div>
 			<h3 class="blatt-kopf">Notiz</h3>
 			<div class="blatt-karte">
 				<label class="blatt-zeile block">
 					<span class="nur-vorlesen">Notiz</span>
-					<textarea class="blatt-feld links" rows="3" bind:value={notiz}></textarea>
+					<textarea class="blatt-feld links" rows="3" bind:value={notiz} maxlength="2000"></textarea>
 				</label>
 			</div>
 			<div class="blatt-karte">

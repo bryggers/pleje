@@ -20,6 +20,10 @@ declare global {
 			einstellungen?: boolean;
 		}
 	}
+	interface Window {
+		/** Holt einen Tipp nach, der kam, bevor die App übernommen hatte (app.html). */
+		nachholen?: () => void;
+	}
 }
 
 export {};

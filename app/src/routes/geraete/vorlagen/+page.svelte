@@ -9,6 +9,7 @@
 	import ArtSymbol from '#lib/components/ArtSymbol.svelte';
 	import Seite from '#lib/components/Seite.svelte';
 	import Symbol from '#lib/components/Symbol.svelte';
+	import { spuerbar } from '#lib/haptik';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { pfad } from '#lib/pfad';
 	import { VORLAGEN, vorlage_text } from '#lib/vorlagen';
@@ -53,7 +54,7 @@
 			<ul class="liste" style:--trenner-links="57px">
 				{#each g.geraete as v (v.name)}
 					<li>
-						<button type="button" class="zeile wahl" aria-pressed={gewaehlt.includes(v.name)} disabled={da(v.name)} onclick={() => umschalten(v.name)}>
+						<button type="button" class="zeile wahl" use:spuerbar aria-pressed={gewaehlt.includes(v.name)} disabled={da(v.name)} onclick={() => umschalten(v.name)}>
 							<ArtSymbol schluessel={v.art} />
 							<span class="inhalt">
 								<span class="haupt">{v.name}</span>
@@ -113,6 +114,20 @@
 
 	.wahl:disabled .kreis {
 		visibility: hidden;
+	}
+
+	/* Der Kreis bleibt am Rand stehen, auch wenn der Text über mehrere Zeilen geht. */
+	@container style(--ab-ax1: 1px) {
+		.zeile.wahl {
+			padding-right: calc(24px + 2 * var(--raum-4));
+		}
+
+		.wahl .kreis {
+			position: absolute;
+			inset-block: 0;
+			right: var(--raum-4);
+			margin-block: auto;
+		}
 	}
 
 	.wahl[aria-pressed='true'] .kreis {

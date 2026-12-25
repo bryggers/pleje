@@ -5,15 +5,17 @@
 	 * der Filter zuletzt getauscht wurde, und Pleje rechnet ab dort.
 	 * Danach ein Hinweis mit Rückgängig, wie beim Wischen.
 	 */
-	import { invalidate } from '$app/navigation';
 	import Formblatt from './Formblatt.svelte';
 	import AnleitungBlatt from './AnleitungBlatt.svelte';
 	import { hat_anleitung, schritte, type Anleitung } from '#lib/anleitung';
 	import { aktion } from '#lib/aktion';
 	import { erledigt_melden, type ErledigtAntwort } from '#lib/erledigen';
 	import { heute, plus } from '#lib/faellig';
+	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { bestand_text, fehlmenge, genug, type Material } from '#lib/material';
+	import { laden } from '#lib/nachlesen';
 	import Schalter from './Schalter.svelte';
+	import { zuletzt as bis_zuletzt } from '#lib/zuletzt.svelte';
 
 	let {
 		aufgabe,
@@ -25,6 +27,9 @@
 		/** Auf der Geräteseite: von hier zum Bearbeiten. */
 		onbearbeiten?: (id: number) => void;
 	} = $props();
+
+	/** Beim Hinausfahren steht noch da, worum es ging. */
+	const gezeigt = bis_zuletzt(() => aufgabe);
 
 	let anleitung_offen = $state(false);
 	let am = $state(heute());
@@ -55,7 +60,7 @@
 		e.preventDefault();
 		if (!aufgabe || sendet) return;
 		sendet = true;
-		const titel = aufgabe.titel;
+		const { id, titel } = aufgabe;
 		const r = await aktion<ErledigtAntwort>('/faellig?/erledigen', {
 			aufgabe: String(aufgabe.id),
 			am,
@@ -64,18 +69,21 @@
 			ausbuchen: ausbuchen ? '1' : ''
 		});
 		sendet = false;
+		/** Inzwischen kann das Blatt zu sein oder schon eine andere Aufgabe zeigen. */
+		const noch_da = aufgabe?.id === id;
 		if (!r.ok) {
-			fehler = r.fehler;
+			if (noch_da) fehler = r.fehler;
+			else hinweis_zeigen({ text: `„${titel}“: ${r.fehler}` });
 			return;
 		}
-		onschliessen();
-		await invalidate('app:pflege');
+		if (noch_da) onschliessen();
 		erledigt_melden(titel, r.daten);
+		await laden();
 	}
 
 </script>
 
-<Formblatt offen={!!aufgabe} titel="Erledigt" klein {onschliessen}>
+<Formblatt offen={!!aufgabe} titel="Erledigt" klein {onschliessen} onweg={gezeigt.leeren}>
 	{#snippet links()}
 		<button type="button" class="kopfknopf" onclick={onschliessen}>Abbrechen</button>
 	{/snippet}
@@ -83,11 +91,12 @@
 		<button type="submit" form="erledigen" class="kopfknopf fett" disabled={sendet}>{sendet ? 'Sichert …' : 'Sichern'}</button>
 	{/snippet}
 
-	{#if aufgabe}
-		<form id="erledigen" onsubmit={sichern} novalidate>
-			<p class="blatt-fussnote worum">{aufgabe.titel} · {aufgabe.geraet.name}</p>
-			{#if hat_anleitung(aufgabe.anleitung)}
-				{@const a = aufgabe.anleitung}
+	{#if gezeigt.wert}
+		{@const x = gezeigt.wert}
+		<form id="erledigen" onsubmit={sichern} oninput={() => (fehler = null)} novalidate>
+			<p class="blatt-fussnote worum">{x.titel} · {x.geraet.name}</p>
+			{#if hat_anleitung(x.anleitung)}
+				{@const a = x.anleitung}
 				{#if a.schritte}
 					<h3 class="blatt-kopf">So gehts</h3>
 					<div class="blatt-karte">
@@ -104,15 +113,15 @@
 					</button>
 				</div>
 			{/if}
-			{#if aufgabe.material}
-				{@const m = aufgabe.material}
+			{#if x.material}
+				{@const m = x.material}
 				<h3 class="blatt-kopf">Material</h3>
 				<div class="blatt-karte">
 					<div class="blatt-zeile">
 						<span>{m.name}</span>
 						<span class="bestand">{[bestand_text(m.bestand), m.unterwegs ? `${m.unterwegs} unterwegs` : ''].filter(Boolean).join(', ')}</span>
 					</div>
-					{#if aufgabe.art === 'vorlauf'}
+					{#if x.art === 'vorlauf'}
 						{#if fehlmenge(m)}<Schalter text="{fehlmenge(m)} Stück als bestellt eintragen" bind:checked={() => ausbuchen, (an) => (gestellt = an)} />{/if}
 					{:else if genug(m)}
 						<Schalter text="{m.menge} Stück abziehen" bind:checked={() => ausbuchen, (an) => (gestellt = an)} />
@@ -126,26 +135,26 @@
 				</label>
 				<label class="blatt-zeile">
 					<span>Kosten</span>
-					<input class="blatt-feld" type="text" inputmode="decimal" bind:value={kosten} placeholder="optional, in €" autocomplete="off" />
+					<input class="blatt-feld" type="text" inputmode="decimal" bind:value={kosten} maxlength="16" placeholder="optional, in €" autocomplete="off" />
 				</label>
 			</div>
 			<h3 class="blatt-kopf">Notiz</h3>
 			<div class="blatt-karte">
 				<label class="blatt-zeile block">
 					<span class="nur-vorlesen">Notiz</span>
-					<textarea class="blatt-feld links" rows="3" bind:value={notiz} placeholder="Was war, was fehlt fürs nächste Mal"></textarea>
+					<textarea class="blatt-feld links" rows="3" bind:value={notiz} maxlength="2000" placeholder="Was war, was fehlt fürs nächste Mal"></textarea>
 				</label>
 			</div>
 			<p class="blatt-fussnote" class:blatt-fehler={!!fehler} aria-live="polite">
-				{fehler ?? aufgabe.faellig.danach ?? `Danach wieder ${aufgabe.faellig.rhythmus}, gerechnet ab diesem Tag.`}
+				{fehler ?? x.faellig.danach ?? `Danach wieder ${x.faellig.rhythmus}, gerechnet ab diesem Tag.`}
 			</p>
-			{#if onbearbeiten || !hat_anleitung(aufgabe.anleitung)}
+			{#if onbearbeiten || !hat_anleitung(x.anleitung)}
 				<div class="blatt-karte">
-					{#if !hat_anleitung(aufgabe.anleitung)}
+					{#if !hat_anleitung(x.anleitung)}
 						<button type="button" class="blatt-knopfzeile" onclick={() => (anleitung_offen = true)}>Anleitung anlegen</button>
 					{/if}
 					{#if onbearbeiten}
-						<button type="button" class="blatt-knopfzeile" onclick={() => aufgabe && onbearbeiten(aufgabe.id)}>Aufgabe bearbeiten</button>
+						<button type="button" class="blatt-knopfzeile" onclick={() => onbearbeiten(x.id)}>Aufgabe bearbeiten</button>
 					{/if}
 				</div>
 			{/if}

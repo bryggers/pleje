@@ -101,6 +101,16 @@ async function dienst(): Promise<ServiceWorkerRegistration> {
 	}
 }
 
+/** So lange darf Pleje für eine Antwort brauchen. Eine Probe geht erst noch an die Push-Dienste. */
+const FRIST_MS = 10_000;
+const PROBE_FRIST_MS = 25_000;
+const schicken = (weg: string, inhalt?: unknown, frist = FRIST_MS) =>
+	fetch(pfad(weg), {
+		method: 'POST',
+		...(inhalt === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(inhalt) }),
+		signal: AbortSignal.timeout(frist)
+	});
+
 async function anmeldung_holen(): Promise<PushSubscription | null> {
 	// Ohne erteilte Erlaubnis gibt es keine Anmeldung. Die Frage danach
 	// kann in WebKit hängen, deshalb gar nicht erst stellen.
@@ -109,27 +119,68 @@ async function anmeldung_holen(): Promise<PushSubscription | null> {
 	return (await registrierung?.pushManager.getSubscription()) ?? null;
 }
 
+/** Was ohne Warten feststeht. `null`: Dazu muss der Browser erst nach der Anmeldung sehen. */
+function gleich_klar(eingerichtet: boolean): Zustand | null {
+	if (!push_moeglich()) return 'unmoeglich';
+	if (!eingerichtet) return 'nicht_eingerichtet';
+	if (Notification.permission === 'denied') return 'verweigert';
+	return Notification.permission === 'granted' ? null : 'aus';
+}
+
+const angemeldet = (hier: string | null, bekannt: string[]): Zustand => (hier && bekannt.includes(hier) ? 'an' : 'aus');
+
 /**
  * Was auf diesem Geraet gerade gilt – ohne etwas zu veraendern. `bekannt` sind
  * die Endpunkte, an die Pleje schickt: Hat der Push-Dienst das Geraet
  * abgemeldet, weiß der Browser davon nichts, und es käme nie etwas an.
  */
 export async function zustand_lesen(eingerichtet: boolean, bekannt: string[]): Promise<Zustand> {
-	if (!push_moeglich()) return 'unmoeglich';
-	if (!eingerichtet) return 'nicht_eingerichtet';
-	if (Notification.permission === 'denied') return 'verweigert';
-	const hier = (await anmeldung_holen())?.endpoint;
-	return hier && bekannt.includes(hier) ? 'an' : 'aus';
+	const klar = gleich_klar(eingerichtet);
+	if (klar) return klar;
+	const hier = (await anmeldung_holen())?.endpoint ?? null;
+	merken(hier);
+	return angemeldet(hier, bekannt);
+}
+
+const GEMERKT = 'pleje_endpunkt';
+function merken(endpunkt: string | null) {
+	try {
+		if (endpunkt) localStorage.setItem(GEMERKT, endpunkt);
+		else localStorage.removeItem(GEMERKT);
+	} catch {
+		// Ohne Speicher rückt die Seite beim Öffnen eben kurz.
+	}
+}
+function gemerkt(): string | null {
+	try {
+		return localStorage.getItem(GEMERKT);
+	} catch {
+		return null;
+	}
 }
 
 /** Welche Mitteilungen ein Gerät bekommt. */
 export type Arten = { woche: boolean; abend: boolean };
 
-/** Was dieses Gerät laut Server bekommt. Kennt er es nicht (mehr), nichts. */
-export async function arten_lesen(geraete: (Arten & { endpunkt: string })[]): Promise<Arten> {
-	const hier = (await anmeldung_holen())?.endpoint;
+type Geraet = Arten & { endpunkt: string };
+const arten_von = (geraete: Geraet[], hier: string | null | undefined): Arten => {
 	const g = geraete.find((x) => x.endpunkt === hier);
 	return { woche: g?.woche ?? false, abend: g?.abend ?? false };
+};
+/** Was dieses Gerät laut Server bekommt. Kennt er es nicht (mehr), nichts. */
+export const arten_lesen = async (geraete: Geraet[]): Promise<Arten> => arten_von(geraete, (await anmeldung_holen())?.endpoint);
+
+/**
+ * Was vermutlich gilt, sofort: Der Browser braucht für die Antwort einen
+ * Augenblick, und danach rückte in den Einstellungen sonst alles nach unten.
+ * Zum Ansehen, bis `zustand_lesen()` da ist. Auf dem Server und beim allerersten
+ * Mal: aus.
+ */
+export function zustand_vermutet(eingerichtet: boolean, geraete: Geraet[]): { zustand: Zustand; arten: Arten } {
+	if (typeof window === 'undefined') return { zustand: 'aus', arten: arten_von([], null) };
+	const klar = gleich_klar(eingerichtet);
+	const hier = klar ? null : gemerkt();
+	return { zustand: klar ?? angemeldet(hier, geraete.map((g) => g.endpunkt)), arten: arten_von(geraete, hier) };
 }
 
 /**
@@ -159,11 +210,7 @@ export async function anmelden(oeffentlicher_schluessel: string, arten: Arten, b
 		applicationServerKey: schluessel_lesen(oeffentlicher_schluessel) as BufferSource
 	});
 
-	const antwort = await fetch(pfad('/push/anmelden'), {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ anmeldung: anmeldung.toJSON(), geraetename: geraetename(), ...arten })
-	});
+	const antwort = await schicken('/push/anmelden', { anmeldung: anmeldung.toJSON(), geraetename: geraetename(), ...arten });
 	if (!antwort.ok) throw new Error(`Pleje hat die Anmeldung nicht angenommen (${antwort.status}).`);
 
 	return 'an';
@@ -174,11 +221,7 @@ export async function abmelden(): Promise<Zustand> {
 	const anmeldung = await anmeldung_holen();
 	if (!anmeldung) return 'aus';
 
-	await fetch(pfad('/push/abmelden'), {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ endpunkt: anmeldung.endpoint })
-	});
+	await schicken('/push/abmelden', { endpunkt: anmeldung.endpoint });
 	await anmeldung.unsubscribe();
 
 	return 'aus';
@@ -201,12 +244,13 @@ export async function vom_konto_abmelden(): Promise<boolean> {
 	const koerper = new URLSearchParams({ endpunkt: anmeldung?.endpoint ?? '' });
 	const ab = await fetch(pfad('/abmelden'), { method: 'POST', body: koerper, signal: AbortSignal.timeout(10_000) }).then((r) => r.ok, () => false);
 	if (ab && anmeldung) await hoechstens(anmeldung.unsubscribe());
+	if (ab) merken(null);
 	return ab;
 }
 
 /** Was eingeschaltet ist, wie es jetzt aussähe, an die Geräte dieses Benutzers. */
 export async function probe_senden(): Promise<{ zugestellt: number }> {
-	const antwort = await fetch(pfad('/push/probe'), { method: 'POST' });
+	const antwort = await schicken('/push/probe', undefined, PROBE_FRIST_MS);
 	if (!antwort.ok) throw new Error(`Der Versand hat nicht geklappt (${antwort.status}).`);
 	return (await antwort.json()) as { zugestellt: number };
 }

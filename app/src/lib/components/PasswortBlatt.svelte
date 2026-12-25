@@ -44,7 +44,7 @@
 		<button type="submit" form="passwort" class="kopfknopf fett" disabled={sendet}>Sichern</button>
 	{/snippet}
 
-	<form id="passwort" onsubmit={sichern} novalidate>
+	<form id="passwort" onsubmit={sichern} oninput={() => (fehler = null)} novalidate>
 		<!-- Für Passwortmanager: Das neue Passwort gehört zu diesem Konto. -->
 		<input type="text" value={benutzername} autocomplete="username" hidden readonly />
 		<div class="blatt-karte">

@@ -3,11 +3,12 @@
 	 * Anleitung einer Aufgabe: ansehen und bearbeiten. Text sichert
 	 * „Sichern“, Fotos werden sofort gesichert.
 	 */
-	import { invalidate } from '$app/navigation';
 	import Formblatt from './Formblatt.svelte';
 	import { aktion } from '#lib/aktion';
 	import { FOTOS_MAX, hat_anleitung, schritte, type Anleitung } from '#lib/anleitung';
 	import { verkleinern } from '#lib/foto';
+	import { hinweis_zeigen } from '#lib/hinweis.svelte';
+	import { laden } from '#lib/nachlesen';
 	import { pfad } from '#lib/pfad';
 	import { gelesen, nachfragen } from '#lib/tippen';
 
@@ -52,20 +53,31 @@
 		bearbeiten = true;
 	}
 
-	async function senden(ziel: string, felder: Record<string, string | Blob>) {
+	/*
+	 * Bis ein Foto verkleinert und oben ist, vergehen Sekunden. Dann ist das Blatt
+	 * vielleicht zu oder zeigt eine andere Aufgabe. Wem es gilt, steht deshalb
+	 * beim Tipp fest, und scheitert es, sagt es dann der Hinweis unten: Sonst
+	 * ginge das Foto verloren, ohne dass es jemand erfährt.
+	 */
+	type Wem = { id: number; titel: string };
+	const noch_da = (a: Wem) => offen && aufgabe?.id === a.id;
+	const fehler_melden = (a: Wem, text: string) => (noch_da(a) ? (fehler = text) : hinweis_zeigen({ text: `„${a.titel}“: ${text}` }));
+
+	async function senden(wem: Wem, ziel: string, felder: Record<string, string | Blob>) {
 		sendet = true;
 		fehler = null;
 		const r = await aktion(ziel, felder);
-		if (r.ok) await invalidate('app:pflege');
-		else fehler = r.fehler;
+		if (r.ok) await laden();
+		else fehler_melden(wem, r.fehler);
 		sendet = false;
-		return r.ok;
+		return r.ok && noch_da(wem);
 	}
 
 	async function sichern(e: SubmitEvent) {
 		e.preventDefault();
 		if (!aufgabe || sendet) return;
-		if (await senden('/faellig?/anleitung', { aufgabe: String(aufgabe.id), schritte: text, teilenummer, url })) bearbeiten = false;
+		const { id, titel } = aufgabe;
+		if (await senden({ id, titel }, '/faellig?/anleitung', { aufgabe: String(id), schritte: text, teilenummer, url })) bearbeiten = false;
 	}
 
 	async function foto_neu(e: Event) {
@@ -74,13 +86,14 @@
 		feld.value = '';
 		if (!aufgabe || !datei || sendet) return;
 		sendet = true;
+		const { id, titel } = aufgabe;
 		const klein = await verkleinern(datei);
 		if (!klein) {
-			fehler = 'Dieses Foto lässt sich nicht lesen.';
+			fehler_melden({ id, titel }, 'Dieses Foto lässt sich nicht lesen.');
 			sendet = false;
 			return;
 		}
-		await senden('/faellig?/foto', { aufgabe: String(aufgabe.id), foto: klein });
+		await senden({ id, titel }, '/faellig?/foto', { aufgabe: String(id), foto: klein });
 	}
 
 	async function foto_weg(id: number) {
@@ -89,9 +102,9 @@
 			nachfragen();
 			return;
 		}
-		if (!gelesen()) return;
+		if (!gelesen() || !aufgabe) return;
 		sicher = null;
-		await senden('/faellig?/foto_weg', { foto: String(id) });
+		await senden({ id: aufgabe.id, titel: aufgabe.titel }, '/faellig?/foto_weg', { foto: String(id) });
 	}
 </script>
 
@@ -111,12 +124,12 @@
 		{#if fehler}<p class="blatt-fussnote blatt-fehler" aria-live="polite">{fehler}</p>{/if}
 
 		{#if bearbeiten}
-			<form id="anleitung" onsubmit={sichern} novalidate>
+			<form id="anleitung" onsubmit={sichern} oninput={() => (fehler = null)} novalidate>
 				<h3 class="blatt-kopf">Schritte</h3>
 				<div class="blatt-karte">
 					<label class="blatt-zeile block">
 						<span class="nur-vorlesen">Schritte</span>
-						<textarea class="blatt-feld links" rows="7" bind:value={text} placeholder="Anlage ausschalten"></textarea>
+						<textarea class="blatt-feld links" rows="7" bind:value={text} maxlength="4000" placeholder="Anlage ausschalten"></textarea>
 					</label>
 				</div>
 				<p class="blatt-fussnote">Eine Zeile je Schritt.</p>
@@ -124,11 +137,11 @@
 				<div class="blatt-karte">
 					<label class="blatt-zeile">
 						<span>Teilenummer</span>
-						<input class="blatt-feld" type="text" bind:value={teilenummer} autocomplete="off" />
+						<input class="blatt-feld" type="text" bind:value={teilenummer} maxlength="120" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" />
 					</label>
 					<label class="blatt-zeile">
 						<span>Link</span>
-						<input class="blatt-feld" type="url" bind:value={url} placeholder="https://" autocomplete="off" />
+						<input class="blatt-feld" type="url" bind:value={url} maxlength="500" placeholder="https://" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" />
 					</label>
 				</div>
 			</form>

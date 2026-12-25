@@ -90,6 +90,29 @@
 		overflow-wrap: anywhere;
 	}
 
+	/* Die Schrift bleibt bei 28 px stehen, der Hinweis soll nicht die halbe Seite verdecken. */
+	.hinweis {
+		flex-wrap: wrap;
+		row-gap: 0;
+		font-size: min(var(--unterzeile), 28px);
+	}
+
+	.hinweis span {
+		flex-basis: min-content;
+		overflow-wrap: break-word;
+	}
+
+	.hinweis button {
+		margin-left: auto;
+	}
+
+	/* Bei großer Schrift rückt der Knopf unter den Text, statt ihn in eine schmale Spalte zu drücken. */
+	@container style(--ab-ax1: 1px) {
+		.hinweis:has(button) span {
+			min-width: min(10em, 100%);
+		}
+	}
+
 	button {
 		min-height: var(--treffflaeche);
 		padding: 0 var(--raum-2);

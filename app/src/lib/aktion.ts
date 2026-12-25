@@ -4,19 +4,42 @@
  * Aktion oder mit der Fehlermeldung, die sie mit `fail()` gab.
  */
 import { deserialize } from '$app/forms';
+import { nachlesen } from './nachlesen';
 import { pfad } from './pfad';
 
-/** `netz`: Es kam nicht durch, der Server hat nichts dazu gesagt. */
+/**
+ * So lange darf eine Antwort dauern. Fürs Erledigen fragt Pleje höchstens noch
+ * Home Assistant nach einem Zählerstand, und das gibt nach acht Sekunden auf
+ * (server/abruf.ts). Danach hängt der Aufruf, und die Zeile stünde für immer
+ * in Arbeit.
+ */
+const FRIST_MS = 10_000;
+/** Dafür fragt Pleje eine andere App, manchmal zweimal: Styr nach Vorrat und Einkaufsliste, beim Verbinden die neue Adresse. */
+const MIT_ANDEREN = /\?\/(liste|liste_zurueck|gewechselt|\w+_verbinden)$|^\/batterien\?\/zuruecknehmen$/;
+const MIT_ANDEREN_MS = 25_000;
+/** Ein Foto ist über den Funk eine Weile unterwegs. */
+const FOTO_MS = 60_000;
+
+/**
+ * `netz`: Es kam keine Antwort. Ob es ankam, weiß nur der Server. Deshalb liest
+ * Pleje nach, sobald er wieder da ist (lib/nachlesen.ts), und schickt nie von
+ * selbst ein zweites Mal.
+ */
 export type Ergebnis<T> = { ok: true; daten: T } | { ok: false; fehler: string; netz?: true };
 
 export async function aktion<T = Record<string, unknown>>(ziel: string, felder: Record<string, string | Blob>): Promise<Ergebnis<T>> {
 	const form = new FormData();
 	for (const [k, v] of Object.entries(felder)) form.set(k, v);
+	const mit_foto = Object.values(felder).some((v) => typeof v !== 'string');
+	const frist = mit_foto ? FOTO_MS : MIT_ANDEREN.test(ziel) ? MIT_ANDEREN_MS : FRIST_MS;
+	const halt = new AbortController();
+	const ende = setTimeout(() => halt.abort(), frist);
 	try {
 		const antwort = await fetch(pfad(ziel), {
 			method: 'POST',
 			body: form,
-			headers: { 'x-sveltekit-action': 'true' }
+			headers: { 'x-sveltekit-action': 'true' },
+			signal: halt.signal
 		});
 		const r = deserialize(await antwort.text());
 		if (r.type === 'success') return { ok: true, daten: (r.data ?? {}) as T };
@@ -24,7 +47,10 @@ export async function aktion<T = Record<string, unknown>>(ziel: string, felder: 
 		// Ohne Sitzung antwortet hooks.server.ts selbst, mit einem Satz statt einem Ergebnis.
 		return { ok: false, fehler: antwort.status === 401 ? 'Nicht angemeldet.' : 'Das ging nicht.' };
 	} catch {
-		return { ok: false, fehler: 'Keine Verbindung zu Pleje.', netz: true };
+		void nachlesen();
+		return { ok: false, fehler: halt.signal.aborted ? 'Pleje antwortet nicht. Ob es ankam, ist noch unklar.' : 'Keine Verbindung zu Pleje.', netz: true };
+	} finally {
+		clearTimeout(ende);
 	}
 }
 

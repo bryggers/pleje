@@ -21,7 +21,7 @@
 	import MaterialListe from '#lib/components/MaterialListe.svelte';
 	import AufgabeZeile from '#lib/components/AufgabeZeile.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
-	import { schnell_erledigen } from '#lib/erledigen';
+	import { aufgabe_stand, schnell_erledigen } from '#lib/erledigen';
 	import { noch_offen } from '#lib/faellig';
 	import { hinweis_weg, hinweis_zeigen } from '#lib/hinweis.svelte';
 	import FaelligAnsicht from '#lib/components/FaelligAnsicht.svelte';
@@ -49,25 +49,31 @@
 		setTimeout(() => replaceState(pfad('/faellig'), page.state));
 	});
 
-	const zahl_jetzt = $derived(data.ueberfaellig.length + data.woche.length);
+	/** Ohne das, was eben erledigt ist: Der Server hat zugestimmt, die frischen Daten sind noch unterwegs. */
+	const noch_da = (l: typeof data.woche) => l.filter((a) => aufgabe_stand(a.id) !== 'weg');
+	const ueberfaellig = $derived(noch_da(data.ueberfaellig));
+	const woche = $derived(noch_da(data.woche));
+	const bald = $derived(noch_da(data.bald));
+
+	const zahl_jetzt = $derived(ueberfaellig.length + woche.length);
 	/** Tägliches und Wöchentliches steht bis zum Tag selbst unter „Demnächst“. */
-	const bald_diese_woche = $derived(data.bald.some((a) => (a.faellig.tage ?? 99) <= 7));
+	const bald_diese_woche = $derived(bald.some((a) => (a.faellig.tage ?? 99) <= 7));
 	const vorname = $derived((data.benutzer?.anzeigename ?? '').split(' ')[0]);
 	const ruhig = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	// Ohne animate:flip: Das nimmt die gehende Zeile sofort aus dem Fluss, und alles darunter springt.
 	const gleiten = { duration: ruhig ? 0 : 280, easing: cubicOut };
 
 	const gruppen = $derived([
-		{ titel: 'Überfällig', liste: data.ueberfaellig },
-		{ titel: 'Diese Woche', liste: data.woche },
-		{ titel: 'Demnächst', liste: data.bald }
+		{ titel: 'Überfällig', liste: ueberfaellig },
+		{ titel: 'Diese Woche', liste: woche },
+		{ titel: 'Demnächst', liste: bald }
 	].filter((g) => g.liste.length > 0));
 
 	function zusammenfassung(): string {
 		const teile: string[] = [];
-		if (data.ueberfaellig.length) teile.push(`${data.ueberfaellig.length} überfällig`);
-		if (data.woche.length) teile.push(`${data.woche.length} diese Woche`);
-		if (!teile.length && data.bald.length) teile.push(`${data.bald.length} in den nächsten 30 Tagen`);
+		if (ueberfaellig.length) teile.push(`${ueberfaellig.length} überfällig`);
+		if (woche.length) teile.push(`${woche.length} diese Woche`);
+		if (!teile.length && bald.length) teile.push(`${bald.length} in den nächsten 30 Tagen`);
 		return teile.join(', ') + '.';
 	}
 
@@ -130,7 +136,7 @@
 			</svg>
 			<h2>Alles gepflegt</h2>
 			<p>
-				{gruss()}{vorname ? `, ${vorname}` : ''}. {bald_diese_woche ? 'Heute' : 'Diese Woche'} ist nichts dran{data.bald.length ? `, demnächst ${data.bald.length === 1 ? 'eine Aufgabe' : `${data.bald.length} Aufgaben`}` : ''}.
+				{gruss()}{vorname ? `, ${vorname}` : ''}. {bald_diese_woche ? 'Heute' : 'Diese Woche'} ist nichts dran{bald.length ? `, demnächst ${bald.length === 1 ? 'eine Aufgabe' : `${bald.length} Aufgaben`}` : ''}.
 			</p>
 		</div>
 	{:else}
@@ -146,7 +152,7 @@
 						<AufgabeZeile
 							{a}
 							von="/faellig"
-							onerledigen={() => void schnell_erledigen(a)}
+							onerledigen={() => schnell_erledigen(a)}
 							onspaeter={() => ((spaeter = a), (spaeter_offen = true))}
 						/>
 					</li>

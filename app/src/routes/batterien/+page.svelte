@@ -11,11 +11,12 @@
 	 */
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
-	import { invalidate } from '$app/navigation';
 	import Seite from '#lib/components/Seite.svelte';
 	import Wischzeile from '#lib/components/Wischzeile.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
+	import Kringel from '#lib/components/Kringel.svelte';
 	import { aktion } from '#lib/aktion';
+	import { auftrag, auftragsstand } from '#lib/auftrag';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { heute } from '#lib/faellig';
 	import { auffrischen, rueckgaengig } from '#lib/rueckgaengig';
@@ -41,19 +42,21 @@
 	const monate = (tage: number | null) =>
 		tage === null ? null : tage < 45 ? `vor ${tage} Tagen gewechselt` : `vor ${Math.round(tage / 30.44)} Monaten gewechselt`;
 
-	async function gewechselt(b: B) {
-		const r = await aktion<{ wechsel_id: number; name: string; hinweise: string[] }>('/batterien?/gewechselt', { id: b.id, am: heute() });
-		if (!r.ok) {
-			hinweis_zeigen({ text: r.fehler });
+	const sache = (b: B) => `batterie ${schluessel(b)}`;
+	/** Als Auftrag (lib/auftrag.ts): Der Hinweis kommt auch an, wenn man inzwischen woanders ist. */
+	const gewechselt = (b: B) =>
+		auftrag([{ ...b }], sache, async ([b]) => {
+			const r = await aktion<{ wechsel_id: number; name: string; hinweise: string[] }>('/batterien?/gewechselt', { id: b.id, am: heute() });
+			hinweis_zeigen(
+				r.ok
+					? {
+							text: [`${b.name}: Wechsel eingetragen.`, ...r.daten.hinweise].join(' '),
+							rueckgaengig: rueckgaengig({ ziel: '/batterien?/zuruecknehmen', felder: { id: String(r.daten.wechsel_id) } })
+						}
+					: { text: `${b.name}: ${r.fehler}` }
+			);
 			await auffrischen(r);
-			return;
-		}
-		await invalidate('app:pflege');
-		hinweis_zeigen({
-			text: [`${b.name}: Wechsel eingetragen.`, ...r.daten.hinweise].join(' '),
-			rueckgaengig: rueckgaengig({ ziel: '/batterien?/zuruecknehmen', felder: { id: String(r.daten.wechsel_id) } })
 		});
-	}
 
 	let sendet = $state<string | null>(null);
 	async function auf_liste(z: { typ: string; fehlt: number }) {
@@ -65,31 +68,35 @@
 			return;
 		}
 		hinweis_zeigen({ text: r.daten.schon_drauf ? `${z.typ} stand schon auf der Einkaufsliste.` : `${z.typ} × ${z.fehlt} steht auf der Einkaufsliste.` });
-		await invalidate('app:pflege');
+		await auffrischen(r);
 	}
 </script>
 
 <svelte:head><title>Batterien – Pleje</title></svelte:head>
 
 {#snippet zeile(b: B)}
+	{@const laeuft = auftragsstand(sache(b)) !== undefined}
 	<Wischzeile
-		rechts={{ beschriftung: 'Gewechselt', vorlesen: `Batterie gewechselt: ${b.name}`, farbe: 'var(--signal-gut-flaeche)', ausfuehren: () => void gewechselt(b) }}
+		rechts={{ beschriftung: 'Gewechselt', vorlesen: `Batterie gewechselt: ${b.name}`, farbe: 'var(--signal-gut-flaeche)', ausfuehren: () => gewechselt(b) }}
 	>
-		<div class="zeile">
+		<div class="zeile" class:laeuft aria-busy={laeuft ? 'true' : undefined}>
 			<div class="inhalt">
 				<div class="haupt">{b.name}</div>
 				<div class="neben">
 					{[zellen(b), b.still ? `seit ${b.still_seit_tagen === 1 ? 'gestern' : `${b.still_seit_tagen} Tagen`} still` : monate(b.alter_tage)].filter(Boolean).join(' · ')}
 				</div>
 			</div>
-			{#if b.stand !== null}
-				<span class="stand" class:leer={b.leer} class:bald={b.bald} aria-label="{b.stand} Prozent">
-					<span class="balken" aria-hidden="true"><span style:width="{Math.max(4, b.stand)}%"></span></span>
-					{b.stand} %
-				</span>
-			{:else}
-				<span class="stand">–</span>
-			{/if}
+			<span class="rechts">
+				{#if b.stand !== null}
+					<span class="stand" class:leer={b.leer} class:bald={b.bald} aria-label="{b.stand} Prozent">
+						<span class="balken" aria-hidden="true"><span style:width="{Math.max(4, b.stand)}%"></span></span>
+						{b.stand} %
+					</span>
+				{:else}
+					<span class="stand">–</span>
+				{/if}
+				{#if laeuft}<Kringel />{/if}
+			</span>
 		</div>
 	</Wischzeile>
 {/snippet}
@@ -197,6 +204,7 @@
 
 	.kapselknopf {
 		flex: none;
+		position: relative;
 		border: none;
 		border-radius: var(--radius-rund);
 		padding: 6px 14px;
@@ -208,12 +216,60 @@
 		cursor: pointer;
 	}
 
+	/* Treffer 44 px hoch, auch wenn die Kapsel flacher ist. */
+	.kapselknopf::after {
+		content: '';
+		position: absolute;
+		inset: -8px 0;
+	}
+
 	.kapselknopf:disabled {
 		opacity: 0.5;
 	}
 
 	.nichts {
 		color: var(--text-zweit);
+	}
+
+	/* Unterwegs zum Server: blass, und wenn es dauert, dreht sich dort, wo eben der Stand war, ein Kringel. */
+	.rechts {
+		flex: none;
+		display: inline-grid;
+		justify-items: end;
+		align-items: center;
+	}
+
+	.rechts > :global(*) {
+		grid-area: 1 / 1;
+	}
+
+	.zeile .inhalt {
+		transition: opacity 0.15s ease;
+	}
+
+	.laeuft .inhalt {
+		opacity: 0.5;
+	}
+
+	.laeuft .stand {
+		animation: weicht 0.5s ease forwards;
+	}
+
+	/* Erst blass wie der Rest, dann macht es dem Kringel Platz. */
+	@keyframes weicht {
+		20%,
+		60% {
+			opacity: 0.5;
+		}
+		to {
+			opacity: 0;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.zeile .inhalt {
+			transition: none;
+		}
 	}
 
 	.stand {

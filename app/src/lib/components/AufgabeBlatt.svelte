@@ -4,7 +4,8 @@
 	 * Läufe und Stand eines Werts aus Home Assistant, vor einer anderen
 	 * Aufgabe. Geprüft wird in lib/aufgabe_form.ts.
 	 */
-	import { invalidate } from '$app/navigation';
+	import { laden } from '#lib/nachlesen';
+	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import Formblatt from './Formblatt.svelte';
 	import Schalter from './Schalter.svelte';
 	import WertSuche from './WertSuche.svelte';
@@ -130,14 +131,17 @@
 	async function senden(ziel: string, felder: Record<string, string>) {
 		if (sendet) return;
 		sendet = true;
+		const wer = titel;
 		const r = await aktion(`/geraete/${geraet_id}?/${ziel}`, felder);
 		sendet = false;
 		if (!r.ok) {
-			fehler = r.fehler;
+			// Ist das Blatt schon zu, stünde die Meldung nirgends, und es schiene gesichert.
+			if (offen) fehler = r.fehler;
+			else hinweis_zeigen({ text: `„${wer}“: ${r.fehler}` });
 			return;
 		}
 		onschliessen();
-		await invalidate('app:pflege');
+		await laden();
 	}
 
 	function sichern(e: SubmitEvent) {
@@ -181,7 +185,7 @@
 		<button type="submit" form="aufgabe" class="kopfknopf fett" disabled={sendet}>Sichern</button>
 	{/snippet}
 
-	<form id="aufgabe" onsubmit={sichern} novalidate>
+	<form id="aufgabe" onsubmit={sichern} oninput={() => (fehler = null)} novalidate>
 		{#if fehler}<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>{/if}
 		<div class="blatt-karte">
 			<label class="blatt-zeile">
@@ -207,7 +211,7 @@
 				<div class="blatt-karte">
 					<label class="blatt-zeile">
 						<span>Alle</span>
-						<input class="blatt-feld" type="text" inputmode="numeric" bind:value={wert} />
+						<input class="blatt-feld" type="text" inputmode="numeric" bind:value={wert} maxlength="5" autocomplete="off" />
 					</label>
 					<label class="blatt-zeile">
 						<span>Einheit</span>
@@ -246,7 +250,7 @@
 				<div class="blatt-karte">
 					<label class="blatt-zeile">
 						<span>Alle</span>
-						<input class="blatt-feld" type="text" inputmode="decimal" bind:value={schwelle} placeholder="60" />
+						<input class="blatt-feld" type="text" inputmode="decimal" bind:value={schwelle} placeholder="60" autocomplete="off" />
 					</label>
 					<label class="blatt-zeile">
 						<span>Gezählt werden</span>
@@ -275,7 +279,7 @@
 					</label>
 					<label class="blatt-zeile">
 						<span>Stand</span>
-						<input class="blatt-feld" type="text" inputmode="decimal" bind:value={schwelle} placeholder={richtung === 'ab' ? '20' : '80'} />
+						<input class="blatt-feld" type="text" inputmode="decimal" bind:value={schwelle} placeholder={richtung === 'ab' ? '20' : '80'} autocomplete="off" />
 					</label>
 					<label class="blatt-zeile">
 						<span>Einheit</span>
@@ -302,7 +306,7 @@
 					</label>
 					<label class="blatt-zeile">
 						<span>Tage vorher</span>
-						<input class="blatt-feld" type="text" inputmode="numeric" bind:value={tage} />
+						<input class="blatt-feld" type="text" inputmode="numeric" bind:value={tage} maxlength="5" autocomplete="off" />
 					</label>
 				</div>
 				<p class="blatt-fussnote">Zum Beispiel „Filter kaufen“ zwei Wochen vor „Filter tauschen“. Braucht die andere Aufgabe Material, das noch da ist, ruht diese hier.</p>
@@ -332,7 +336,7 @@
 					{#if sonne}
 						<label class="blatt-zeile">
 							<span>PV-Prognose ab (kWh)</span>
-							<input class="blatt-feld" type="text" inputmode="numeric" bind:value={pv} />
+							<input class="blatt-feld" type="text" inputmode="numeric" bind:value={pv} maxlength="5" autocomplete="off" />
 						</label>
 					{/if}
 				</div>
@@ -352,7 +356,7 @@
 				{#if material.trim()}
 					<label class="blatt-zeile">
 						<span>Je Mal</span>
-						<input class="blatt-feld" type="text" inputmode="numeric" bind:value={menge} />
+						<input class="blatt-feld" type="text" inputmode="numeric" bind:value={menge} maxlength="5" autocomplete="off" />
 					</label>
 				{/if}
 			</div>
@@ -371,7 +375,7 @@
 		<div class="blatt-karte">
 			<label class="blatt-zeile block">
 				<span class="nur-vorlesen">Notiz</span>
-				<textarea class="blatt-feld links" rows="3" bind:value={notiz}></textarea>
+				<textarea class="blatt-feld links" rows="3" bind:value={notiz} maxlength="2000"></textarea>
 			</label>
 		</div>
 

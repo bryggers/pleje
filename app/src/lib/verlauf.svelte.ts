@@ -3,11 +3,33 @@
  * zurück, wenn die Seite davor genau sein Ziel ist – dann bleibt die
  * Liste an ihrer Stelle stehen und es schiebt wie in iOS. Sonst (direkt
  * aus einer Mitteilung geöffnet) ist er ein gewöhnlicher Verweis.
+ *
+ * Was im Verlauf davor liegt, verrät der Browser nicht, und nach einem
+ * Zurück ist es gerade nicht die Seite, von der man kam. Pleje führt deshalb
+ * selbst mit, was wo liegt.
  */
 import { ohne_basis } from './pfad';
 
 export const verlauf = $state<{ davor: string | null }>({ davor: null });
 
-export function merken(von: URL | null) {
-	verlauf.davor = von ? ohne_basis(von.pathname) + von.search : null;
+/** Stelle im Verlauf → Adresse, gezählt ab der ersten Seite. Nach einem Neuladen geht es davor ins Minus. */
+const liegt = new Map<number, string>();
+let stelle = 0;
+
+type Wechsel = { type: string; from: { url: URL } | null; to: { url: URL } | null; delta?: number };
+
+/**
+ * Vor jedem Wechsel, aus `onNavigate`: Liegt hier gerade das Einstellungsblatt über einer
+ * Liste, führt „‹ Einstellungen“ zu ihm zurück und nicht auf eine neue Seite davor.
+ */
+export const verlassen = (mit_einstellungen: boolean) => void (mit_einstellungen && liegt.set(stelle, '/einstellungen'));
+
+/** Nach jedem Wechsel der Seite, aus `afterNavigate`. */
+export function merken({ type, from, to, delta }: Wechsel) {
+	if (!to) return;
+	if (type === 'popstate') stelle += delta ?? 0;
+	// Dieselbe Adresse noch einmal legt keinen neuen Eintrag an.
+	else if (from && from.url.href !== to.url.href) stelle++;
+	liegt.set(stelle, ohne_basis(to.url.pathname) + to.url.search);
+	verlauf.davor = liegt.get(stelle - 1) ?? null;
 }

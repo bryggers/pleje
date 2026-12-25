@@ -2,6 +2,38 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-25: **Bedient sich am iPhone wie eine App von iOS.** Am Aussehen ändert sich nichts.
+  - **Blätter** folgen dem Finger, auch aus ihrem Inhalt heraus, federn und lassen sich
+    mitten in der Bewegung wieder greifen. Ein kurzer Schnipp schließt. Wischzeilen und das
+    Herunterziehen ebenso.
+  - **Zurückwischen** bei offenem Blatt schließt nur das Blatt. Bisher war die Seite
+    darunter mit weg, samt allem, was schon getippt war.
+  - **Seitenwechsel:** Die Leiste unten bleibt stehen. Ein Tipp auf „‹ …“ gilt auch mitten in
+    der Bewegung und führt nach einem Abstecher in einen anderen Bereich wieder zur Liste,
+    an dieselbe Stelle. Wer sehr schnell zurückging, sah manchmal die falsche Seite, und ein
+    Tipp gleich nach dem Öffnen führte in Safari wieder auf dieselbe.
+  - **Tastatur:** Ein Feld in der unteren Hälfte eines Blatts verschwindet nicht mehr
+    dahinter. Die Eingabetaste führt am iPhone und iPad ins nächste Feld und sichert erst im
+    letzten. Vorher schickte sie das ganze Blatt ab.
+  - **Abhaken** ist wieder zu spüren, seit iOS 26.5 war es stumm. Die Zeile zeigt sofort,
+    dass etwas läuft, und kommt zehn Sekunden lang keine Antwort, sagt Pleje es.
+  - **Das Profilbild** steht wieder über den Einstellungen und schließt sie. Es war hinter
+    dem Blatt verschwunden, und zum Schließen war nichts mehr da.
+  - Bei großer Schrift, quer und mit „Kontrast erhöhen“ ist wieder alles zu lesen und zu
+    treffen.
+- 2026-12-25: **Was man eintippt, geht nicht mehr verloren.**
+  - Wacht Pleje ohne Netz auf, bleibt die Seite stehen, mit allem, was in einem Blatt schon
+    getippt war. Bisher stand nach ein paar Sekunden nur noch eine Fehlerseite da.
+  - Wer unter „Material“ eine Menge eintrug und „Sichern“ tippte, dem fehlte sie ohne ein
+    Wort. Jetzt fragt Pleje, ob aufgefüllt oder bestellt wurde.
+  - Lehnt Pleje etwas ab, rückt die Meldung ins Bild. In langen Blättern stand sie oft weit
+    oben, und „Sichern“ wirkte tot.
+  - „Später › Bis“ galt schon mit dem ersten angetippten Tag, jetzt erst, wenn der Kalender
+    zugeht. Lange Notizen wurden still gekürzt. Kosten gehen auch als „1.234,50 €“, Handbuch
+    und Link auch ohne `https://`.
+- 2026-12-25: **Eine offene App bleibt auf dem Stand.** Nach einem Update holt sie sich die
+  neue Fassung beim nächsten Tipp selbst, bisher erst, wenn jemand sie wegwischte. Und bleibt
+  sie über Nacht offen, heißt am Morgen nicht mehr „heute“, was gestern war.
 - 2026-12-24: **Die Leiste unten sitzt am iPhone fest in der Mitte.** In einer
   Schwester-App mit derselben Leiste lag einmal ihre linke Hälfte neben dem Schirm:
   Safari hatte die Verschiebung, mit der sie zentriert war, doppelt gerechnet. Jetzt

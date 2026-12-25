@@ -6,7 +6,7 @@ import { and, asc, desc, eq, gt, max, ne, sql } from 'drizzle-orm';
 import type { RequestEvent } from '@sveltejs/kit';
 import { db } from './db';
 import { aufgabe, erledigt, geraet, raum } from './db/schema';
-import { falsch, text_feld, zahl_feld } from './formular';
+import { adresse_feld, falsch, text_feld, zahl_feld } from './formular';
 import { EingabeFehler, als_aktion } from './fehler';
 import { geaendert } from './ereignisse';
 import { heute, ist_tag, plus } from '#lib/faellig';
@@ -31,8 +31,8 @@ export async function geraet_sichern_aktion({ request }: RequestEvent) {
 	if (!name) return falsch('Wie heißt das Gerät?');
 	const art = String(form.get('art') ?? '');
 	if (!Object.hasOwn(ARTEN, art)) return falsch('Bitte ein Symbol wählen.');
-	const handbuchUrl = text_feld(form, 'handbuch', 500);
-	if (handbuchUrl && !/^https?:\/\//i.test(handbuchUrl)) return falsch('Das Handbuch bitte als Adresse mit http.');
+	const handbuchUrl = adresse_feld(form, 'handbuch');
+	if (handbuchUrl === undefined) return falsch('Das Handbuch bitte als Adresse, etwa https://example.org/handbuch.pdf.');
 
 	let raumId = zahl_feld(form, 'raum');
 	if (form.get('raum') === 'neu') {

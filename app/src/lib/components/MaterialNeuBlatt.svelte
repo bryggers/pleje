@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** Neues Material mit Bestand, auf Wunsch gleich mit dem Zähler eines Geräts oder an einer Aufgabe. */
-	import { invalidate } from '$app/navigation';
+	import { laden } from '#lib/nachlesen';
 	import Formblatt from './Formblatt.svelte';
 	import VerbrauchFelder from './VerbrauchFelder.svelte';
 	import { aktion } from '#lib/aktion';
@@ -40,14 +40,17 @@
 		e.preventDefault();
 		if (sendet) return;
 		sendet = true;
+		const wer = name;
 		const r = await aktion<{ name: string }>('/material?/neu', { name, bestand, einheit, wann, entity, geraet, erinnern_ab, menge });
 		sendet = false;
 		if (!r.ok) {
-			fehler = r.fehler;
+			// Ist das Blatt schon zu, stünde die Meldung nirgends, und es schiene gesichert.
+			if (offen) fehler = r.fehler;
+			else hinweis_zeigen({ text: `${wer}: ${r.fehler}` });
 			return;
 		}
 		onschliessen();
-		await invalidate('app:pflege');
+		await laden();
 		hinweis_zeigen({ text: `${r.daten.name} angelegt.` });
 	}
 </script>
@@ -60,7 +63,7 @@
 		<button type="submit" form="material-neu" class="kopfknopf fett" disabled={sendet}>Sichern</button>
 	{/snippet}
 
-	<form id="material-neu" onsubmit={sichern} novalidate>
+	<form id="material-neu" onsubmit={sichern} oninput={() => (fehler = null)} novalidate>
 		{#if fehler}<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>{/if}
 		<div class="blatt-karte">
 			<label class="blatt-zeile">

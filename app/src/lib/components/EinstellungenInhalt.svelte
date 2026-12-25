@@ -9,7 +9,7 @@
 	 */
 	import { goto } from '$app/navigation';
 	import type { EinstellungenDaten } from '#lib/einstellungen';
-	import { keine_verbindung } from '#lib/netz';
+	import { am_netz, keine_verbindung } from '#lib/netz';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import Plakette from './Plakette.svelte';
@@ -20,14 +20,18 @@
 	import PersonenBlatt from './PersonenBlatt.svelte';
 	import PasswortBlatt from './PasswortBlatt.svelte';
 	import type { Dienst } from '#lib/zugang';
-	import { abmelden, als_app_installiert, anmelden, arten_lesen, probe_senden, vom_konto_abmelden, zustand_lesen, type Arten, type Zustand } from '#lib/push';
+	import { abmelden, als_app_installiert, anmelden, arten_lesen, probe_senden, vom_konto_abmelden, zustand_lesen, zustand_vermutet } from '#lib/push';
 	import { pfad } from '#lib/pfad';
+	import { server_abwarten } from '#lib/wecken';
 
 	let { data, neu_laden }: { data: EinstellungenDaten; neu_laden?: () => Promise<unknown> } = $props();
 
-	let zustand = $state<Zustand | 'laedt'>('laedt');
-	let arten = $state<Arten>({ woche: false, abend: false });
-	let installiert = $state(true);
+	const vermutet = untrack(() => zustand_vermutet(data.push_bereit, data.push_geraete));
+	let zustand = $state(vermutet.zustand);
+	let arten = $state(vermutet.arten);
+	/** Bis der Browser geantwortet hat, ist es nur vermutet. So lange lässt sich nichts umschalten. */
+	let steht_fest = $state(false);
+	const installiert = typeof window === 'undefined' || als_app_installiert();
 	let meldung = $state<string | null>(null);
 	let beschaeftigt = $state(false);
 
@@ -38,15 +42,18 @@
 		const [a, z] = await Promise.all([arten_lesen(data.push_geraete), zustand_lesen(data.push_bereit, bekannt())]);
 		// Kamen inzwischen neue Daten, gilt deren Lauf.
 		if (lauf !== laeufe) return;
-		installiert = als_app_installiert();
 		arten = a;
 		zustand = z;
+		steht_fest = true;
 	}
 	// Mit jedem neuen Stand noch einmal: Vielleicht kennt der Server dieses Gerät nicht mehr. Nicht mitten im Umschalten, das weiß es besser.
 	$effect(() => {
 		void data.push_geraete;
 		if (!untrack(() => beschaeftigt)) void lesen();
 	});
+
+	/** Der Browser meldet Netzfehler auf Englisch („Load failed“). */
+	const sagen = (f: unknown) => (am_netz(f) ? 'Keine Verbindung zu Pleje.' : (f as Error).message);
 
 	/** Nach dem Umlegen eines Schalters: `arten` steht schon so, wie es werden soll. */
 	async function umschalten() {
@@ -58,7 +65,9 @@
 			if (zustand === 'verweigert') meldung = 'Mitteilungen sind in den Systemeinstellungen für Pleje verboten.';
 			await neu_laden?.();
 		} catch (f) {
-			meldung = (f as Error).message;
+			meldung = sagen(f);
+			// Kam nur die Antwort nicht an, hat Pleje es vielleicht doch gespeichert.
+			if (am_netz(f) && (await server_abwarten())) await neu_laden?.();
 			await lesen();
 		} finally {
 			beschaeftigt = false;
@@ -72,7 +81,7 @@
 			const r = await probe_senden();
 			meldung = r.zugestellt === 0 ? 'Kein Gerät hat die Probe angenommen.' : 'Probe geschickt: So sähe es jetzt aus.';
 		} catch (f) {
-			meldung = (f as Error).message;
+			meldung = sagen(f);
 		} finally {
 			beschaeftigt = false;
 		}
@@ -115,9 +124,7 @@
 {#if mit_mitteilungen}
 <section class="gruppe">
 	<h2>Mitteilungen auf diesem Gerät</h2>
-	{#if zustand === 'laedt'}
-		<ul class="liste"><li><div class="zeile"><span class="neben">Einen Moment …</span></div></li></ul>
-	{:else if zustand === 'unmoeglich'}
+	{#if zustand === 'unmoeglich'}
 		<div class="liste hinweis">
 			{#if !installiert}
 				<p><strong>Erst zum Home-Bildschirm hinzufügen.</strong></p>
@@ -132,7 +139,7 @@
 	{:else if zustand === 'nicht_eingerichtet'}
 		<div class="liste hinweis"><p>Auf dem Server fehlen die Schlüssel für Mitteilungen (VAPID).</p></div>
 	{:else}
-		<ul class="liste">
+		<ul class="liste" inert={!steht_fest}>
 			<li>
 				<Schalter text="Samstag, 9 Uhr" bind:checked={arten.woche} disabled={beschaeftigt || zustand === 'verweigert'} onchange={() => void umschalten()} />
 			</li>

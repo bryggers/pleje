@@ -3,9 +3,9 @@ import { asc, count, eq } from 'drizzle-orm';
 import type { RequestEvent } from '@sveltejs/kit';
 import { db } from './db';
 import { aufgabe, aufgabeFoto } from './db/schema';
-import { falsch, text_feld, zahl_feld } from './formular';
+import { adresse_feld, falsch, text_feld, zahl_feld } from './formular';
 import { geaendert } from './ereignisse';
-import { FOTOS_MAX, FOTO_BYTES_MAX, adresse_gueltig, ist_jpeg } from '#lib/anleitung';
+import { FOTOS_MAX, FOTO_BYTES_MAX, ist_jpeg } from '#lib/anleitung';
 
 /** Foto-Kennungen je Aufgabe, ohne die Bilder selbst. */
 export async function fotos_je_aufgabe(): Promise<Map<number, number[]>> {
@@ -33,8 +33,8 @@ export async function anleitung_aktion({ request }: RequestEvent) {
 	const form = await request.formData();
 	const id = await aufgabe_da(zahl_feld(form, 'aufgabe'));
 	if (id === null) return falsch('Diese Aufgabe gibt es nicht mehr.');
-	const materialUrl = text_feld(form, 'url', 500);
-	if (materialUrl && !adresse_gueltig(materialUrl)) return falsch('Den Link bitte als Adresse mit http.');
+	const materialUrl = adresse_feld(form, 'url');
+	if (materialUrl === undefined) return falsch('Den Link bitte als Adresse, etwa https://example.org/filter.');
 	await db
 		.update(aufgabe)
 		.set({ anleitung: text_feld(form, 'schritte', 4000), teilenummer: text_feld(form, 'teilenummer', 120), materialUrl })

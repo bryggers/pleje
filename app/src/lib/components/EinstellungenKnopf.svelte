@@ -7,7 +7,6 @@
 	import { page } from '$app/state';
 	import { preloadData, pushState } from '$app/navigation';
 	import { als_blatt, blatt_schliessen } from '#lib/einstellungen';
-	import { tick } from '#lib/haptik';
 	import Plakette from './Plakette.svelte';
 	import { pfad } from '#lib/pfad';
 
@@ -22,7 +21,6 @@
 	function tippen(e: MouseEvent) {
 		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0 || !als_blatt()) return;
 		e.preventDefault();
-		tick();
 		if (offen) blatt_schliessen();
 		else pushState('', { einstellungen: true });
 	}
@@ -33,7 +31,7 @@
 	class:offen
 	href={pfad('/einstellungen')}
 	data-avatar
-	data-sveltekit-preload-data="off"
+	data-sveltekit-preload-data="false"
 	aria-label={offen ? 'Einstellungen schließen' : `Angemeldet als ${b?.anzeigename ?? ''}. Einstellungen`}
 	aria-expanded={offen}
 	onpointerdown={vorladen}

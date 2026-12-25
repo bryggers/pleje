@@ -110,7 +110,7 @@
 		<p class="blatt-fussnote">Nur jetzt zu sehen. Pleje speichert ihn nicht im Klartext und kann ihn später nicht mehr zeigen.</p>
 	{/if}
 
-	<form id="schluessel" onsubmit={anlegen} novalidate>
+	<form id="schluessel" onsubmit={anlegen} oninput={() => (fehler = null)} novalidate>
 		<h3 class="blatt-kopf">Neuer Schlüssel</h3>
 		{#if fehler}<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>{/if}
 		<div class="blatt-karte">

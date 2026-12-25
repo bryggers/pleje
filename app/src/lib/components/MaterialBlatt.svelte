@@ -1,9 +1,11 @@
 <script lang="ts">
 	/** Ein Material: Name und Bestand, Nachschub (Einkaufsliste, auffüllen, bestellen), Unterwegs, Verbrauch. */
-	import { invalidate } from '$app/navigation';
+	import { tick } from 'svelte';
 	import Formblatt from './Formblatt.svelte';
 	import VerbrauchFelder from './VerbrauchFelder.svelte';
 	import { aktion } from '#lib/aktion';
+	import { hinweis_zeigen } from '#lib/hinweis.svelte';
+	import { laden } from '#lib/nachlesen';
 	import { zuletzt } from '#lib/zuletzt.svelte';
 	import { datum_lesbar, einheit_text, heute } from '#lib/faellig';
 	import { gelesen, nachfragen } from '#lib/tippen';
@@ -45,7 +47,10 @@
 	let geraet = $state('');
 	let erinnern_ab = $state('');
 	/** Was beim Öffnen dastand. */
-	let anfang = { name: '', bestand: '', einheit: '', erinnern_ab: '', geraet: '', verbrauch: '' };
+	let anfang = { name: '', bestand: '', einheit: '', erinnern_ab: '', geraet: '', verbrauch: '', menge: '' };
+	/** „Menge“ gehört zu „auffüllen“ und „bestellt“. Wer sie eintrug und oben „Sichern“ nahm, dem fehlte sie danach ohne ein Wort. */
+	let wohin = $state(false);
+	let wohin_text: HTMLElement | undefined = $state();
 	const verbrauch = $derived([wann, wann && entity].join('|'));
 	const hinweis = $derived([p?.aufgaben.length ? `Für ${p.aufgaben.map((a) => `${a.titel} (${a.geraet})`).join(', ')}.` : '', erinnern_text(erinnern_ab, einheit)].filter(Boolean).join(' '));
 	let fehler = $state<string | null>(null);
@@ -63,23 +68,30 @@
 			wann = posten.zaehler ? 'lauf' : '';
 			entity = posten.zaehler?.entity ?? '';
 			erinnern_ab = String(posten.erinnern_ab ?? '');
-			anfang = { name, bestand, einheit, erinnern_ab, geraet, verbrauch: [wann, entity].join('|') };
+			anfang = { name, bestand, einheit, erinnern_ab, geraet, verbrauch: [wann, entity].join('|'), menge };
 			fehler = null;
+			wohin = false;
 			sicher = null;
 		}
 		war_offen = offen;
 	});
 
-	async function senden(ziel: string, felder: Record<string, string>, zu = true) {
-		if (sendet) return;
+	/** `true`, wenn es geklappt hat. */
+	async function senden(ziel: string, felder: Record<string, string>, zu = true): Promise<boolean> {
+		if (sendet || !p) return false;
 		sendet = true;
 		fehler = null;
+		// Bis die Antwort da ist, kann das Blatt zu sein oder ein anderes Material zeigen.
+		const { id, name: wer } = p;
 		const r = await aktion(`/material?/${ziel}`, felder);
+		const noch_da = offen && p?.id === id;
 		if (r.ok) {
-			if (zu) onschliessen();
-			await invalidate('app:pflege');
-		} else fehler = r.fehler;
+			if (zu && noch_da) onschliessen();
+			await laden();
+		} else if (noch_da) fehler = r.fehler;
+		else hinweis_zeigen({ text: `${wer}: ${r.fehler}` });
 		sendet = false;
+		return r.ok;
 	}
 
 	/** Nur, was jemand angefasst hat: Der Bestand kann inzwischen einen Lauf weiter sein als das Blatt. */
@@ -96,6 +108,11 @@
 
 	function sichern(e: SubmitEvent) {
 		e.preventDefault();
+		if (menge.trim() && menge.trim() !== anfang.menge) {
+			wohin = true;
+			(document.activeElement as HTMLElement | null)?.blur();
+			return void tick().then(() => wohin_text?.scrollIntoView({ block: 'center' }));
+		}
 		if (p) void senden('sichern', { id: String(p.id), name, ...angefasst() });
 	}
 
@@ -104,13 +121,17 @@
 		if (!p || sendet) return;
 		fehler = null;
 		const neu = angefasst();
-		if (Object.keys(neu).length) await senden('sichern', { id: String(p.id), name, ...neu }, false);
+		// Bestellt wird, was beim Tipp dastand, auch wenn das Blatt inzwischen zu ist.
+		const war = p;
+		if (Object.keys(neu).length && !(await senden('sichern', { id: String(war.id), name, ...neu }, false))) return;
+		const jetzt = p?.id === war.id ? p : war;
 		// Mit dem neuen Bestand kann der Posten in die andere Liste gerutscht sein, dann steht hier noch der alte Stand.
-		if (!fehler) tun('bestand' in neu ? { ...p, bestand: neu.bestand.trim() ? Number(neu.bestand) : null } : p);
+		tun('bestand' in neu ? { ...jetzt, bestand: neu.bestand.trim() ? Number(neu.bestand) : null } : jetzt);
 	}
 
 	function mit_menge(tun: (p: Posten, menge: number) => void) {
-		if (/^[1-9]\d{0,2}$/.test(menge.trim())) void erst_sichern((p) => tun(p, Number(menge)));
+		const n = Number(menge);
+		if (/^[1-9]\d{0,2}$/.test(menge.trim())) void erst_sichern((p) => tun(p, n));
 		else fehler = 'Bitte die Menge angeben.';
 	}
 
@@ -135,7 +156,7 @@
 	{/snippet}
 
 	{#if p}
-		<form id={formular} onsubmit={sichern} novalidate>
+		<form id={formular} onsubmit={sichern} oninput={() => (fehler = null, wohin = false)} novalidate>
 			{#if fehler}<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>{/if}
 			<div class="blatt-karte">
 				<label class="blatt-zeile">
@@ -181,6 +202,7 @@
 				<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => mit_menge(onaufgefuellt)}>Bestand auffüllen</button>
 				<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => mit_menge(onbestellt)}>Als bestellt eintragen</button>
 			</div>
+			{#if wohin}<p class="blatt-fussnote blatt-fehler" role="alert" bind:this={wohin_text}>{menge.trim()} aufgefüllt oder bestellt? Bitte einen der beiden Knöpfe darüber tippen.</p>{/if}
 			{#if !p.url && !p.teilenummer && p.aufgaben.length}
 				<p class="blatt-fussnote">Teilenummer und Link stehen in der Anleitung der Aufgabe und erscheinen dann hier.</p>
 			{/if}
