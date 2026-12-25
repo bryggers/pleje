@@ -33,7 +33,8 @@ export function begleiten(): typeof fetch {
 		if (wie?.method && wie.method !== 'GET') return (vergessen(), holen(was, wie).finally(vergessen));
 		if (!url.pathname.endsWith('/__data.json')) return holen(was, wie);
 		// In die Angaben hinein statt in eine Kopie: An ihnen erkennt SvelteKit beim Entwickeln seine eigenen Abrufe.
-		const mit = (signal: AbortSignal) => holen(was, Object.assign(wie ?? {}, { signal }));
+		// `no-store`: Sonst wartet in Chrome jede Frage an dieselbe Adresse, bis die davor Antwort hat. Hängt die in einer toten Leitung, hülfe auch Nachfragen nicht.
+		const mit = (signal: AbortSignal) => holen(was, Object.assign(wie ?? {}, { signal, cache: 'no-store' }));
 		if (url.pathname !== unser?.pfad) return seite_holen(url, mit);
 		const dieser = unser;
 		unser = null;
