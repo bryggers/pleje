@@ -1,6 +1,6 @@
 /** Was nur zu hören ist (lib/ansage.ts) und wie Zeilen in einem Zug gelesen werden (lib/vorlesen.ts). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dokument, h, type Element } from './kleines_dokument';
+import { anhaengen, dokument, h, type Element } from './kleines_dokument';
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -8,27 +8,28 @@ afterEach(() => {
 });
 
 describe('Ansagen', () => {
-	let ansagen: (text: string) => void;
-	let blatt_geht = false;
-	/** Die Zeile, auf der man steht, ist noch zum Server unterwegs. */
-	let unterwegs = false;
+	let ansagen: typeof import('#lib/ansage').ansagen;
+	let d: ReturnType<typeof dokument>;
+	const zeile = () => d.body.querySelector('li')!;
+	const blatt = () => d.body.querySelector('dialog')!;
 	beforeEach(async () => {
+		d = dokument(h('main', h('ul', h('li', h('button', 'Überwiesen')))), h('dialog', h('div', h('button', 'Sichern'))));
 		vi.useFakeTimers();
 		vi.resetModules();
-		blatt_geht = unterwegs = false;
 		({ ansagen } = await import('#lib/ansage'));
 	});
-	const seite = (mehr: object) => vi.stubGlobal('document', { querySelector: () => (blatt_geht ? {} : null), activeElement: { closest: () => (unterwegs ? {} : null) }, ...mehr });
+	/** Was der Browser vorliest, und wer es sagt. „!“: Dafür schneidet er ab, was er gerade liest. */
 	const mit_browser = () => {
-		const ariaNotify = vi.fn();
-		seite({ ariaNotify });
-		return () => ariaNotify.mock.calls.map(([t]) => t);
+		const gesagt: string[] = [];
+		type Wie = { priority: string; interrupt: string };
+		for (const e of [d.body, blatt()]) Object.assign(e, { ariaNotify: (t: string, wie?: Wie) => gesagt.push(`${wie?.priority === 'high' && wie.interrupt === 'all' ? '! ' : ''}${e === d.body ? '' : 'Blatt: '}${t}`) });
+		return () => gesagt;
 	};
-	/** Ein Gerät ohne `ariaNotify`: Dort zählt, was nacheinander im festen Platz steht. */
-	const mit_platz = () => {
-		const stand: string[] = [];
-		seite({ getElementById: (id: string) => (id === 'ansage' ? { replaceChildren: (t = '') => stand.push(t) } : null) });
-		return stand;
+	/** Ein Gerät ohne `ariaNotify`: Dort zählt, was im Statusbereich steht. Mehr als einen gibt es nie an einer Stelle. */
+	const platz = (wo: Element) => {
+		const l = wo.children.filter((k) => k.getAttribute('role') === 'status');
+		expect(l.length).toBeLessThan(2);
+		return l[0]?.textContent ?? null;
 	};
 
 	it('gibt sie dem Browser, auch zweimal dieselbe', () => {
@@ -51,28 +52,29 @@ describe('Ansagen', () => {
 
 	it('wartet, bis ein Blatt zu ist, aber nicht ewig', () => {
 		const gesagt = mit_browser();
-		blatt_geht = true;
+		blatt().attr.open = blatt().children[0].attr.inert = '';
 		ansagen('Erledigt.');
 		vi.advanceTimersByTime(500);
 		expect(gesagt()).toEqual([]);
-		blatt_geht = false;
+		delete blatt().attr.open;
 		vi.advanceTimersByTime(130);
 		expect(gesagt()).toEqual(['Erledigt.']);
-		blatt_geht = true;
+		blatt().attr.open = '';
 		ansagen('Hängt.');
 		vi.advanceTimersByTime(3000);
-		expect(gesagt()).toEqual(['Erledigt.', 'Hängt.']);
+		expect(gesagt()).toEqual(['Erledigt.', 'Blatt: Hängt.']);
 	});
 
 	it('wartet auch auf die Zeile, auf der man steht: Geht sie gleich, rückt der Fokus weiter', () => {
 		const gesagt = mit_browser();
-		unterwegs = true;
-		ansagen('Erledigt.');
+		zeile().attr['aria-busy'] = 'true';
+		zeile().querySelector('button')!.focus();
+		ansagen('Überwiesen.');
 		vi.advanceTimersByTime(500);
 		expect(gesagt()).toEqual([]);
-		unterwegs = false;
+		delete zeile().attr['aria-busy'];
 		vi.advanceTimersByTime(130);
-		expect(gesagt()).toEqual(['Erledigt.']);
+		expect(gesagt()).toEqual(['Überwiesen.']);
 	});
 
 	it('zwei kurz nacheinander kommen beide an', () => {
@@ -84,15 +86,113 @@ describe('Ansagen', () => {
 		expect(gesagt()).toEqual(['Zu wenig da. Rückgängig gemacht.']);
 	});
 
-	it('ohne den Browser steht sie im festen Platz, erst geleert und am Ende wieder leer', () => {
-		const stand = mit_platz();
+	it('ohne den Browser legt sie sich einen Platz an, erst leer, dann mit Text und am Ende wieder leer', () => {
 		ansagen('Aktualisiert.');
 		vi.advanceTimersByTime(100);
-		expect(stand).toEqual(['']);
+		expect(platz(d.body)).toBe('');
 		vi.advanceTimersByTime(30);
-		expect(stand).toEqual(['', 'Aktualisiert.']);
+		expect(platz(d.body)).toBe('Aktualisiert.');
 		vi.advanceTimersByTime(6000);
-		expect(stand).toEqual(['', 'Aktualisiert.', '']);
+		expect(platz(d.body)).toBe('');
+	});
+
+	it('kommt derselbe Text gleich noch einmal, steht der Platz dazwischen leer: Sonst bliebe WebKit stumm', () => {
+		ansagen('Keine Verbindung.');
+		vi.advanceTimersByTime(1000);
+		expect(platz(d.body)).toBe('Keine Verbindung.');
+		ansagen('Keine Verbindung.');
+		expect(platz(d.body)).toBe('');
+		vi.advanceTimersByTime(130);
+		expect(platz(d.body)).toBe('Keine Verbindung.');
+		// Und die Uhr der ersten räumt ihn der zweiten nicht weg.
+		vi.advanceTimersByTime(4500);
+		expect(platz(d.body)).toBe('Keine Verbindung.');
+	});
+
+	it('ist ein Blatt offen, spricht das Blatt: Alles dahinter gibt es für VoiceOver nicht', () => {
+		const gesagt = mit_browser();
+		blatt().attr.open = '';
+		ansagen('Kopiert.');
+		vi.advanceTimersByTime(200);
+		expect(gesagt()).toEqual(['Blatt: Kopiert.']);
+	});
+
+	it('liegen zwei übereinander, spricht das mit dem Fokus, sonst das obere', () => {
+		const oben = h('dialog', h('button', 'Weiter'));
+		anhaengen(d.body, oben);
+		blatt().attr.open = oben.attr.open = '';
+		ansagen('Das Passwort stimmt nicht.');
+		vi.advanceTimersByTime(200);
+		expect([platz(blatt()), platz(oben)]).toEqual([null, 'Das Passwort stimmt nicht.']);
+		vi.advanceTimersByTime(6000);
+		blatt().querySelector('button')!.focus();
+		ansagen('Gesichert.');
+		vi.advanceTimersByTime(200);
+		expect([platz(blatt()), platz(oben)]).toEqual(['Gesichert.', '']);
+	});
+
+	it('geht ein Blatt erst nach der Ansage auf, zieht sie dorthin um, und der Platz steht auch dort einen Augenblick leer', () => {
+		ansagen('Wieder am 1. Juni.');
+		vi.advanceTimersByTime(60);
+		blatt().attr.open = '';
+		vi.advanceTimersByTime(70);
+		expect([platz(d.body), platz(blatt())]).toEqual(['', '']);
+		vi.advanceTimersByTime(130);
+		expect([platz(d.body), platz(blatt())]).toEqual(['', 'Wieder am 1. Juni.']);
+	});
+
+	it('nur Dringendes unterbricht', () => {
+		const gesagt = mit_browser();
+		ansagen('Kritisch: Internet weg.', { dringend: true });
+		vi.advanceTimersByTime(200);
+		ansagen('Kopiert.');
+		vi.advanceTimersByTime(200);
+		expect(gesagt()).toEqual(['! Kritisch: Internet weg.', 'Kopiert.']);
+	});
+
+	it('kommt es zugleich mit etwas anderem, steht es vorn', () => {
+		const gesagt = mit_browser();
+		ansagen('Kopiert.');
+		ansagen('Kritisch: Internet weg.', { dringend: true });
+		ansagen('Kritisch: Platte voll.', { dringend: true });
+		vi.advanceTimersByTime(200);
+		expect(gesagt()).toEqual(['! Kritisch: Internet weg. Kritisch: Platte voll. Kopiert.']);
+	});
+
+	it('sagen zwei zugleich dasselbe, ist es einmal zu hören', () => {
+		const gesagt = mit_browser();
+		ansagen('Keine Verbindung.');
+		ansagen(() => 'Keine Verbindung.');
+		ansagen('Kopiert.');
+		vi.advanceTimersByTime(200);
+		expect(gesagt()).toEqual(['Keine Verbindung. Kopiert.']);
+	});
+
+	it('ohne den Browser wird der Platz dafür dringend, und danach wieder höflich', () => {
+		const live = () => d.body.querySelector('.ansage')!.getAttribute('aria-live');
+		ansagen('Kritisch: Internet weg.', { dringend: true });
+		vi.advanceTimersByTime(200);
+		expect([platz(d.body), live()]).toEqual(['Kritisch: Internet weg.', 'assertive']);
+		ansagen('Kopiert.');
+		vi.advanceTimersByTime(200);
+		expect([platz(d.body), live()]).toEqual(['Kopiert.', 'polite']);
+	});
+
+	it('was inzwischen nicht mehr stimmt, sagt sie nicht', () => {
+		const gesagt = mit_browser();
+		let ruhig = true;
+		ansagen(() => ruhig && 'Alles ruhig.');
+		vi.advanceTimersByTime(200);
+		expect(gesagt()).toEqual(['Alles ruhig.']);
+		ansagen(() => ruhig && 'Alles ruhig.');
+		vi.advanceTimersByTime(100);
+		ruhig = false;
+		vi.advanceTimersByTime(3000);
+		expect(gesagt()).toHaveLength(1);
+		ansagen(() => ruhig && 'Alles ruhig.');
+		ansagen('Kopiert.');
+		vi.advanceTimersByTime(200);
+		expect(gesagt()).toEqual(['Alles ruhig.', 'Kopiert.']);
 	});
 
 	it('hört niemand zu, geschieht nichts', () => {

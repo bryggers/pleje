@@ -33,6 +33,8 @@
 	let fehler = $state<string | null>(null);
 	let sendet = $state(false);
 	let sicher = $state<string | null>(null);
+	/** Beim Widerrufen heißt der Knopf wieder wie zuvor. Das soll VoiceOver nicht noch einmal vorlesen. */
+	let widerruft = $state(false);
 
 	let war_offen = false;
 	$effect(() => {
@@ -74,7 +76,7 @@
 	/** Hat eine andere App ihren Schlüssel über diesen bekommen (Home Assistant hat vermittelt), endet der mit. */
 	const haengt_daran = $derived(sicher ? [...new Set(schluessel.filter((s) => s.ueberId === sicher).map((s) => APPS[s.fuer ?? ''] ?? s.name))] : []);
 
-	async function widerrufen(id: string) {
+	async function widerrufen({ id, name: wer }: { id: string; name: string }) {
 		if (sicher !== id) {
 			sicher = id;
 			nachfragen();
@@ -82,8 +84,11 @@
 		}
 		if (!gelesen()) return;
 		sicher = null;
+		widerruft = true;
 		const r = await aktion('/einstellungen?/schluessel_weg', { id });
-		if (!r.ok) fehler = r.fehler;
+		widerruft = false;
+		if (r.ok) ansagen(`Schlüssel „${wer}“ gilt nicht mehr.`);
+		else fehler = r.fehler;
 		if (kam_an(r)) await ongeaendert();
 	}
 </script>
@@ -141,7 +146,7 @@
 					{#if s.fuer}
 						<span class="klein">Verbindung</span>
 					{:else}
-						<button type="button" class="rot" aria-live="polite" onclick={() => void widerrufen(s.id)}>{sicher === s.id ? 'Wirklich?' : 'Widerrufen'}</button>
+						<button type="button" class="rot" aria-live={widerruft ? 'off' : 'polite'} onclick={() => void widerrufen(s)}>{sicher === s.id ? 'Wirklich?' : 'Widerrufen'}</button>
 					{/if}
 				</div>
 			{/each}

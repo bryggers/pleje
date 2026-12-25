@@ -14,8 +14,9 @@
 	/** Der Hinweis, auf den der Finger kam. Löst ihn bis zum Loslassen ein neuer ab, gilt der Tipp trotzdem ihm: Sonst nähme er etwas anderes zurück. */
 	let gemeint: Hinweis | null = null;
 	async function druecken(e: MouseEvent) {
-		// Tastatur und VoiceOver drücken ohne Finger (`detail` 0).
+		// Tastatur und VoiceOver drücken ohne Finger. Am Mac sieht das aus wie ein Klick, deshalb gilt ein Finger nur einmal.
 		const h = (e.detail && gemeint) || hinweis.aktuell;
+		gemeint = null;
 		// Mit VoiceOver liegt der Fokus auf dem Knopf hier. Kommt die Zeile zurück, soll sie ihn wieder haben.
 		const mit_fokus = platz?.contains(document.activeElement);
 		if (h === hinweis.aktuell) hinweis_weg();
@@ -36,7 +37,9 @@
 
 	/* Nicht über `aria-live`: Da bliebe derselbe Hinweis beim zweiten Mal stumm, etwa „Keine Verbindung“. */
 	$effect(() => {
-		if (hinweis.aktuell) ansagen(tun ? `${hinweis.aktuell.text} ${knopf}` : hinweis.aktuell.text);
+		const h = hinweis.aktuell;
+		// Ohne Punkt läse sich „Rückgängig“ in einem Zug mit.
+		if (h) ansagen(tun ? `${h.text.replace(/[^.!?…]$/, '$&.')} ${knopf}` : h.text);
 	});
 </script>
 

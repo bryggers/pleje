@@ -84,7 +84,8 @@ Was man dabei leicht wieder kaputtmacht:
   den Tipp überleben: Baut ihn jemand im selben Augenblick neu, ist nichts zu spüren.
 - **Ansagen** nur über `ansagen()`. Ein `role="status"`, das erst mit seinem Text erscheint, bleibt in Safari stumm, und
   derselbe Text zweimal auch. Ausnahmen: `role="alert"` für Fehler im Blatt, `aria-live` an einem Knopf, der nur sein Wort
-  wechselt („Wirklich löschen?“).
+  wechselt („Wirklich löschen?“). Beim Ausführen heißt er wieder wie zuvor, dann steht es auf `off`, und eine Ansage sagt, was
+  daraus wurde. Es spricht immer das oberste offene Blatt: Was dahinter liegt, gibt es für die Vorlesestimme nicht.
 - **Knöpfe, die während des Sendens ruhen,** bekommen `aria-disabled`, nicht `disabled`: Sonst verlieren sie den Fokus, und
   VoiceOver beginnt wieder oben. Der zweite Tipp muss dann im Code abgefangen sein.
 - **Die Leiste steht im Dokument nach dem Inhalt,** in einer Zeile kommen die Wischknöpfe zuletzt. So liest VoiceOver

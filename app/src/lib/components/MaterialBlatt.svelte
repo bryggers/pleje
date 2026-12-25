@@ -4,6 +4,7 @@
 	import Formblatt from './Formblatt.svelte';
 	import VerbrauchFelder from './VerbrauchFelder.svelte';
 	import { aktion } from '#lib/aktion';
+	import { ansagen } from '#lib/ansage';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { laden } from '#lib/nachlesen';
 	import { EIN_SATZ } from '#lib/vorlesen';
@@ -137,14 +138,15 @@
 		else fehler = 'Bitte die Menge angeben.';
 	}
 
-	/** Erst nachfragen, beim zweiten Tipp tun. */
-	function mit_nachfrage(was: string, tun: () => void) {
+	/** Erst nachfragen, beim zweiten Tipp tun. Zu sehen ist es daran, dass etwas fehlt, zu hören ist `danach`. */
+	async function mit_nachfrage(was: string, tun: () => Promise<boolean>, danach: string) {
+		if (sendet) return;
 		if (sicher !== was) {
 			sicher = was;
 			nachfragen();
 		} else if (gelesen()) {
 			sicher = null;
-			tun();
+			if (await tun()) ansagen(danach);
 		}
 	}
 </script>
@@ -218,9 +220,9 @@
 						<button
 							type="button"
 							class="blatt-knopfzeile blatt-rot"
-							aria-live="polite"
-							disabled={sendet}
-							onclick={() => mit_nachfrage(`b${b.id}`, () => void senden('stornieren', { bestellung: String(b.id) }, false))}
+							aria-live={sendet ? 'off' : 'polite'}
+							aria-disabled={sendet}
+							onclick={() => void mit_nachfrage(`b${b.id}`, () => senden('stornieren', { bestellung: String(b.id) }, false), 'Bestellung storniert.')}
 						>
 							{sicher === `b${b.id}` ? 'Wirklich stornieren?' : 'Bestellung stornieren'}
 						</button>
@@ -234,7 +236,7 @@
 
 			{#if !p.aufgaben.length}
 				<div class="blatt-karte weg">
-					<button type="button" class="blatt-knopfzeile blatt-rot" aria-live="polite" disabled={sendet} onclick={() => mit_nachfrage('weg', () => void senden('entfernen', { id: String(p.id) }))}>
+					<button type="button" class="blatt-knopfzeile blatt-rot" aria-live={sendet ? 'off' : 'polite'} aria-disabled={sendet} onclick={() => void mit_nachfrage('weg', () => senden('entfernen', { id: String(p.id) }), `„${p.name}“ gelöscht.`)}>
 						{sicher === 'weg' ? 'Wirklich löschen?' : 'Material löschen'}
 					</button>
 				</div>

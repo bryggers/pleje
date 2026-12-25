@@ -5,6 +5,7 @@
 	 */
 	import Formblatt from './Formblatt.svelte';
 	import { aktion } from '#lib/aktion';
+	import { ansagen } from '#lib/ansage';
 	import { FOTOS_MAX, hat_anleitung, schritte, type Anleitung } from '#lib/anleitung';
 	import { verkleinern } from '#lib/foto';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
@@ -99,6 +100,7 @@
 	}
 
 	async function foto_weg(id: number) {
+		if (sendet) return;
 		if (sicher !== id) {
 			sicher = id;
 			nachfragen();
@@ -106,7 +108,7 @@
 		}
 		if (!gelesen() || !aufgabe) return;
 		sicher = null;
-		await senden({ id: aufgabe.id, titel: aufgabe.titel }, '/faellig?/foto_weg', { foto: String(id) });
+		if (await senden({ id: aufgabe.id, titel: aufgabe.titel }, '/faellig?/foto_weg', { foto: String(id) })) ansagen('Foto gelöscht.');
 	}
 </script>
 
@@ -181,7 +183,7 @@
 									<img src={pfad(`/foto/${id}`)} alt="Foto {i + 1} zur Anleitung" />
 								</button>
 								{#if bearbeiten}
-									<button type="button" class="weg blatt-rot" aria-live="polite" disabled={sendet} onclick={() => foto_weg(id)}>
+									<button type="button" class="weg blatt-rot" aria-live={sendet ? 'off' : 'polite'} aria-disabled={sendet} onclick={() => foto_weg(id)}>
 										{sicher === id ? 'Wirklich?' : 'Löschen'}
 									</button>
 								{/if}

@@ -9,11 +9,18 @@
  * Mit dem Finger merkt man nichts davon: Safari gibt Knöpfen und Verweisen beim Tippen keinen
  * Fokus. Von Textfeldern hält sich das hier fern, sonst ginge die Tastatur auf oder bliebe stehen.
  *
- * Einmal im Layout: `onMount(fokus_bewahren)`. Weiß nichts von der App darum herum.
+ * Einmal im Layout: `onMount(() => fokus_bewahren())`. Weiß nichts von der App darum herum.
  */
 
-/** Was ihn bekommen darf. */
-const ZIELE = 'a[href], button, input[type="checkbox"], [tabindex]';
+const ALLES = 'a[href], button, input[type="checkbox"], [tabindex]';
+/**
+ * Was ihn von selbst bekommen darf, auch wenn er dort eben schon lag. Wo der nächste Doppeltipp etwas
+ * löschen, stummschalten oder bewegen könnte, lässt die App Knöpfe weg. Dann liegt er auf der Zeile oder
+ * der Überschrift, und auf den Knopf kommt nur, wer selbst dorthin geht.
+ */
+let ziele = ALLES;
+/** Eine Zeile, die sich in einem Zug liest (lib/vorlesen.ts). Beim Tabulator bleibt sie außen vor. */
+export const NIE_AUF_KNOEPFE = 'a[href], [role="text"]';
 /** Dorthin geht er nie von selbst: verdeckte Wischknöpfe (die Zeile klappte auf) und was gerade hinausgleitet. */
 const TABU = '.flaeche, [inert], [aria-hidden="true"]';
 /** Der Rahmen um den Inhalt rückt nicht nach. */
@@ -27,11 +34,11 @@ type Stelle = { eltern: Element; davor: Node | null; danach: Node | null };
 type Lage = { wurzel: Element; el: HTMLElement; merkmal: string; gesperrt?: boolean };
 
 const steht = (e: Element) => e.isConnected && !e.closest('[inert]');
-const taugt = (e: Element): e is HTMLElement => e.matches(ZIELE) && !e.closest(TABU) && !e.matches(':disabled') && e.getClientRects().length > 0;
+const taugt = (e: Element): e is HTMLElement => e.matches(ziele) && !e.closest(TABU) && !e.matches(':disabled') && e.getClientRects().length > 0;
 
 function erstes(n: Node | undefined): HTMLElement | null {
 	if (!(n instanceof Element) || n.matches(RAHMEN)) return null;
-	return [n, ...n.querySelectorAll(ZIELE)].find(taugt) ?? null;
+	return [n, ...n.querySelectorAll(ziele)].find(taugt) ?? null;
 }
 
 /** Was an die Stelle nachrückt. */
@@ -86,13 +93,24 @@ let gesetzt: HTMLElement | null = null;
 function setzen(el: HTMLElement | null | undefined) {
 	if (!el) return;
 	gesetzt = el;
+	if (!el.matches(ALLES)) el.tabIndex = -1;
 	el.focus({ preventScroll: true });
 }
 
-function ueberschrift(wurzel: Element): HTMLElement | null {
-	const h = [...wurzel.querySelectorAll<HTMLElement>('h1, h2')].find((e) => steht(e) && e.getClientRects().length > 0);
-	if (h && !h.hasAttribute('tabindex')) h.tabIndex = -1;
-	return h ?? null;
+const ueberschrift = (wurzel: Element) => [...wurzel.querySelectorAll<HTMLElement>('h1, h2')].find((e) => steht(e) && e.getClientRects().length > 0) ?? null;
+
+/** Zurück auf `el`. Darf er dort nicht von selbst liegen, dann auf seine Zeile, sonst auf die Überschrift darüber. */
+function setzen_bei(el: HTMLElement) {
+	if (el.matches(ziele)) return setzen(el);
+	const zeile = el.closest('li');
+	setzen((zeile && erstes(zeile)) ?? ueberschrift(el.closest('section') ?? el.closest(WURZELN) ?? document.body) ?? ueberschrift(document.body));
+}
+/** Eine Ebene tiefer, dorthin, wo er zuletzt war. */
+function hinunter() {
+	const el = lagen.at(-1)?.el;
+	const seite = document.querySelector('main');
+	if (el) setzen_bei(el);
+	else if (seite) setzen(ueberschrift(seite));
 }
 
 function nachsehen(akte: MutationRecord[]) {
@@ -104,7 +122,7 @@ function nachsehen(akte: MutationRecord[]) {
 		if (!l.wurzel.isConnected || (feld && !steht(l.el))) {
 			lagen = lagen.slice(0, i);
 			// Ein offenes Blatt, das mit seinem Anlass verschwand, schließt sich nicht mehr und gibt ihn nicht zurück.
-			if (!l.wurzel.isConnected && verloren()) setzen(lagen.at(-1)?.el);
+			if (!l.wurzel.isConnected && lagen.length && verloren()) hinunter();
 			return;
 		}
 		if (feld) continue;
@@ -113,7 +131,7 @@ function nachsehen(akte: MutationRecord[]) {
 			// Nur umgehängt, oder eben noch gesperrt: wieder dorthin. Sonst ging jemand mit Absicht.
 			else if (l.gesperrt || entfernt(akte, l.el)) {
 				l.gesperrt = false;
-				if (oben && verloren()) setzen(l.el);
+				if (oben && verloren()) setzen_bei(l.el);
 			}
 			continue;
 		}
@@ -123,8 +141,7 @@ function nachsehen(akte: MutationRecord[]) {
 		if (s.weg && (s.weg.contains(l.wurzel) || (s.weg.parentElement === l.wurzel && !l.wurzel.matches('main')))) {
 			if (oben && l.wurzel.matches('[popover]')) {
 				lagen = lagen.slice(0, i);
-				const seite = document.querySelector('main');
-				setzen(lagen.at(-1)?.el ?? (seite && ueberschrift(seite)));
+				hinunter();
 			}
 			continue;
 		}
@@ -143,11 +160,13 @@ function nachsehen(akte: MutationRecord[]) {
  */
 export function fokus_zurueck(): void {
 	if (!gegangen || !(verloren() || document.activeElement === gesetzt)) return;
-	const wieder = [...document.querySelectorAll<HTMLElement>(`main :is(${ZIELE})`)].find((e) => steht(e) && merkmal(e) === gegangen);
+	const wieder = [...document.querySelectorAll<HTMLElement>(`main :is(${ALLES})`)].find((e) => steht(e) && merkmal(e) === gegangen);
 	if (wieder) setzen(erstes(wieder.closest('li') ?? wieder));
 }
 
-export function fokus_bewahren(): () => void {
+/** `nur`: was ihn von selbst bekommen darf, sonst alles, etwa der Knopf der nächsten Zeile. */
+export function fokus_bewahren(nur = ALLES): () => void {
+	ziele = nur;
 	const wache = new MutationObserver((akte) => {
 		nachsehen(akte);
 		wachen();
@@ -188,7 +207,7 @@ export function fokus_bewahren(): () => void {
 		const i = lagen.findIndex((l) => l.wurzel === e.target);
 		if (i < 0) return;
 		lagen = lagen.slice(0, i);
-		setTimeout(() => verloren() && setzen(lagen.at(-1)?.el));
+		setTimeout(() => lagen.length && verloren() && hinunter());
 	};
 
 	document.addEventListener('focusin', herein);

@@ -602,6 +602,11 @@ label.spuerbar.fleck {
 	white-space: nowrap;
 }
 
+/* Wo eine Ansage steht (lib/ansage.ts). Am Ende der Seite machte sie sie sonst einen Punkt länger. */
+.ansage {
+	top: 0;
+}
+
 /* --- Gruppierte Listen (lists-and-tables.md, Stil „inset grouped“) --- */
 .gruppe {
 	margin: 0 0 var(--raum-5);

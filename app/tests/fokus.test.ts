@@ -21,6 +21,12 @@ async function seite(...inhalt: Element[]) {
 	m = await import('#lib/fokus');
 	weg = m.fokus_bewahren();
 }
+/** Eine App, in der ein Knopf etwas stummschaltet: Von selbst landet der Fokus dort auf keinem. */
+async function strenge_seite(...inhalt: Element[]) {
+	await seite(...inhalt);
+	weg();
+	weg = m.fokus_bewahren(m.NIE_AUF_KNOEPFE);
+}
 /** Svelte setzt hinausgleitende Zeilen auf `inert` und nimmt sie später heraus. */
 async function hinausgleiten(e: Element) {
 	d.setzen(e, 'inert', '');
@@ -242,5 +248,111 @@ describe('Blätter und Hinweis', () => {
 		anhaengen(li('a').parentElement!, zeile('b'));
 		m.fokus_zurueck();
 		expect(auf()).toBe('d');
+	});
+});
+
+describe('Löschen Knöpfe etwas oder schalten sie etwas um, landet er von selbst nie auf einem', () => {
+	/** Links der Name, als Verweis oder als ein Satz, rechts der Knopf dazu. */
+	const sache = (name: string, knopf: string | null, wie = 'div[role=text]') => h('li', h('div.zeile', h(wie, name), ...(knopf ? [h('button', knopf)] : [])));
+	const knopf = (text: string) => d.body.querySelectorAll('button').find((k) => k.textContent === text)!;
+
+	it('sondern auf der nächsten Zeile, auch wenn die nirgendwohin führt', async () => {
+		await strenge_seite(h('ul', sache('Flur', 'Löschen'), sache('Küche', 'Aufheben')));
+		knopf('Löschen').focus();
+		await hinausgleiten(finde('li'));
+		expect(auf()).toBe('Küche');
+	});
+
+	it('gibt es nur Knöpfe, auf der Überschrift', async () => {
+		await strenge_seite(h('ul', h('li', h('button', 'Löschen')), h('li', h('button', 'Aufheben'))));
+		knopf('Löschen').focus();
+		await verschwinden(finde('li'));
+		expect(auf()).toBe('Fällig');
+	});
+
+	it('geht nur der Knopf, bleibt er in der Zeile', async () => {
+		await strenge_seite(h('ul', sache('Bad', 'Aufheben', 'a[href=/bad]'), sache('Küche', 'Aufheben')));
+		knopf('Aufheben').focus();
+		await verschwinden(knopf('Aufheben'));
+		expect(auf()).toBe('Bad');
+	});
+
+	it('war der Knopf nur gesperrt, liegt er danach auf der Zeile', async () => {
+		await strenge_seite(h('ul', sache('Küche', 'Aufheben')));
+		const k = knopf('Aufheben');
+		k.focus();
+		d.setzen(k, 'disabled', '');
+		await d.ruhe();
+		d.setzen(k, 'disabled', null);
+		await d.ruhe();
+		expect(auf()).toBe('Küche');
+	});
+
+	it('nach dem Hinweis geht es zur Zeile, nicht zum Knopf, auf dem er davor lag', async () => {
+		await strenge_seite(h('ul', sache('Küche', 'Aufheben')));
+		knopf('Aufheben').focus();
+		const hinweis = h('div[popover]', h('div', h('button', 'Rückgängig')));
+		anhaengen(d.body, hinweis);
+		knopf('Rückgängig').focus();
+		await hinausgleiten(hinweis.children[0]);
+		expect(auf()).toBe('Küche');
+	});
+
+	it('ohne Zeile zählt die Überschrift des Abschnitts', async () => {
+		await strenge_seite(h('section', h('div.kopf', h('h2', 'Keller'), h('button', 'Löschen')), h('div', h('div[role=slider][tabindex=0]', 'Lautstärke'))));
+		knopf('Löschen').focus();
+		const hinweis = h('div[popover]', h('div', h('button', 'Rückgängig')));
+		anhaengen(d.body, hinweis);
+		knopf('Rückgängig').focus();
+		await hinausgleiten(hinweis.children[0]);
+		expect(auf()).toBe('Keller');
+	});
+
+	it('nach „Rückgängig“ findet er die Zeile über ihren Knopf, liegt aber auf ihrem Text', async () => {
+		await strenge_seite(h('ul', sache('Flur', 'Löschen'), sache('Küche', 'Aufheben')));
+		knopf('Löschen').focus();
+		const ul = finde('ul');
+		await verschwinden(finde('li'));
+		anhaengen(ul, sache('Flur', 'Löschen'));
+		m.fokus_zurueck();
+		expect(auf()).toBe('Flur');
+	});
+
+	it('gewürfelt: egal, was wann verschwindet, sich sperrt, auf- oder zugeht', async () => {
+		let a = 7;
+		const zahl = () => ((a = (a * 48271) % 2147483647), a / 2147483647);
+		const eins = <T>(l: T[]): T => l[Math.floor(zahl() * l.length)];
+		const alle = (was: string) => d.body.querySelectorAll(was);
+		let gelandet = 0;
+		for (let runde = 0; runde < 60; runde++) {
+			const zeilen = () => Array.from({ length: 1 + Math.floor(zahl() * 4) }, (_, i) => eins([sache(`Raum ${i}`, 'Aufheben'), sache(`Tür ${i}`, 'Löschen', 'a[href=/tuer]'), sache(`Fenster ${i}`, null), h('li', h('button', 'Löschen'))]));
+			await strenge_seite(h('section', h('h2', 'Draußen'), h('ul', ...zeilen())), h('section', h('h2', 'Drinnen'), h('ul', ...zeilen())));
+			for (let schritt = 0; schritt < 12; schritt++) {
+				// Jemand geht selbst auf einen Knopf.
+				const k = eins(alle('button').filter((x) => !x.matches(':disabled') && !x.closest('[inert]')));
+				k?.focus();
+				const selbst = d.fokus();
+				const was = zahl();
+				const eines = eins([k, k?.closest('li') ?? k, eins(alle('li'))].filter((x) => x?.isConnected));
+				if (was < 0.35) await (eines && verschwinden(eines));
+				else if (was < 0.5 && k) await hinausgleiten(k.closest('li') ?? k);
+				else if (was < 0.65 && k) {
+					d.setzen(k, 'disabled', '');
+					await d.ruhe();
+					d.setzen(k, 'disabled', null);
+					await d.ruhe();
+				} else if (was < 0.8) {
+					const blatt = h(eins(['dialog', 'div[popover]']), h('div', h('button', 'Entfernen'), h('p[role=text]', 'Text')));
+					anhaengen(d.body, blatt);
+					blatt.querySelector('button')!.focus();
+					await (zahl() < 0.5 ? hinausgleiten(blatt.children[0]) : verschwinden(blatt));
+					if (blatt.isConnected) (await verschwinden(blatt), melden('close', blatt), await d.ruhe());
+				} else m.fokus_zurueck();
+				if (d.fokus() === selbst) continue;
+				expect(d.fokus().tagName, `Runde ${runde}, Schritt ${schritt}`).not.toBe('button');
+				gelandet += Number(d.fokus() !== d.body);
+			}
+		}
+		expect(gelandet).toBeGreaterThan(120);
 	});
 });

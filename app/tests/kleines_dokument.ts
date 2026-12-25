@@ -1,7 +1,7 @@
 /**
- * Gerade so viel Dokument, wie lib/fokus.ts und lib/vorlesen.ts brauchen: Bäume aus
- * `h('li', h('a[href=/1]', 'Filter'))`, Auswahl mit Tag, Klasse, Attribut, `:is`, `:not` und
- * `:disabled`. Was Safari daraus vorliest, zeigt nur Safari.
+ * Gerade so viel Dokument, wie lib/fokus.ts, lib/ansage.ts und lib/vorlesen.ts brauchen: Bäume aus
+ * `h('li', h('a[href=/1]', 'Filter'))`, Auswahl mit Tag, Klasse, Attribut, `:is`, `:not`,
+ * `:disabled`, `:modal` und `:scope >`. Was Safari daraus vorliest, zeigt nur Safari.
  */
 import { vi } from 'vitest';
 
@@ -57,6 +57,14 @@ export class Element {
 	set tabIndex(n: number) {
 		this.attr.tabindex = String(n);
 	}
+	set className(k: string) {
+		this.attr.class = k;
+	}
+	append = (...kinder: (Element | string)[]) => void anhaengen(this, ...kinder);
+	replaceChildren = (...kinder: (Element | string)[]) => {
+		this.childNodes = [];
+		anhaengen(this, ...kinder);
+	};
 	getClientRects = () => ({ length: this.zu_sehen ? 1 : 0 });
 
 	matches(auswahl: string): boolean {
@@ -76,6 +84,7 @@ export class Element {
 			if (t.startsWith(':is(')) return this.matches(innen);
 			if (t.startsWith(':not(')) return !this.matches(innen);
 			if (t === ':disabled') return 'disabled' in this.attr;
+			if (t === ':modal') return 'open' in this.attr;
 			return this.tagName === t;
 		});
 	}
@@ -83,6 +92,7 @@ export class Element {
 		return this.matches(auswahl) ? this : (this.parentElement?.closest(auswahl) ?? null);
 	}
 	querySelectorAll(auswahl: string): Element[] {
+		if (auswahl.startsWith(':scope > ')) return this.children.filter((k) => k.matches(auswahl.slice(9)));
 		return this.children.flatMap((k) => [...(k.matches(auswahl) ? [k] : []), ...k.querySelectorAll(auswahl)]);
 	}
 	querySelector = (auswahl: string) => this.querySelectorAll(auswahl)[0] ?? null;
@@ -128,7 +138,7 @@ export function dokument(...kinder: Element[]) {
 	wachen = [];
 	akte = [];
 	const body = new Element('body');
-	const d = Object.assign(new EventTarget(), { body, activeElement: body as unknown, querySelector: (a: string) => body.querySelector(a), querySelectorAll: (a: string) => body.querySelectorAll(a) });
+	const d = Object.assign(new EventTarget(), { body, activeElement: body as unknown, querySelector: (a: string) => body.querySelector(a), querySelectorAll: (a: string) => body.querySelectorAll(a), createElement: (tag: string) => new Element(tag) });
 	vi.stubGlobal('Element', Element);
 	vi.stubGlobal('document', d);
 	vi.stubGlobal(

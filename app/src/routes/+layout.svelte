@@ -434,9 +434,6 @@
 	{/if}
 
 	{#if data.benutzer}<EinstellungenBlatt />{/if}
-
-	<!-- Fester Platz für alles, was nur zu hören ist (lib/ansage.ts). -->
-	<p id="ansage" class="nur-vorlesen" role="status"></p>
 </div>
 
 <style>

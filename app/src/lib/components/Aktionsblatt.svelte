@@ -154,6 +154,8 @@
 	}
 
 	.nachricht {
+		/* Der Fokus hier gilt nur der Vorlesestimme, zu bedienen gibt es nichts. */
+		outline: none;
 		color: var(--text-zweit);
 		font-size: var(--fussnote);
 		overflow-wrap: anywhere;

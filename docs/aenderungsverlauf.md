@@ -2,6 +2,9 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-25: **VoiceOver ist auch in einem offenen Blatt zu hören.** Was Pleje dort ansagte,
+  etwa „Foto gelöscht.“, ging bisher verloren. „Wirklich?“ liest beim zweiten Tipp nicht mehr
+  den alten Knopf vor, sondern sagt, was geschehen ist.
 - 2026-12-25: **Der Jahreswechsel ist durchgespielt.**
   - Am 1. Januar steht über dem Verlauf weiter das alte Jahr, bis im neuen etwas erledigt ist,
     statt „2027: 0 Einträge“.
