@@ -106,6 +106,7 @@ gunzip -c pleje-2026-12-22.sql.gz | docker compose exec -T db psql -U pleje plej
 docker compose start pleje
 ```
 
-Fotos liegen mit in der Datenbank. Ein Skript für jede Nacht, das die
+Fotos liegen mit in der Datenbank und machen fast ihre ganze Größe aus: 400 davon
+sind 130 MB, in jeder Sicherung. Ein Skript für jede Nacht, das die
 Sicherung auch prüft, liegt beim Beispiel mit Tailscale
 ([backup_run.sh](../docker/beispiele/tailscale/backup_run.sh)).

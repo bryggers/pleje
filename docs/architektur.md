@@ -31,6 +31,11 @@ für Vink.
 | `einstellung`, `haushalt` | einzelne Einstellungen; Kennung der Instanz |
 | `push_anmeldung`, `versand` | Geräte für Mitteilungen, je Gerät `woche` und `abend`, und was schon hinausging |
 
+**Was mit den Jahren wächst:** Verlauf, Kosten, Batteriewechsel und Bestellungen bleiben für immer, auch
+von entfernten Geräten. Das ist wenig, rund 1 MB für 5.000 Einträge. Groß werden nur die Fotos, etwa
+300 KB je Stück. Deshalb kommt der Verlauf beim Rollen Monat für Monat nach (`verlauf_stueck`), und jede
+Summe rechnet die Datenbank: Die Seite kennt immer nur einen Teil.
+
 Migrationen in `app/drizzle/`, erzeugt mit `npm run db:generate`, laufen beim
 Start.
 
