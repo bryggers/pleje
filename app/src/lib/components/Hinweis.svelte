@@ -4,6 +4,7 @@
 	import { ansagen } from '#lib/ansage';
 	import { fokus_zurueck } from '#lib/fokus';
 	import { hinweis, hinweis_weg, type Hinweis } from '#lib/hinweis.svelte';
+	import { stelle_halten } from '#lib/stelle';
 	import { fest } from '#lib/umbruch';
 
 	const ruhig =
@@ -35,6 +36,13 @@
 		platz.showPopover();
 	});
 
+	/* Geht der Knopf oder kommt der eines anderen Hinweises, gilt dort einen Augenblick lang kein Tipp. Noch vor der Änderung, danach steht er nicht mehr da. */
+	let knopf_hier: HTMLButtonElement | undefined = $state();
+	$effect.pre(() => {
+		if (!hinweis.aktuell) return;
+		return () => stelle_halten(knopf_hier, platz);
+	});
+
 	/* Nicht über `aria-live`: Da bliebe derselbe Hinweis beim zweiten Mal stumm, etwa „Keine Verbindung“. */
 	$effect(() => {
 		const h = hinweis.aktuell;
@@ -51,7 +59,7 @@
 		>
 			<span>{fest(hinweis.aktuell.text)}</span>
 			{#if tun}
-				<button type="button" onpointerdown={() => (gemeint = hinweis.aktuell)} onclick={druecken}>{knopf}</button>
+				<button type="button" bind:this={knopf_hier} onpointerdown={() => (gemeint = hinweis.aktuell)} onclick={druecken}>{knopf}</button>
 			{/if}
 		</div>
 	{/if}

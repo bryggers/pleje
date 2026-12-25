@@ -2,6 +2,7 @@
  * Was im Browser läuft und ohne Seite prüfbar ist: Mitteilungen auf diesem
  * Gerät, der Service Worker, das Aufwachen und was nach einer Aktion geschieht.
  */
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const invalidate = vi.fn(async (_was: string, _behalten?: boolean) => undefined);
@@ -343,6 +344,13 @@ describe('Tippen', () => {
 		expect(gelesen()).toBe(false);
 		await vi.advanceTimersByTimeAsync(400);
 		expect(gelesen()).toBe(true);
+	});
+
+	it('und so fragt jeder Knopf, der erst nachfragt', () => {
+		const quellen = (readdirSync('src', { recursive: true }) as string[]).filter((x) => x.endsWith('.svelte')).map((x) => ({ x, text: readFileSync(`src/${x}`, 'utf8') }));
+		const zweistufig = quellen.filter(({ text }) => /'Wirklich[^']*\?'/.test(text));
+		expect(zweistufig.length).toBeGreaterThan(6);
+		expect(zweistufig.filter(({ text }) => !/nachfragen\(\)/.test(text) || !/gelesen\(\)/.test(text)).map(({ x }) => x)).toEqual([]);
 	});
 });
 
