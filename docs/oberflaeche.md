@@ -64,6 +64,7 @@ Kopf jeder Datei:
 | `lib/zug.ts`, `lib/feder.ts`, `lib/lauf.ts` | ein Finger zieht etwas: ab wann es ein Zug ist, Tempo, Gummiband, Feder auf dem Compositor |
 | `lib/dialog.ts`, `lib/blattzug.ts` | wie Blätter kommen, gehen und sich unterwegs greifen lassen |
 | `lib/uebergang.ts`, `lib/ebenen.ts` | Schieben zwischen den Ebenen, die Leiste unten bleibt stehen |
+| `lib/gleiten.ts` | wie eine Zeile kommt und geht und der Rest aufrückt |
 | `lib/zurueck.ts`, `lib/verlauf.svelte.ts` | Zurückwischen schließt zuerst das Blatt, „‹ …“ findet die Liste wieder |
 | `lib/haptik.ts`, `lib/eingabe.ts` | der spürbare Tipp, die Eingabetaste |
 | `lib/zeile.ts`, `lib/wo_war.ts` | die angetippte Zeile bleibt grau, jeder Bereich merkt sich zehn Minuten, wo man war |
@@ -92,6 +93,10 @@ Was man dabei leicht wieder kaputtmacht:
   `feldnamen` in `Formblatt.svelte` von selbst.
 - **Blätter haben `overflow: clip`,** nicht `hidden`: Sonst rollt Safari den Dialog zum Knopf mit dem Fokus, während das Blatt
   noch draußen ist, und alles kommt zu hoch herein.
+- **In einem Blatt, das hereinfährt, rollt nichts** (`kommt` in `lib/lauf.ts`). Ein Rollbereich hat in WebKit eine eigene Ebene, und
+  die bleibt leer, solange sie neben dem Schirm liegt: Das Blatt kam nach dem Start der App manchmal ohne Inhalt herein.
+- **Jede Unschärfe hinter der Leiste braucht im Seitenwechsel ihren eigenen Namen** (`rand-fein`, `rand-weich`). Liegt sie in einem
+  Element, das selbst einen trägt, sieht sie nichts mehr dahinter, und der Text an der Leiste springt auf scharf.
 - **Kommen die Daten einer Seite nicht,** lädt SvelteKit alles neu, und das kommt dann auch nicht. Deshalb läuft jeder Abruf
   durch `lib/still.ts` (`begleiten` im Layout). Gemerktes gilt nur, bis jemand etwas ändert: Jedes `POST` vergisst es.
 - **`invalidate` ohne Netz** ersetzt die ganze Seite durch die Fehlerseite, samt dem, was in einem Blatt getippt war. Deshalb

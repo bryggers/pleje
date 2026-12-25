@@ -14,7 +14,6 @@
 	import { afterNavigate, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { slide } from 'svelte/transition';
-	import { cubicOut } from 'svelte/easing';
 	import Seite from '#lib/components/Seite.svelte';
 	import Symbol from '#lib/components/Symbol.svelte';
 	import ArtSymbol from '#lib/components/ArtSymbol.svelte';
@@ -23,6 +22,7 @@
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
 	import { aufgabe_stand, schnell_erledigen } from '#lib/erledigen';
 	import { noch_offen } from '#lib/faellig';
+	import { gleiten } from '#lib/gleiten';
 	import { hinweis_weg, hinweis_zeigen } from '#lib/hinweis.svelte';
 	import FaelligAnsicht from '#lib/components/FaelligAnsicht.svelte';
 	import Gruppenkopf from '#lib/components/Gruppenkopf.svelte';
@@ -60,9 +60,7 @@
 	/** Tägliches und Wöchentliches steht bis zum Tag selbst unter „Demnächst“. */
 	const bald_diese_woche = $derived(bald.some((a) => (a.faellig.tage ?? 99) <= 7));
 	const vorname = $derived((data.benutzer?.anzeigename ?? '').split(' ')[0]);
-	const ruhig = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	// Ohne animate:flip: Das nimmt die gehende Zeile sofort aus dem Fluss, und alles darunter springt.
-	const gleiten = { duration: ruhig ? 0 : 280, easing: cubicOut };
 
 	const gruppen = $derived([
 		{ titel: 'Überfällig', liste: ueberfaellig },
@@ -145,11 +143,11 @@
 	{/if}
 
 	{#each gruppen as g (g.titel)}
-		<section class="gruppe" aria-label={g.titel} transition:slide={gleiten}>
+		<section class="gruppe" aria-label={g.titel} transition:slide={gleiten()}>
 			<Gruppenkopf titel={g.titel} zahl={g.liste.length} worte={['Aufgabe', 'Aufgaben']} />
 			<ul class="liste" style:--trenner-links="57px">
 				{#each g.liste as a (a.id)}
-					<li transition:slide={gleiten}>
+					<li transition:slide={gleiten()}>
 						<AufgabeZeile
 							{a}
 							von="/faellig"

@@ -148,6 +148,11 @@
 		touch-action: pan-y pinch-zoom;
 	}
 
+	/* Unterwegs rollt nichts, sonst käme es manchmal leer herein (lib/lauf.ts). */
+	.stapel:global(.kommt) > .gruppe-knoepfe {
+		overflow-y: hidden;
+	}
+
 	.nachricht {
 		color: var(--text-zweit);
 		font-size: var(--fussnote);

@@ -1,5 +1,6 @@
 <script lang="ts">
 	/** Tab „Material“: alles mit Bestand, Fehlendes und Bestelltes oben; ein Tipp öffnet es zum Zählen und Bestellen, ＋ legt neues an. */
+	import { slide } from 'svelte/transition';
 	import Seite from '#lib/components/Seite.svelte';
 	import Leer from '#lib/components/Leer.svelte';
 	import Symbol from '#lib/components/Symbol.svelte';
@@ -7,6 +8,7 @@
 	import MaterialNeuBlatt from '#lib/components/MaterialNeuBlatt.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
 	import Gruppenkopf from '#lib/components/Gruppenkopf.svelte';
+	import { gleiten } from '#lib/gleiten';
 	import { zu_bestellen } from '#lib/material';
 
 	let { data } = $props();
@@ -25,13 +27,13 @@
 	{/snippet}
 
 	{#if dran.length}
-		<section class="gruppe" aria-label="Bestellen">
+		<section class="gruppe" aria-label="Bestellen" transition:slide={gleiten()}>
 			<Gruppenkopf titel="Bestellen" zahl={dran.length} />
 			<MaterialListe posten={dran} geraete={data.geraete} />
 		</section>
 	{/if}
 	{#if rest.length}
-		<section class="gruppe" aria-label="Vorhanden">
+		<section class="gruppe" aria-label="Vorhanden" transition:slide={gleiten()}>
 			<Gruppenkopf titel={dran.length ? 'Alles andere' : 'Bestand'} zahl={rest.length} />
 			<MaterialListe posten={rest} geraete={data.geraete} />
 		</section>

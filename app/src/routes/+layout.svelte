@@ -360,7 +360,10 @@
 	{#if !ohne_leiste}
 		<!-- Weicher Rand unten hinter der Kapsel: Inhalt blendet aus, statt
 		     hart an sie zu stoßen (scroll-views.md › Scroll edge effects). -->
+		<!-- Drei Lagen nebeneinander, nicht ineinander: Sonst verlöre die Unschärfe beim Seitenwechsel ihren Hintergrund (app.css, „Bewegung“). -->
 		<div class="rand-unten" aria-hidden="true"></div>
+		<div class="rand-unten fein" aria-hidden="true"></div>
+		<div class="rand-unten weich" aria-hidden="true"></div>
 		<!-- Im Dokument nach dem Inhalt: VoiceOver und Tab beginnen oben auf der Seite und nicht bei
 		     der Leiste unten. Ab 768 px steht sie trotzdem links davon (`grid-area`). -->
 		<nav
@@ -638,6 +641,9 @@
 			height: calc(var(--kapsel-unten) + var(--kapsel-hoehe) + 3rem);
 			z-index: 19;
 			pointer-events: none;
+		}
+
+		.rand-unten:not(.fein, .weich) {
 			background: linear-gradient(
 				to top,
 				color-mix(in srgb, var(--flaeche-tief) 70%, transparent) 20%,
@@ -645,27 +651,19 @@
 			);
 		}
 
-		.rand-unten::before,
-		.rand-unten::after {
-			content: '';
-			position: absolute;
-			inset: 0;
-		}
-
-		.rand-unten::before {
+		.rand-unten.fein {
 			-webkit-backdrop-filter: blur(3px);
 			backdrop-filter: blur(3px);
-			-webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%);
-			mask-image: linear-gradient(to bottom, transparent, #000 30%);
+			-webkit-mask-image: var(--rand-fein);
+			mask-image: var(--rand-fein);
 		}
 
-		.rand-unten::after {
+		.rand-unten.weich {
 			-webkit-backdrop-filter: blur(12px);
 			backdrop-filter: blur(12px);
-			-webkit-mask-image: linear-gradient(to bottom, transparent 18%, #000 60%);
-			mask-image: linear-gradient(to bottom, transparent 18%, #000 60%);
+			-webkit-mask-image: var(--rand-weich);
+			mask-image: var(--rand-weich);
 		}
-
 	}
 
 	@media (prefers-color-scheme: dark) {
@@ -695,10 +693,12 @@
 		}
 
 		.navigation {
-			grid-area: 1 / 1;
-			position: sticky;
+			/* Fest, nicht `sticky`: Im Bild eines Seitenwechsels fehlte ihr sonst oben so viel, wie die Seite gerollt ist. */
+			position: fixed;
 			top: 0;
-			align-self: start;
+			left: 0;
+			width: var(--seitenleiste-platz);
+			box-sizing: border-box;
 			display: flex;
 			flex-direction: column;
 			height: 100dvh;
@@ -933,11 +933,6 @@
 		}
 
 		.rand-unten {
-			background: none;
-		}
-
-		.rand-unten::before,
-		.rand-unten::after {
 			display: none;
 		}
 	}

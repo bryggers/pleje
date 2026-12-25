@@ -6,9 +6,11 @@
 	 * Liste“ (Styr), dann „Auffüllen“, das fragt, wie viele. Ein Tipp auf die
 	 * Zeile öffnet das Blatt mit Bestand, Link und Menge.
 	 */
+	import { slide } from 'svelte/transition';
 	import Symbol from './Symbol.svelte';
 	import MaterialBlatt from './MaterialBlatt.svelte';
 	import { aktion } from '#lib/aktion';
+	import { gleiten } from '#lib/gleiten';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { auf_vorrat, bestand_text, menge_text, type GeraetWahl, type Posten } from '#lib/material';
 	import { datum_lesbar, heute } from '#lib/faellig';
@@ -98,7 +100,7 @@
 
 <ul class="liste">
 	{#each posten as p (p.id)}
-		<li>
+		<li transition:slide={gleiten()}>
 			<div class="zeile">
 				<button type="button" class="inhalt kern" onclick={() => oeffnen(p)}>
 					<span class="haupt">{p.name}{p.fehlt > 1 && !p.knapp ? `\u00a0× ${p.fehlt}` : ''}</span>

@@ -573,6 +573,11 @@
 		padding-right: max(var(--seitenrand), env(safe-area-inset-right));
 	}
 
+	/* Unterwegs rollt nichts, sonst käme es manchmal leer herein (lib/lauf.ts). */
+	.blatt:global(.kommt) > .inhalt {
+		overflow-y: hidden;
+	}
+
 	/* iPad und Mac: Formblatt in der Mitte. sheets.md › Mobile: "Prefer
 	   using the page or form sheet presentation styles in an iPadOS app." */
 	@media (min-width: 768px) {

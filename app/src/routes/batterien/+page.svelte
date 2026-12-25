@@ -10,7 +10,6 @@
 	 * (nie von selbst, damit die Liste nicht vollläuft).
 	 */
 	import { slide } from 'svelte/transition';
-	import { cubicOut } from 'svelte/easing';
 	import Seite from '#lib/components/Seite.svelte';
 	import Wischzeile from '#lib/components/Wischzeile.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
@@ -18,6 +17,7 @@
 	import Kringel from '#lib/components/Kringel.svelte';
 	import { aktion } from '#lib/aktion';
 	import { auftrag, auftragsstand } from '#lib/auftrag';
+	import { gleiten } from '#lib/gleiten';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { heute } from '#lib/faellig';
 	import { auffrischen, rueckgaengig } from '#lib/rueckgaengig';
@@ -30,8 +30,6 @@
 	 * Ohne animate:flip: Das nimmt die gehende Zeile sofort aus dem Fluss, und
 	 * die Gruppe darunter springt.
 	 */
-	const ruhig = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-	const gleiten = { duration: ruhig ? 0 : 280, easing: cubicOut };
 
 	const BATTERIEN: [string, string] = ['Batterie', 'Batterien'];
 
@@ -158,29 +156,29 @@
 		</section>
 
 		{#if still.length}
-			<section class="gruppe" aria-label="Ohne Lebenszeichen" transition:slide={gleiten}>
+			<section class="gruppe" aria-label="Ohne Lebenszeichen" transition:slide={gleiten()}>
 				<Gruppenkopf titel="Ohne Lebenszeichen" zahl={still.length} worte={BATTERIEN} />
 				<ul class="liste">
-					{#each still as b (schluessel(b))}<li transition:slide={gleiten}>{@render zeile(b)}</li>{/each}
+					{#each still as b (schluessel(b))}<li transition:slide={gleiten()}>{@render zeile(b)}</li>{/each}
 				</ul>
 				<p class="fuss">In Home Assistant nicht erreichbar oder seit Tagen stumm. Oft ist die Batterie leer, obwohl der letzte Stand gut aussah.</p>
 			</section>
 		{/if}
 
 		{#if knapp.length}
-			<section class="gruppe" aria-label="Leer oder bald leer" transition:slide={gleiten}>
+			<section class="gruppe" aria-label="Leer oder bald leer" transition:slide={gleiten()}>
 				<Gruppenkopf titel="Leer oder bald" zahl={knapp.length} worte={BATTERIEN} />
 				<ul class="liste">
-					{#each knapp as b (schluessel(b))}<li transition:slide={gleiten}>{@render zeile(b)}</li>{/each}
+					{#each knapp as b (schluessel(b))}<li transition:slide={gleiten()}>{@render zeile(b)}</li>{/each}
 				</ul>
 			</section>
 		{/if}
 
 		{#if rest.length}
-			<section class="gruppe" aria-label="Alle anderen" transition:slide={gleiten}>
+			<section class="gruppe" aria-label="Alle anderen" transition:slide={gleiten()}>
 				<Gruppenkopf titel="Alle anderen" zahl={rest.length} worte={BATTERIEN} />
 				<ul class="liste">
-					{#each rest as b (schluessel(b))}<li transition:slide={gleiten}>{@render zeile(b)}</li>{/each}
+					{#each rest as b (schluessel(b))}<li transition:slide={gleiten()}>{@render zeile(b)}</li>{/each}
 				</ul>
 				{#if data.alter_mittel_monate !== null}
 					<p class="fuss">Im Mittel halten die Batterien hier seit {data.alter_mittel_monate}&nbsp;Monaten.</p>

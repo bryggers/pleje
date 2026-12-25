@@ -65,6 +65,11 @@
 		z-index: 32;
 	}
 
+	/* Zieht man das Blatt hinaus, geht der Ring erst, wenn es weg ist. Allein dort oben fiele das auf. */
+	.knopf > :global(:first-child) {
+		transition: box-shadow 0.2s ease;
+	}
+
 	.knopf.offen > :global(:first-child) {
 		box-shadow:
 			0 0 0 2px var(--flaeche-tief),
@@ -79,7 +84,8 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.knopf {
+		.knopf,
+		.knopf > :global(:first-child) {
 			transition: none;
 		}
 	}

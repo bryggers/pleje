@@ -2,6 +2,15 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-25: **Blätter und Seitenwechsel laufen ruhig.** Nachgesehen Bild für Bild in Safaris Motor.
+  - Ein Blatt kam manchmal leer herein und füllte sich erst, als es stand. Und es sprang los, statt
+    anzulaufen.
+  - Bei jedem Seitenwechsel wurde der Text dicht über der Leiste kurz scharf und dann wieder weich.
+  - Wer aus den Einstellungen auf eine Seite ging und zurück, sah zwei Bewegungen übereinander.
+  - Unter „Material“ rückt weich in die andere Liste, was angekommen ist.
+  - Am iPad fehlte der Seitenleiste auf dem Rückweg zu einer gerollten Liste oben ein Stück.
+  - War das Netz nur eine Sekunde weg, blieb in Chrome und auf Android ein Tipp manchmal bis zu
+    zwanzig Sekunden ohne Wirkung. Safari und das iPhone waren nicht betroffen.
 - 2026-12-25: **Pleje sieht aus und bewegt sich wie eine App von iOS 27.**
   - Karten sind runder, einzeilige Zeilen überall gleich hoch, Trennlinien enden vor dem Rand.
     Überschriften stehen in normaler Schrift über dem Text statt in Großbuchstaben. Schalter
