@@ -601,6 +601,11 @@
 			max-height: calc(var(--sicht-hoehe, 100dvh) - var(--sicht-rand, 80px));
 		}
 
+		/* Mitten auf dem Schirm ist unten nichts freizuhalten: derselbe Abstand wie am iPhone. */
+		dialog.klein .inhalt {
+			padding-bottom: var(--raum-5);
+		}
+
 		.griff {
 			display: none;
 		}

@@ -3,8 +3,9 @@
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
 - 2026-12-25: Ein zweiter Tipp auf „Rückgängig“ öffnet nicht mehr, was darunter liegt.
-- 2026-12-25: Am iPad ist die Zahl am ausgewählten Bereich wieder zu lesen. Sie stand grau auf der
-  Farbe.
+- 2026-12-25: Am iPad ist die Zahl am ausgewählten Bereich wieder zu lesen, sie stand grau auf der
+  Farbe. Unter kleinen Blättern ist kein leerer Streifen mehr, und in der schmalen Leiste steht der
+  Vorname statt eines abgeschnittenen Namens.
 - 2026-12-25: **VoiceOver ist auch in einem offenen Blatt zu hören.** Was Pleje dort ansagte,
   etwa „Foto gelöscht.“, ging bisher verloren. „Wirklich?“ liest beim zweiten Tipp nicht mehr
   den alten Knopf vor, sondern sagt, was geschehen ist.

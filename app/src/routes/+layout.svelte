@@ -419,6 +419,7 @@
 			</div>
 			<!-- Ab 768 px das Profil unten; am iPhone steht es oben rechts auf der Seite. -->
 			{#if data.benutzer}
+				{@const vorname = data.benutzer.anzeigename.split(' ')[0]}
 				<a
 					class="profil"
 					class:gewaehlt={in_einstellungen}
@@ -427,7 +428,7 @@
 					aria-current={in_einstellungen ? 'page' : undefined}
 				>
 					<Plakette anzeigename={data.benutzer.anzeigename} bildUrl={data.benutzer.bild ?? null} groesse={28} />
-					<span class="text" aria-hidden="true">{data.benutzer.anzeigename}</span>
+					<span class="text" aria-hidden="true">{vorname}<span class="nachname">{data.benutzer.anzeigename.slice(vorname.length)}</span></span>
 				</a>
 			{/if}
 		</nav>
@@ -804,6 +805,11 @@
 			white-space: nowrap;
 		}
 
+		/* Schmal ist nur für den Vornamen Platz. */
+		.nachname {
+			display: none;
+		}
+
 		/* Das Bild bekommt statt der Kapsel einen Ring. */
 		.navigation .profil.gewaehlt > :global(:first-child) {
 			border-radius: 50%;
@@ -903,6 +909,10 @@
 		.geruest:not([data-seitenleiste='zu']) .navigation .text {
 			font-size: var(--koerper);
 			font-weight: 500;
+		}
+
+		.geruest:not([data-seitenleiste='zu']) .nachname {
+			display: inline;
 		}
 
 		.geruest:not([data-seitenleiste='zu']) .zahl-leise {
