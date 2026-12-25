@@ -2,6 +2,10 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-25: **Der Verlauf reicht bis zum ersten Eintrag zurück.** Bisher hörte er nach 500 Einträgen
+  auf, beim Gerät nach 50, ohne es zu sagen. Und die Summen darüber zählten nur, was dastand. Jetzt
+  kommen ältere Monate beim Rollen nach, und gezählt wird alles. Der Kalender für Home Assistant
+  kennt auch Monate, die lange her sind.
 - 2026-12-25: Beim Einspielen einer neuen Fassung ist Pleje nur noch kurz weg. War eine Seite offen,
   wartete der Server bisher auf seine eigene Datenbank, bis Docker ihn nach zehn Sekunden abbrach.
 - 2026-12-25: Im Verlauf eines Geräts steht das Datum auf derselben Höhe wie die Aufgabe, auch wenn
