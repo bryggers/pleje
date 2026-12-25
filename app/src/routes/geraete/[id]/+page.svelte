@@ -158,16 +158,17 @@
 		{#if data.verlauf.length}
 			<ul class="liste">
 				{#each data.verlauf as e (e.schluessel)}
+					{@const neben = [(e.mal ?? 1) > 1 ? `${e.mal}-mal im ${monat_lesbar(e.am, heute())}` : null, e.wer, e.quelle === 'ha' ? 'aus Home Assistant' : null, e.quelle === 'uebersprungen' ? 'Übersprungen' : null, e.kosten_cent ? euro(e.kosten_cent) : null].filter(Boolean).join('\u00a0· ')}
 					<li>
 						<div class="zeile" {...EIN_SATZ}>
 							<div class="inhalt">
 								<div class="haupt">{fest(e.titel)}</div>
 								<div class="neben">
-									{[(e.mal ?? 1) > 1 ? `${e.mal}-mal im ${monat_lesbar(e.am, heute())}` : null, e.wer, e.quelle === 'ha' ? 'aus Home Assistant' : null, e.quelle === 'uebersprungen' ? 'Übersprungen' : null, e.kosten_cent ? euro(e.kosten_cent) : null].filter(Boolean).join('\u00a0· ')}
+									{neben}
 									{#if e.notiz}<span class="block">{fest(e.notiz)}</span>{/if}
 								</div>
 							</div>
-							<span class="wert klein">{datum_lesbar(e.am, heute())}</span>
+							<span class="wert klein" class:oben={neben || e.notiz}>{datum_lesbar(e.am, heute())}</span>
 						</div>
 					</li>
 				{/each}
@@ -259,6 +260,10 @@
 
 	.wert.klein {
 		font-size: var(--unterzeile);
+	}
+
+	/* Steht unter der Aufgabe noch etwas, gehört das Datum auf die Höhe der ersten Zeile. */
+	.wert.klein.oben {
 		align-self: flex-start;
 	}
 </style>
