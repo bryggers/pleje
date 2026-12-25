@@ -97,7 +97,7 @@
 		<button type="button" class="kopfknopf" onclick={onschliessen}>{fest ? 'Fertig' : 'Abbrechen'}</button>
 	{/snippet}
 	{#snippet rechts()}
-		{#if !fest}<button type="submit" form="verbindung-{dienst}" class="kopfknopf fett" disabled={sendet}>{sendet ? 'Prüft …' : 'Verbinden'}</button>{/if}
+		{#if !fest}<button type="submit" form="verbindung-{dienst}" class="kopfknopf fett" aria-disabled={sendet}>{sendet ? 'Prüft …' : 'Verbinden'}</button>{/if}
 	{/snippet}
 
 	{#if fest}
@@ -125,9 +125,11 @@
 				<input class="blatt-feld" type="password" bind:value={schluessel} placeholder={url ? 'unverändert' : d.muster} autocomplete="off" />
 			</label>
 		</div>
-		<p class="blatt-fussnote" class:blatt-fehler={!!fehler} aria-live="polite">
-			{fehler ?? '„Verbinden“ prüft beides und sichert erst, wenn es passt.'}
-		</p>
+		{#if fehler}
+			<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>
+		{:else}
+			<p class="blatt-fussnote">„Verbinden“ prüft beides und sichert erst, wenn es passt.</p>
+		{/if}
 
 		{#if url && dienst === 'ha' && offen}<HaOptionen />{/if}
 		{#if url && dienst === 'vink'}
@@ -163,7 +165,7 @@
 				{/if}
 			</ol>
 			{#if ziel}
-				<a class="blatt-zeile" href={ziel} target="_blank" rel="noopener noreferrer external" onclick={nach_safari}><span>{d.wo}</span><span class="auf">Öffnen ↗</span></a>
+				<a class="blatt-zeile" href={ziel} target="_blank" rel="noopener noreferrer external" onclick={nach_safari}><span>{d.wo}</span><span class="auf">Öffnen <span aria-hidden="true">↗</span></span></a>
 			{/if}
 		</div>
 		<p class="blatt-fussnote">
@@ -181,7 +183,7 @@
 
 		{#if url}
 			<div class="blatt-karte">
-				<button type="button" class="blatt-knopfzeile blatt-rot" disabled={sendet} onclick={trennen}>
+				<button type="button" class="blatt-knopfzeile blatt-rot" aria-live="polite" disabled={sendet} onclick={trennen}>
 					{sicher ? 'Wirklich trennen?' : 'Verbindung trennen'}
 				</button>
 			</div>

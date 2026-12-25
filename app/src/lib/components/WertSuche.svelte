@@ -4,7 +4,9 @@
 	 * wählen. Steht einer fest, zeigt die Zeile Namen und Stand.
 	 */
 	import { untrack } from 'svelte';
+	import { ansagen } from '#lib/ansage';
 	import { pfad } from '#lib/pfad';
+	import { EIN_SATZ } from '#lib/vorlesen';
 
 	type Wert = { entity: string; name: string; stand: number; einheit: string | null };
 	let {
@@ -53,7 +55,10 @@
 			sucht = true;
 			const w = await holen(q);
 			// Inzwischen weitergetippt: Die Antwort gehört zu einer alten Frage.
-			if (q === suche.trim()) treffer = w ?? [];
+			if (q === suche.trim()) {
+				treffer = w ?? [];
+				ansagen(hinweis ?? (treffer.length === 0 ? 'Nichts gefunden.' : treffer.length === 1 ? 'Ein Treffer.' : `${treffer.length} Treffer.`));
+			}
 			sucht = false;
 		}, 250);
 	}
@@ -68,7 +73,7 @@
 
 {#if entity}
 	<div class="blatt-zeile">
-		<span class="was">
+		<span class="was" {...EIN_SATZ}>
 			<span>{gewaehlt?.name ?? entity}</span>
 			<span class="klein">{gewaehlt ? `${stand(gewaehlt)} · ${entity}` : text}</span>
 		</span>
@@ -106,7 +111,7 @@
 		</button>
 	{/each}
 	{#if hinweis || (suche.trim() && !treffer.length && !sucht)}
-		<p class="blatt-zeile klein" role="status">{hinweis ?? 'Nichts gefunden. Gesucht wird in Namen und Entity-IDs, nur Zahlen.'}</p>
+		<p class="blatt-zeile klein">{hinweis ?? 'Nichts gefunden. Gesucht wird in Namen und Entity-IDs, nur Zahlen.'}</p>
 	{/if}
 {/if}
 

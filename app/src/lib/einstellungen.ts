@@ -36,7 +36,7 @@ export async function einstellungen_laden(wieder: boolean): Promise<Einstellunge
 	if (wieder) await invalidate('app:einstellungen', true);
 	const r = await preloadData(pfad('/einstellungen'));
 	if (r.type === 'loaded') return r.data as EinstellungenDaten;
-	// Die Sitzung ist vorbei: Das führt zur Anmeldung.
-	if (r.type === 'redirect') await goto(r.location);
+	// Die Sitzung ist vorbei: Das führt zur Anmeldung. Auf sich selbst leitet lib/seitenwechsel.ts um, wenn das Netz weg ist.
+	if (r.type === 'redirect' && !r.location.startsWith(pfad('/einstellungen'))) await goto(r.location);
 	return null;
 }

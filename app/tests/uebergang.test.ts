@@ -18,6 +18,7 @@ const wechsel = (von: string, nach: string, mehr = {}) => {
 	return { from: { url: url(von) }, to: { url: url(nach) }, type: 'link', complete, ...mehr } as unknown as Parameters<Uebergang['uebergang']>[0];
 };
 
+const liegt = (y: number) => (y < 50 ? 'button' : y < 100 ? '.zurueck' : y < 700 ? '.zeile' : '.navigation a');
 /** Eine Seite, die nur kann, was der Übergang braucht. `bild()` ist der Augenblick, in dem der Browser die neue Seite haben will. */
 function buehne() {
 	const html = { dataset: {} as Record<string, string> };
@@ -27,8 +28,8 @@ function buehne() {
 	vi.stubGlobal('matchMedia', () => ({ matches: false }));
 	vi.stubGlobal('document', {
 		documentElement: html,
-		/** Oben und in der Leiste liegt etwas Antippbares im Rahmen, dazwischen Inhalt. */
-		elementFromPoint: (_x: number, y: number) => ({ closest: (s: string) => (s.includes('.leiste') && y > 100 && y < 700 ? null : { click: () => unten[y < 100 ? 'oben' : 'leiste']?.() }) }),
+		/** Oben links liegt „‹ …“, rechts daneben ein Knopf der Seite, unten die Leiste, dazwischen Inhalt. */
+		elementFromPoint: (_x: number, y: number) => ({ closest: (s: string) => (s.split(', ').includes(liegt(y)) ? { click: () => unten[y < 100 ? 'oben' : 'leiste']?.() } : null) }),
 		startViewTransition: (f: () => Promise<void>) => {
 			let ende!: () => void;
 			const l = { bild: f, uebersprungen: 0, ende: () => ende() };
@@ -122,6 +123,8 @@ describe('Mitten in der Bewegung', () => {
 		b.unten.oben = () => getippt.push('oben');
 		void u.uebergang(wechsel('/geraete', '/geraete/2'));
 		u.tipp_weiterreichen(tipp(400, 1000));
+		// Ein Knopf im Kopf der neuen Seite, wo auf der alten ein anderer stand: vielleicht ein Schalter.
+		u.tipp_weiterreichen(tipp(40, 1500));
 		await ruhe();
 		expect(getippt).toEqual([]);
 		void u.uebergang(wechsel('/geraete', '/geraete/2'));

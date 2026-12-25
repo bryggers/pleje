@@ -83,13 +83,15 @@ export function uebergang(nav: OnNavigate) {
 }
 
 let letzter = { x: 0, y: 0, wann: -Infinity };
+const FUEHRT_WEITER = '.zurueck, .navigation a, [data-avatar]';
 
 /**
  * Solange es schiebt, liegt das Bild der Bewegung über der Seite, und ein Tipp ginge ins
  * Leere: Rund 0,4 s nach jedem Wechsel war „‹ …“ taub. Jetzt springt die Bewegung ans Ende,
- * und der Tipp gilt. Nur im Rahmen, also oben und in der Leiste unten: Im Inhalt wäre es
- * meist der zweite von zwei schnellen Tipps auf eine Zeile, und der träfe auf der neuen
- * Seite irgendetwas, im schlimmsten Fall einen Schalter. Dasselbe gilt für zweimal „‹ …“.
+ * und der Tipp gilt. Aber nur für das, was irgendwohin führt und auf jeder Seite dasselbe ist:
+ * „‹ …“, die Leiste unten und das Profilbild. Alles andere tut etwas, und auf der neuen Seite
+ * liegt dort etwas anderes: Wo eben noch „Bearbeiten“ stand, ist es vielleicht ein Schalter.
+ * Auch der zweite von zwei schnellen Tipps auf „‹ …“ ist keiner.
  */
 export function tipp_weiterreichen(e: MouseEvent) {
 	const { clientX: x, clientY: y, timeStamp: wann } = e;
@@ -98,6 +100,6 @@ export function tipp_weiterreichen(e: MouseEvent) {
 	if (!laufend || e.target !== document.documentElement) return;
 	e.preventDefault();
 	if (doppelt) return;
-	void bewegung_zu_ende().then(() => document.elementFromPoint(x, y)?.closest<HTMLElement>(':is(.leiste, .navigation) :is(a, button)')?.click());
+	void bewegung_zu_ende().then(() => document.elementFromPoint(x, y)?.closest<HTMLElement>(FUEHRT_WEITER)?.click());
 	laufend.skipTransition();
 }

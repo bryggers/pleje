@@ -182,7 +182,7 @@
 		<button type="button" class="kopfknopf" onclick={onschliessen}>Abbrechen</button>
 	{/snippet}
 	{#snippet rechts()}
-		<button type="submit" form="aufgabe" class="kopfknopf fett" disabled={sendet}>Sichern</button>
+		<button type="submit" form="aufgabe" class="kopfknopf fett" aria-disabled={sendet}>Sichern</button>
 	{/snippet}
 
 	<form id="aufgabe" onsubmit={sichern} oninput={() => (fehler = null)} novalidate>
@@ -381,7 +381,7 @@
 
 		{#if id}
 			<div class="blatt-karte">
-				<button type="button" class="blatt-knopfzeile blatt-rot" onclick={entfernen}>
+				<button type="button" class="blatt-knopfzeile blatt-rot" aria-live="polite" onclick={entfernen}>
 					{sicher ? 'Wirklich entfernen?' : 'Aufgabe entfernen'}
 				</button>
 			</div>

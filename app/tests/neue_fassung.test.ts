@@ -1,38 +1,59 @@
-/** Nach einem Update: Der nächste Wechsel lädt die Seite ganz neu, außer er schließt nur ein Blatt. */
+/** Nach einem Update: Der nächste Wechsel lädt die Seite ganz neu, außer er schließt nur ein Blatt oder der Server ist weg. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const updated = { current: false };
+const goto = vi.hoisted(() => vi.fn(async (_ziel: string) => undefined));
 vi.mock('$app/state', () => ({ updated, page: { state: {} } }));
+vi.mock('$app/navigation', () => ({ goto }));
 
 const weg = (mehr = {}) => ({ type: 'link', willUnload: false, to: { url: new URL('https://app.example.org/ziel') }, cancel: vi.fn(), ...mehr });
 let ort: { href: string };
+let da: boolean;
+const erreichbar = vi.fn(async () => da);
+const { neue_fassung } = await import('#lib/neue_fassung');
+/** Wechselt, und wartet ab, was daraus wird. */
+async function wechseln(mehr = {}) {
+	const w = weg(mehr);
+	neue_fassung(w as never, erreichbar);
+	await new Promise((r) => setTimeout(r));
+	return w.cancel.mock.calls.length;
+}
 beforeEach(() => {
-	updated.current = true;
+	vi.clearAllMocks();
+	[updated.current, da] = [true, true];
 	vi.stubGlobal('location', (ort = { href: 'vorher' }));
 	vi.stubGlobal('window', { addEventListener: vi.fn() });
 });
 
 describe('Neue Fassung', () => {
 	it('kommt mit dem nächsten Wechsel, und die alte Seite wechselt nicht erst noch', async () => {
-		const { neue_fassung } = await import('#lib/neue_fassung');
-		const w = weg();
-		neue_fassung(w as never);
-		expect([ort.href, w.cancel.mock.calls.length]).toEqual(['https://app.example.org/ziel', 1]);
+		expect([await wechseln(), ort.href]).toEqual([1, 'https://app.example.org/ziel']);
+		expect(goto).not.toHaveBeenCalled();
 	});
 	it('nimmt einen Schritt zurück im Verlauf nicht zurück', async () => {
-		const { neue_fassung } = await import('#lib/neue_fassung');
-		const w = weg({ type: 'popstate' });
-		neue_fassung(w as never);
-		expect([ort.href, w.cancel.mock.calls.length]).toEqual(['https://app.example.org/ziel', 0]);
+		expect([await wechseln({ type: 'popstate' }), ort.href]).toEqual([0, 'https://app.example.org/ziel']);
+	});
+	it('ist der Server gerade weg, käme auch die neue nicht: Dann wechselt noch einmal die alte', async () => {
+		da = false;
+		// Den Wechsel, den `goto` anstößt, sieht `beforeNavigate` auch.
+		goto.mockImplementationOnce(async () => void neue_fassung(weg() as never, erreichbar));
+		expect([await wechseln(), ort.href, goto.mock.calls]).toEqual([1, 'vorher', [['https://app.example.org/ziel']]]);
+		expect(erreichbar).toHaveBeenCalledOnce();
+		// Und beim nächsten Mal, wenn er wieder da ist, die neue.
+		da = true;
+		expect([await wechseln(), ort.href]).toEqual([1, 'https://app.example.org/ziel']);
+	});
+	it('bei einem Schritt im Verlauf ohne Server bleibt es bei der alten, sie wechselt ja schon', async () => {
+		da = false;
+		expect([await wechseln({ type: 'popstate' }), ort.href, goto.mock.calls.length]).toEqual([0, 'vorher', 0]);
 	});
 	it('stört sonst nicht: ohne Update, beim Verlassen, ohne Ziel', async () => {
-		const { neue_fassung } = await import('#lib/neue_fassung');
 		updated.current = false;
-		neue_fassung(weg() as never);
+		await wechseln();
 		updated.current = true;
-		neue_fassung(weg({ willUnload: true }) as never);
-		neue_fassung(weg({ to: null }) as never);
-		expect(ort.href).toBe('vorher');
+		await wechseln({ willUnload: true });
+		await wechseln({ to: null });
+		expect([ort.href, erreichbar.mock.calls.length]).toEqual(['vorher', 0]);
 	});
 	it('wartet, wenn der Schritt nur ein Blatt schließt: Getipptes bliebe sonst nicht stehen', async () => {
 		const { blatt_zuerst } = await import('#lib/zurueck');

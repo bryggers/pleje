@@ -38,3 +38,13 @@ export function nachlesen(mal = 1): Promise<boolean> {
 		return false;
 	})().finally(() => (laeuft = null)));
 }
+
+/**
+ * Eben aufgewacht. Was davor begann, hängt vielleicht in einer Leitung, die es nicht mehr gibt, und
+ * hielte das hier bis zu zwanzig Sekunden auf.
+ */
+export async function aufgewacht(): Promise<boolean> {
+	const davor = laeuft;
+	seite_gewechselt();
+	return (await davor) || nachlesen();
+}

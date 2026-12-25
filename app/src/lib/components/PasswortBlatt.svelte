@@ -41,7 +41,7 @@
 		<button type="button" class="kopfknopf" onclick={onschliessen}>Abbrechen</button>
 	{/snippet}
 	{#snippet rechts()}
-		<button type="submit" form="passwort" class="kopfknopf fett" disabled={sendet}>Sichern</button>
+		<button type="submit" form="passwort" class="kopfknopf fett" aria-disabled={sendet}>Sichern</button>
 	{/snippet}
 
 	<form id="passwort" onsubmit={sichern} oninput={() => (fehler = null)} novalidate>
@@ -57,6 +57,10 @@
 				<input class="blatt-feld" type="password" bind:value={neu} autocomplete="new-password" minlength="10" />
 			</label>
 		</div>
-		<p class="blatt-fussnote" class:blatt-fehler={!!fehler} aria-live="polite">{fehler ?? 'Mindestens 10 Zeichen. Alle anderen Geräte werden dabei abgemeldet.'}</p>
+		{#if fehler}
+			<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>
+		{:else}
+			<p class="blatt-fussnote">Mindestens 10 Zeichen. Alle anderen Geräte werden dabei abgemeldet.</p>
+		{/if}
 	</form>
 </Formblatt>

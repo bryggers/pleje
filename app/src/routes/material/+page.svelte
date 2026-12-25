@@ -5,6 +5,7 @@
 	import MaterialListe from '#lib/components/MaterialListe.svelte';
 	import MaterialNeuBlatt from '#lib/components/MaterialNeuBlatt.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
+	import Gruppenkopf from '#lib/components/Gruppenkopf.svelte';
 	import { zu_bestellen } from '#lib/material';
 
 	let { data } = $props();
@@ -24,13 +25,13 @@
 
 	{#if dran.length}
 		<section class="gruppe" aria-label="Bestellen">
-			<h2 class="kopf">Bestellen <span class="anzahl">{dran.length}</span></h2>
+			<Gruppenkopf titel="Bestellen" zahl={dran.length} />
 			<MaterialListe posten={dran} geraete={data.geraete} />
 		</section>
 	{/if}
 	{#if rest.length}
 		<section class="gruppe" aria-label="Vorhanden">
-			<h2 class="kopf">{dran.length ? 'Alles andere' : 'Bestand'} <span class="anzahl">{rest.length}</span></h2>
+			<Gruppenkopf titel={dran.length ? 'Alles andere' : 'Bestand'} zahl={rest.length} />
 			<MaterialListe posten={rest} geraete={data.geraete} />
 		</section>
 	{/if}

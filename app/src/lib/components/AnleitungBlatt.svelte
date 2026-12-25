@@ -11,6 +11,7 @@
 	import { laden } from '#lib/nachlesen';
 	import { pfad } from '#lib/pfad';
 	import { gelesen, nachfragen } from '#lib/tippen';
+	import { EIN_SATZ } from '#lib/vorlesen';
 
 	let {
 		offen,
@@ -114,14 +115,14 @@
 	{/snippet}
 	{#snippet rechts()}
 		{#if bearbeiten}
-			<button type="submit" form="anleitung" class="kopfknopf fett" disabled={sendet}>Sichern</button>
+			<button type="submit" form="anleitung" class="kopfknopf fett" aria-disabled={sendet}>Sichern</button>
 		{/if}
 	{/snippet}
 
 	{#if aufgabe}
 		{@const a = aufgabe.anleitung}
 		<p class="blatt-fussnote worum">{aufgabe.titel} · {aufgabe.geraet.name}</p>
-		{#if fehler}<p class="blatt-fussnote blatt-fehler" aria-live="polite">{fehler}</p>{/if}
+		{#if fehler}<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>{/if}
 
 		{#if bearbeiten}
 			<form id="anleitung" onsubmit={sichern} oninput={() => (fehler = null)} novalidate>
@@ -157,10 +158,10 @@
 				<h3 class="blatt-kopf">Material</h3>
 				<div class="blatt-karte">
 					{#if a.teilenummer}
-						<div class="blatt-zeile"><span>Teilenummer</span><span class="wert">{a.teilenummer}</span></div>
+						<div class="blatt-zeile" {...EIN_SATZ}><span>Teilenummer</span> <span class="wert">{a.teilenummer}</span></div>
 					{/if}
 					{#if a.url}
-						<a class="blatt-zeile" href={a.url} target="_blank" rel="noopener noreferrer external"><span>Bezugsquelle</span><span class="auf">Öffnen ↗</span></a>
+						<a class="blatt-zeile" href={a.url} target="_blank" rel="noopener noreferrer external"><span>Bezugsquelle</span><span class="auf">Öffnen <span aria-hidden="true">↗</span></span></a>
 					{/if}
 				</div>
 			{/if}
@@ -177,7 +178,7 @@
 									<img src={pfad(`/foto/${id}`)} alt="Foto {i + 1} zur Anleitung" />
 								</button>
 								{#if bearbeiten}
-									<button type="button" class="weg blatt-rot" disabled={sendet} onclick={() => foto_weg(id)}>
+									<button type="button" class="weg blatt-rot" aria-live="polite" disabled={sendet} onclick={() => foto_weg(id)}>
 										{sicher === id ? 'Wirklich?' : 'Entfernen'}
 									</button>
 								{/if}

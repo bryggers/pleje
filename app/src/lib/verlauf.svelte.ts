@@ -27,7 +27,10 @@ export const verlassen = (mit_einstellungen: boolean) => void (mit_einstellungen
 /** Nach jedem Wechsel der Seite, aus `afterNavigate`. */
 export function merken({ type, from, to, delta }: Wechsel) {
 	if (!to) return;
-	if (type === 'popstate') stelle += delta ?? 0;
+	if (type === 'popstate') {
+		// Kam die Seite nicht, geht es den Schritt gleich wieder zurück, und von dem ersten hat niemand erzählt (lib/seitenwechsel.ts).
+		if (from?.url.href !== to.url.href) stelle += delta ?? 0;
+	}
 	// Dieselbe Adresse noch einmal legt keinen neuen Eintrag an.
 	else if (from && from.url.href !== to.url.href) stelle++;
 	liegt.set(stelle, ohne_basis(to.url.pathname) + to.url.search);

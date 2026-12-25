@@ -95,9 +95,11 @@
 				{/if}
 			</div>
 		{/if}
-		<p class="blatt-fussnote" class:blatt-fehler={!!fehler} aria-live="polite">
-			{fehler ?? (aufgabe.wichtig ? 'Wichtig: höchstens um einen Monat.' : auslassbar(aufgabe.art) ? 'Auslassen zählt nicht als erledigt und steht als „Übersprungen“ im Verlauf.' : '')}
-		</p>
+		{#if fehler}
+			<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>
+		{:else}
+			<p class="blatt-fussnote">{aufgabe.wichtig ? 'Wichtig: höchstens um einen Monat.' : auslassbar(aufgabe.art) ? 'Auslassen zählt nicht als erledigt und steht als „Übersprungen“ im Verlauf.' : ''}</p>
+		{/if}
 	{/if}
 </Formblatt>
 

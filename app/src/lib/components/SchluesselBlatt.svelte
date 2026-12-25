@@ -8,7 +8,9 @@
 	import Formblatt from './Formblatt.svelte';
 	import { aktion, kam_an } from '#lib/aktion';
 	import { kopierer } from '#lib/kopieren.svelte';
+	import { ansagen } from '#lib/ansage';
 	import { gelesen, nachfragen } from '#lib/tippen';
+	import { EIN_SATZ } from '#lib/vorlesen';
 	import type { EinstellungenDaten } from '#lib/einstellungen';
 
 	let {
@@ -65,6 +67,7 @@
 		}
 		neu = r.daten;
 		name = '';
+		ansagen(`Schlüssel „${neu.name}“ angelegt. Er steht oben, nur dieses eine Mal.`);
 		await ongeaendert();
 	}
 
@@ -91,7 +94,7 @@
 		<button type="button" class="kopfknopf" onclick={onschliessen}>Fertig</button>
 	{/snippet}
 	{#snippet rechts()}
-		<button type="submit" form="schluessel" class="kopfknopf fett" disabled={sendet}>Anlegen</button>
+		<button type="submit" form="schluessel" class="kopfknopf fett" aria-disabled={sendet}>Anlegen</button>
 	{/snippet}
 
 	{#if neu}
@@ -134,23 +137,24 @@
 		<div class="blatt-karte">
 			{#each schluessel as s (s.id)}
 				<div class="blatt-zeile">
-					<span class="wer">
+					<span class="wer" {...EIN_SATZ}>
 						<span>{s.name}</span>
 						<span class="klein">{s.anfang}… · {s.bereich === 'lesen' ? 'nur lesen' : 'alles'} · {benutzt(s.zuletztBenutztAm)}</span>
 					</span>
 					{#if s.fuer}
 						<span class="klein">Verbindung</span>
 					{:else}
-						<button type="button" class="rot" onclick={() => void widerrufen(s.id)}>{sicher === s.id ? 'Wirklich?' : 'Widerrufen'}</button>
+						<button type="button" class="rot" aria-live="polite" onclick={() => void widerrufen(s.id)}>{sicher === s.id ? 'Wirklich?' : 'Widerrufen'}</button>
 					{/if}
 				</div>
 			{/each}
 		</div>
-		{#if haengt_daran.length}
-			<p class="blatt-fussnote blatt-fehler" role="status">
-				Darüber kam auch {haengt_daran.join(' und ')} herein. Danach dort oder hier einmal neu verbinden.
-			</p>
-		{/if}
+		<!-- Der Platz ist immer da, sonst läse VoiceOver den Satz nicht vor. -->
+		<div role="status">
+			{#if haengt_daran.length}
+				<p class="blatt-fussnote blatt-fehler">Darüber kam auch {haengt_daran.join(' und ')} herein. Danach dort oder hier einmal neu verbinden.</p>
+			{/if}
+		</div>
 	{/if}
 </Formblatt>
 

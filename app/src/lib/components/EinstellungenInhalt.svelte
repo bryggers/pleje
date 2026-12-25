@@ -7,8 +7,8 @@
 	 * Oben die Mitteilungen auf diesem Gerät (lib/push.ts, wie in Vink), jede für
 	 * sich: samstags die Woche, abends, was noch offen ist.
 	 */
-	import { goto } from '$app/navigation';
 	import type { EinstellungenDaten } from '#lib/einstellungen';
+	import { ansagen } from '#lib/ansage';
 	import { am_netz, keine_verbindung } from '#lib/netz';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -22,6 +22,7 @@
 	import type { Dienst } from '#lib/zugang';
 	import { abmelden, als_app_installiert, anmelden, arten_lesen, probe_senden, vom_konto_abmelden, zustand_lesen, zustand_vermutet } from '#lib/push';
 	import { pfad } from '#lib/pfad';
+	import { EIN_SATZ } from '#lib/vorlesen';
 	import { server_abwarten } from '#lib/wecken';
 
 	let { data, neu_laden }: { data: EinstellungenDaten; neu_laden?: () => Promise<unknown> } = $props();
@@ -33,6 +34,10 @@
 	let steht_fest = $state(false);
 	const installiert = typeof window === 'undefined' || als_app_installiert();
 	let meldung = $state<string | null>(null);
+	// Nicht `aria-live` am Absatz: Der trägt meist nur die Erklärung, und VoiceOver läse sie beim Schließen vor.
+	$effect(() => {
+		if (meldung) ansagen(meldung);
+	});
 	let beschaeftigt = $state(false);
 
 	const bekannt = () => data.push_geraete.map((g) => g.endpunkt);
@@ -101,9 +106,13 @@
 		if (meldet_ab) return;
 		meldet_ab = true;
 		const ab = await vom_konto_abmelden();
+		if (ab) {
+			// Ganz neu laden: Kommt die Seite nicht, stünde hier sonst weiter, was nur Angemeldete sehen.
+			location.replace(pfad('/abgemeldet'));
+			return;
+		}
 		meldet_ab = false;
-		if (!ab) return keine_verbindung();
-		await goto(pfad('/abgemeldet'), { replace: true, refreshAll: true });
+		keine_verbindung();
 	}
 </script>
 
@@ -113,7 +122,7 @@
 	<div class="liste">
 		<div class="konto">
 			<Plakette anzeigename={benutzer?.anzeigename} bildUrl={benutzer?.bild ?? null} groesse={60} />
-			<div>
+			<div {...EIN_SATZ}>
 				<div class="konto-name">{benutzer?.anzeigename}</div>
 				<div class="konto-neben">{[data.personen.find((p) => p.id === data.ich.id)?.art, benutzer?.benutzername].filter(Boolean).join(' · ')}</div>
 			</div>
@@ -153,7 +162,7 @@
 			{/if}
 		</ul>
 	{/if}
-	<p class="fuss" aria-live="polite">
+	<p class="fuss">
 		{#if meldung}{meldung}{:else if zustand === 'verweigert'}Mitteilungen sind in den Systemeinstellungen für Pleje verboten.{:else}Samstags, was in der Woche ansteht. Abends, was
 			täglich oder wöchentlich dran und noch nicht abgehakt ist{data.ha.stand === 'verbunden' ? ', unterwegs erst beim Heimkommen' : ''}. Beides nur, wenn es etwas gibt.{/if}
 	</p>

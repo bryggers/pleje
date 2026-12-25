@@ -2,6 +2,25 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-25: **Ohne Netz bleibt Pleje stehen.** Tippte man im Keller auf einen anderen
+  Bereich, wich bisher die ganze App einer leeren Seite „Keine Verbindung“, ohne Leiste und
+  ohne Weg zurück.
+  - Jetzt steht da, was dort zuletzt stand, mit der Uhrzeit dazu. Auch „‹ …“ führt ohne Netz
+    zur Liste zurück. War man in dem Bereich noch nicht oder hat sich seitdem etwas geändert,
+    bleibt Pleje, wo es ist, und sagt warum.
+  - Eben aufgewacht ist das Netz oft ein, zwei Sekunden später da. So lange versucht es
+    Pleje, und der Tipp gilt.
+  - Auch was man beim Start antippt, bevor die App ganz da ist, geht nicht mehr verloren.
+- 2026-12-25: **Pleje lässt sich mit VoiceOver flüssig bedienen.** Zu sehen ist kein Unterschied.
+  - Wer etwas abhakt, hört, was daraus wurde, und steht danach auf der nächsten Zeile. Bisher
+    begann VoiceOver wieder oben auf der Seite. Nach „Rückgängig“ steht man wieder auf der
+    Aufgabe.
+  - Jede Seite beginnt mit ihrem Titel, nicht mit der Leiste unten. Eine Batterie, ein Feld
+    oder „Überfällig, 3 Aufgaben“ ist ein Satz statt zwei bis vier Stücken.
+  - „Wirklich entfernen?“ und ein neuer Schlüssel waren nicht zu hören, manche Hinweise doppelt.
+  - Neu laden geht auch ohne Ziehen: Am Ende der Seite findet VoiceOver „Aktualisieren“.
+  - Mit Tastatur beginnt Tab beim Inhalt, danach kommt die Leiste. Was dabei ins Bild rückt,
+    liegt nicht mehr halb unter ihr.
 - 2026-12-25: **Bedient sich am iPhone wie eine App von iOS.** Am Aussehen ändert sich nichts.
   - **Blätter** folgen dem Finger, auch aus ihrem Inhalt heraus, federn und lassen sich
     mitten in der Bewegung wieder greifen. Ein kurzer Schnipp schließt. Wischzeilen und das

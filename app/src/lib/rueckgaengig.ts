@@ -1,5 +1,6 @@
 /** Neu laden nach einer Aktion und „Rückgängig“ im Hinweis, für Aufgaben, Material und Batterien. */
 import { aktion, kam_an, type Ergebnis } from './aktion';
+import { ansagen } from './ansage';
 import { hinweis_zeigen } from './hinweis.svelte';
 import { laden } from './nachlesen';
 
@@ -16,12 +17,15 @@ type Schritt = { ziel: string; felder: Record<string, string> };
  */
 export function rueckgaengig(...schritte: Schritt[]): () => Promise<void> {
 	return async () => {
+		let ging = true;
 		for (const [i, s] of schritte.entries()) {
 			const r = await aktion(s.ziel, s.felder);
 			if (r.ok) continue;
+			ging = false;
 			hinweis_zeigen({ text: r.fehler, rueckgaengig: kam_an(r) ? undefined : rueckgaengig(...schritte.slice(i)) });
 			if (!kam_an(r)) return;
 		}
 		await laden();
+		if (ging) ansagen('Rückgängig gemacht.');
 	};
 }

@@ -1,16 +1,25 @@
 <script lang="ts">
 	/** Der Hinweis aus lib/hinweis.svelte.ts, am iPhone über der Tab-Kapsel (aus Styr). */
 	import { fly } from 'svelte/transition';
-	import { hinweis, hinweis_weg } from '#lib/hinweis.svelte';
+	import { ansagen } from '#lib/ansage';
+	import { fokus_zurueck } from '#lib/fokus';
+	import { hinweis, hinweis_weg, type Hinweis } from '#lib/hinweis.svelte';
 
 	const ruhig =
 		typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 	const tun = $derived(hinweis.aktuell?.rueckgaengig ?? hinweis.aktuell?.ansehen);
-	async function druecken() {
-		const t = tun;
-		hinweis_weg();
-		await t?.();
+	const knopf = $derived(hinweis.aktuell?.rueckgaengig ? 'Rückgängig' : 'Ansehen');
+	/** Der Hinweis, auf den der Finger kam. Löst ihn bis zum Loslassen ein neuer ab, gilt der Tipp trotzdem ihm: Sonst nähme er etwas anderes zurück. */
+	let gemeint: Hinweis | null = null;
+	async function druecken(e: MouseEvent) {
+		// Tastatur und VoiceOver drücken ohne Finger (`detail` 0).
+		const h = (e.detail && gemeint) || hinweis.aktuell;
+		// Mit VoiceOver liegt der Fokus auf dem Knopf hier. Kommt die Zeile zurück, soll sie ihn wieder haben.
+		const mit_fokus = platz?.contains(document.activeElement);
+		if (h === hinweis.aktuell) hinweis_weg();
+		await (h?.rueckgaengig ?? h?.ansehen)?.();
+		if (h?.rueckgaengig && mit_fokus) fokus_zurueck();
 	}
 
 	/*
@@ -23,18 +32,22 @@
 		if (platz.matches(':popover-open')) platz.hidePopover();
 		platz.showPopover();
 	});
+
+	/* Nicht über `aria-live`: Da bliebe derselbe Hinweis beim zweiten Mal stumm, etwa „Keine Verbindung“. */
+	$effect(() => {
+		if (hinweis.aktuell) ansagen(tun ? `${hinweis.aktuell.text} ${knopf}` : hinweis.aktuell.text);
+	});
 </script>
 
-<div class="platz" aria-live="polite" popover="manual" bind:this={platz}>
+<div class="platz" popover="manual" bind:this={platz}>
 	{#if hinweis.aktuell}
 		<div
 			class="hinweis"
-			role="status"
 			transition:fly={{ y: ruhig ? 0 : 24, duration: ruhig ? 0 : 200 }}
 		>
 			<span>{hinweis.aktuell.text}</span>
 			{#if tun}
-				<button type="button" onclick={druecken}>{hinweis.aktuell.rueckgaengig ? 'Rückgängig' : 'Ansehen'}</button>
+				<button type="button" onpointerdown={() => (gemeint = hinweis.aktuell)} onclick={druecken}>{knopf}</button>
 			{/if}
 		</div>
 	{/if}

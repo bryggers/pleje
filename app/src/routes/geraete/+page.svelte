@@ -11,6 +11,7 @@
 	import ArtSymbol from '#lib/components/ArtSymbol.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
 	import GeraetBlatt from '#lib/components/GeraetBlatt.svelte';
+	import Gruppenkopf from '#lib/components/Gruppenkopf.svelte';
 	import { suchfeld } from '#lib/eingabe';
 	import { pfad } from '#lib/pfad';
 
@@ -79,7 +80,7 @@
 	<!-- Nach Stelle, nicht nach Name: Legen zwei zugleich „Keller“ an, gibt es ihn doppelt, und die Seite bräche ab. -->
 	{#each gefiltert as g, i (i)}
 		<section class="gruppe" aria-label={g.raum}>
-			<h2 class="kopf">{g.raum} <span class="anzahl">{g.geraete.length}</span></h2>
+			<Gruppenkopf titel={g.raum} zahl={g.geraete.length} worte={['Gerät', 'Geräte']} />
 			<ul class="liste" style:--trenner-links="57px">
 				{#each g.geraete as x (x.id)}
 					<li>

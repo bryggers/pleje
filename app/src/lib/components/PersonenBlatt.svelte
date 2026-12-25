@@ -7,7 +7,9 @@
 	import Formblatt from './Formblatt.svelte';
 	import { aktion, kam_an } from '#lib/aktion';
 	import { kopierer } from '#lib/kopieren.svelte';
+	import { ansagen } from '#lib/ansage';
 	import { gelesen, nachfragen } from '#lib/tippen';
+	import { EIN_SATZ } from '#lib/vorlesen';
 	import type { EinstellungenDaten } from '#lib/einstellungen';
 
 	let {
@@ -43,8 +45,11 @@
 		const r = await aktion<T>(`/einstellungen?/${was}`, felder);
 		sendet = false;
 		sicher = null;
-		if (r.ok) danach?.(r.daten);
-		else fehler = r.fehler;
+		if (!r.ok) fehler = r.fehler;
+		else if (danach) {
+			danach(r.daten);
+			if (link) ansagen(`${link.titel}: Der Link steht oben.`);
+		}
 		if (kam_an(r)) await ongeaendert();
 	}
 
@@ -100,14 +105,14 @@
 	<div class="blatt-karte">
 		{#each daten.personen as p (p.id)}
 			<div class="blatt-zeile">
-				<span class="wer">
+				<span class="wer" {...EIN_SATZ}>
 					<span>{p.anzeigename}{p.id === daten.ich.id ? ' (du)' : ''}</span>
 					<span class="klein">{[p.benutzername, p.art].filter(Boolean).join(' · ')}</span>
 				</span>
 				{#if p.id !== daten.ich.id}
 					<span class="knoepfe">
 						{#if p.passwort && daten.links}<button type="button" class="akzent" onclick={() => void passwort(p.id)}>Passwort</button>{/if}
-						<button type="button" class="rot" onclick={() => mit_nachfrage(p.id, () => tun('person_entfernen', { id: p.id }))}>
+						<button type="button" class="rot" aria-live="polite" onclick={() => mit_nachfrage(p.id, () => tun('person_entfernen', { id: p.id }))}>
 							{sicher === p.id ? 'Wirklich?' : 'Entfernen'}
 						</button>
 					</span>
@@ -118,7 +123,8 @@
 			<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => void einladen()}>Person einladen</button>
 		{/if}
 	</div>
-	{#if mit_ihr}<p class="blatt-fussnote blatt-fehler" role="status">{mit_ihr}</p>{/if}
+	<!-- Der Platz ist immer da, sonst läse VoiceOver den Satz nicht vor. -->
+	<div role="status">{#if mit_ihr}<p class="blatt-fussnote blatt-fehler">{mit_ihr}</p>{/if}</div>
 	<p class="blatt-fussnote">
 		{daten.links
 			? 'Alle im Haushalt sehen und ändern dasselbe. Wer entfernt wird, ist sofort abgemeldet, und offene Einladungen dieser Person gelten nicht mehr. Der Verlauf behält den Namen.'
@@ -130,11 +136,11 @@
 		<div class="blatt-karte">
 			{#each daten.einladungen as e (e.id)}
 				<div class="blatt-zeile">
-					<span class="wer">
+					<span class="wer" {...EIN_SATZ}>
 						<span>Gilt bis {tag.format(new Date(e.bis))}</span>
 						{#if e.von}<span class="klein">von {e.von}</span>{/if}
 					</span>
-					<button type="button" class="rot" onclick={() => mit_nachfrage(e.id, () => tun('einladung_weg', { id: e.id }))}>{sicher === e.id ? 'Wirklich?' : 'Zurückziehen'}</button>
+					<button type="button" class="rot" aria-live="polite" onclick={() => mit_nachfrage(e.id, () => tun('einladung_weg', { id: e.id }))}>{sicher === e.id ? 'Wirklich?' : 'Zurückziehen'}</button>
 				</div>
 			{/each}
 		</div>

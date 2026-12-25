@@ -23,6 +23,7 @@
 	import { art } from '#lib/arten';
 	import { datum_lesbar, heute, monat_lesbar } from '#lib/faellig';
 	import { euro } from '#lib/geld';
+	import { EIN_SATZ } from '#lib/vorlesen';
 
 	let { data } = $props();
 
@@ -128,7 +129,7 @@
 			<ul class="liste">
 				{#each angaben as z (z.name)}
 					<li>
-						<div class="zeile"><span class="haupt">{z.name}</span><span class="wert">{z.wert}</span></div>
+						<div class="zeile" {...EIN_SATZ}><span class="haupt">{z.name}</span> <span class="wert">{z.wert}</span></div>
 					</li>
 				{/each}
 				{#if data.geraet.handbuchUrl}
@@ -157,7 +158,7 @@
 			<ul class="liste">
 				{#each data.verlauf as e (e.schluessel)}
 					<li>
-						<div class="zeile">
+						<div class="zeile" {...EIN_SATZ}>
 							<div class="inhalt">
 								<div class="haupt">{e.titel}</div>
 								<div class="neben">

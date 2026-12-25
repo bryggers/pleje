@@ -25,6 +25,7 @@
 	import { noch_offen } from '#lib/faellig';
 	import { hinweis_weg, hinweis_zeigen } from '#lib/hinweis.svelte';
 	import FaelligAnsicht from '#lib/components/FaelligAnsicht.svelte';
+	import Gruppenkopf from '#lib/components/Gruppenkopf.svelte';
 	import OffenBlatt from '#lib/components/OffenBlatt.svelte';
 	import SpaeterBlatt from '#lib/components/SpaeterBlatt.svelte';
 	import { gruss } from '#lib/zeit';
@@ -140,12 +141,12 @@
 			</p>
 		</div>
 	{:else}
-		<p class="zusammenfassung" role="status">{zusammenfassung()}</p>
+		<p class="zusammenfassung">{zusammenfassung()}</p>
 	{/if}
 
 	{#each gruppen as g (g.titel)}
 		<section class="gruppe" aria-label={g.titel} transition:slide={gleiten}>
-			<h2 class="kopf">{g.titel} <span class="anzahl">{g.liste.length}</span></h2>
+			<Gruppenkopf titel={g.titel} zahl={g.liste.length} worte={['Aufgabe', 'Aufgaben']} />
 			<ul class="liste" style:--trenner-links="57px">
 				{#each g.liste as a (a.id)}
 					<li transition:slide={gleiten}>
@@ -163,19 +164,17 @@
 
 	{#if data.bestellen.length}
 		<section class="gruppe" aria-label="Bestellen">
-			<h2 class="kopf">Bestellen <span class="anzahl">{data.bestellen.length}</span></h2>
+			<Gruppenkopf titel="Bestellen" zahl={data.bestellen.length} />
 			<MaterialListe posten={data.bestellen} geraete={data.geraete} />
 		</section>
 	{/if}
 
 	{#if data.batterien.ok}
 		<section class="gruppe">
-			<h2 class="kopf">
-				Batterien
-				<span class="anzahl">
-					{[data.batterien.zahl.leer && `${data.batterien.zahl.leer} leer`, data.batterien.zahl.bald && `${data.batterien.zahl.bald} bald`, data.batterien.zahl.still && `${data.batterien.zahl.still} ohne Lebenszeichen`].filter(Boolean).join(' · ') || 'alles voll'}
-				</span>
-			</h2>
+			<Gruppenkopf
+				titel="Batterien"
+				zahl={[data.batterien.zahl.leer && `${data.batterien.zahl.leer} leer`, data.batterien.zahl.bald && `${data.batterien.zahl.bald} bald`, data.batterien.zahl.still && `${data.batterien.zahl.still} ohne Lebenszeichen`].filter(Boolean).join(' · ') || 'alles voll'}
+			/>
 			<ul class="liste" style:--trenner-links="57px">
 				<li>
 					<a class="zeile" href={pfad('/batterien')}>

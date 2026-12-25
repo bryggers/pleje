@@ -8,6 +8,7 @@
  * Weiß nichts von der App darum herum, damit jede sie so nehmen kann.
  */
 import { behutsam_holen } from './behutsam';
+import { adresse, nachgeladen, seite_holen, vergessen } from './seitenwechsel';
 
 /** Länger wartet niemand darauf. Vielleicht hängt es. */
 const HOECHSTENS_MS = 10_000;
@@ -16,20 +17,29 @@ type Abruf = { pfad: string; signal: AbortSignal; gescheitert: () => void };
 /** Der Abruf, den SvelteKit gleich für uns macht. */
 let unser: Abruf | null = null;
 
-let begleitet = false;
-/** SvelteKit holt Daten mit `window.fetch` und lässt ausdrücklich zu, dass jemand es ersetzt. */
-function begleiten() {
-	if (begleitet) return;
-	begleitet = true;
-	const holen = window.fetch.bind(window);
+let eigentlich: typeof fetch | null = null;
+/**
+ * SvelteKit holt Daten mit `window.fetch` und lässt ausdrücklich zu, dass jemand es ersetzt. Gleich nach
+ * dem Start aufrufen: Auch die erste Seite, die jemand öffnet, soll sicher sein (lib/seitenwechsel.ts).
+ * Gibt das `fetch` von davor zurück.
+ */
+export function begleiten(): typeof fetch {
+	if (eigentlich) return eigentlich;
+	const holen = (eigentlich = window.fetch.bind(window));
 	window.fetch = (was, wie) => {
 		const url = was instanceof Request ? null : new URL(was, location.href);
-		if (!unser || url?.origin !== location.origin || url.pathname !== unser.pfad) return holen(was, wie);
+		if (url?.origin !== location.origin) return holen(was, wie);
+		// Wer etwas ändert, ändert vielleicht auch, was andere Seiten zeigen. Gelesen haben sie es womöglich noch, bevor die Antwort da ist.
+		if (wie?.method && wie.method !== 'GET') return (vergessen(), holen(was, wie).finally(vergessen));
+		if (!url.pathname.endsWith('/__data.json')) return holen(was, wie);
+		// In die Angaben hinein statt in eine Kopie: An ihnen erkennt SvelteKit beim Entwickeln seine eigenen Abrufe.
+		const mit = (signal: AbortSignal) => holen(was, Object.assign(wie ?? {}, { signal }));
+		if (url.pathname !== unser?.pfad) return seite_holen(url, mit);
 		const dieser = unser;
 		unser = null;
-		// In die Angaben hinein statt in eine Kopie: An ihnen erkennt SvelteKit beim Entwickeln seine eigenen Abrufe.
-		return behutsam_holen((signal) => holen(was, Object.assign(wie ?? {}, { signal })), dieser);
+		return nachgeladen(url, behutsam_holen(mit, { ...dieser, seite: adresse(url) }));
 	};
+	return holen;
 }
 
 /** `neu` ist das `invalidate` von SvelteKit. `true`: Es steht frisch da. Nach zehn Sekunden oder mit `abbruch` wartet niemand mehr. */

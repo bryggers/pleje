@@ -30,15 +30,19 @@
 	 * Bei jedem Öffnen frisch: Die App lebt tagelang, und Personen, Schlüssel und
 	 * Verbindungen ändern sich ohne sie. Bis es da ist, steht das vom letzten Mal.
 	 */
-	async function laden(wieder: boolean) {
+	async function laden(wieder: boolean, leise = false) {
+		clearTimeout(nochmal);
 		const neu = await einstellungen_laden(wieder).catch(() => null);
 		if (neu) daten = neu;
-		// Ohne Daten gibt es kein Blatt, und die Seite dahinter bliebe trotzdem gesperrt.
-		else if (!daten && offen) {
-			blatt_schliessen();
-			keine_verbindung();
+		else if (offen) {
+			// Ohne Daten gibt es kein Blatt, und die Seite dahinter bliebe trotzdem gesperrt. Sonst steht da, was vorhin galt, bis der Server wieder antwortet.
+			if (!daten) blatt_schliessen();
+			else nochmal = setTimeout(() => offen && void laden(true, true), NOCHMAL_MS);
+			if (!leise) keine_verbindung();
 		}
 	}
+	const NOCHMAL_MS = 3000;
+	let nochmal: ReturnType<typeof setTimeout> | undefined;
 
 	/** Nach einer Änderung: erst die Seite darunter (Zahl, Banner), dann das Blatt. */
 	async function neu_laden() {

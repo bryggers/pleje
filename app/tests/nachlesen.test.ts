@@ -8,18 +8,20 @@ const holen = async (was: unknown) => {
 	kit.gelungen++;
 	kit.was.push(was);
 };
+vi.mock('$app/state', () => ({ navigating: { to: null }, page: { state: {}, data: {} } }));
 vi.mock('$app/navigation', () => ({ invalidate: (was: string, behalten: boolean) => holen([was, behalten]), refreshAll: () => holen('alles') }));
 vi.mock('../src/lib/wecken', () => ({ server_abwarten: async () => da }));
 
 let da = true;
 let antwort: () => Promise<Response>;
 let m: typeof import('../src/lib/nachlesen');
-const gut = async () => new Response('{"type":"data"}', { headers: { 'content-type': 'application/json' } });
+const gut = async () => new Response('{"type":"data"}', { headers: { 'content-type': 'application/json', 'x-sveltekit-version': '7' } });
 beforeEach(async () => {
 	vi.useFakeTimers();
 	vi.resetModules();
 	vi.stubGlobal('location', new URL('https://pleje.example.org/geraete'));
 	vi.stubGlobal('window', { fetch: () => antwort() });
+	vi.stubGlobal('document', new EventTarget());
 	m = await import('../src/lib/nachlesen');
 	[da, antwort, kit.gelungen, kit.was] = [true, gut, 0, []];
 });
@@ -59,6 +61,24 @@ describe('Nachlesen', () => {
 		await vor(10_100);
 		expect(kit.gelungen).toBe(1);
 		await vor(200_000);
+		expect(kit.gelungen).toBe(1);
+	});
+
+	it('eben aufgewacht fängt es neu an: Der Abruf von davor hängt in einer Leitung, die es nicht mehr gibt', async () => {
+		antwort = () => new Promise(() => {});
+		void m.nachlesen();
+		await vor(1000);
+		antwort = gut;
+		expect(await m.aufgewacht()).toBe(true);
+		expect(kit.gelungen).toBe(1);
+		// Und der alte versucht es nicht später noch einmal.
+		await vor(60_000);
+		expect(kit.gelungen).toBe(1);
+	});
+
+	it('ohne etwas davor lädt es beim Aufwachen genau einmal', async () => {
+		expect(await m.aufgewacht()).toBe(true);
+		await vor(60_000);
 		expect(kit.gelungen).toBe(1);
 	});
 

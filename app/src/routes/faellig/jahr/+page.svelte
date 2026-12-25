@@ -7,6 +7,7 @@
 	import ArtSymbol from '#lib/components/ArtSymbol.svelte';
 	import FaelligAnsicht from '#lib/components/FaelligAnsicht.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
+	import Gruppenkopf from '#lib/components/Gruppenkopf.svelte';
 	import { pfad } from '#lib/pfad';
 
 	let { data } = $props();
@@ -59,7 +60,7 @@
 	{#each [{ titel: 'Jeden Monat', liste: data.monatlich }, { titel: 'Nach Nutzung', liste: data.nutzung }] as g (g.titel)}
 		{#if g.liste.length}
 			<section class="gruppe" aria-label={g.titel}>
-				<h2 class="kopf">{g.titel} <span class="anzahl">{g.liste.length}</span></h2>
+				<Gruppenkopf titel={g.titel} zahl={g.liste.length} worte={['Aufgabe', 'Aufgaben']} />
 				<ul class="liste" style:--trenner-links="57px">
 					{#each g.liste as e (e.id)}
 						<li>

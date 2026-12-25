@@ -103,13 +103,13 @@
 					<span class="neben">{unterzeile(p)}</span>
 				</button>
 				{#if p.fehlt > 0 && p.auf_der_liste === false}
-					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name} auf die Liste" onclick={() => void knopf(p.id, () => auf_liste(p))}>Auf die Liste</button>
+					<button class="kapselknopf" type="button" aria-disabled={sendet} aria-label="{p.name} auf die Liste" onclick={() => sendet || void knopf(p.id, () => auf_liste(p))}>Auf die Liste</button>
 				{:else if p.fehlt > 0 && auf_vorrat(p)}
-					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name} auffüllen" onclick={() => oeffnen(p)}>Auffüllen</button>
+					<button class="kapselknopf" type="button" aria-disabled={sendet} aria-label="{p.name} auffüllen" onclick={() => sendet || oeffnen(p)}>Auffüllen</button>
 				{:else if p.fehlt > 0}
-					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name}: bestellt" onclick={() => void knopf(p.id, () => bestellt(p, p.fehlt))}>Bestellt</button>
+					<button class="kapselknopf" type="button" aria-disabled={sendet} aria-label="{p.name}: bestellt" onclick={() => sendet || void knopf(p.id, () => bestellt(p, p.fehlt))}>Bestellt</button>
 				{:else if p.unterwegs.length}
-					<button class="kapselknopf" type="button" disabled={sendet} aria-label="{p.name}: angekommen" onclick={() => void knopf(p.id, () => angekommen(p, p.unterwegs[0]))}>
+					<button class="kapselknopf" type="button" aria-disabled={sendet} aria-label="{p.name}: angekommen" onclick={() => sendet || void knopf(p.id, () => angekommen(p, p.unterwegs[0]))}>
 						Angekommen
 					</button>
 				{:else}
@@ -168,7 +168,8 @@
 		inset: -8px 0;
 	}
 
-	.kapselknopf:disabled {
+	/* `aria-disabled`: Mit `disabled` verlöre der Knopf den Fokus, und VoiceOver begänne von vorn. */
+	.kapselknopf[aria-disabled='true'] {
 		opacity: 0.5;
 	}
 </style>

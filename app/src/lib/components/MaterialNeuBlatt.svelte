@@ -60,7 +60,7 @@
 		<button type="button" class="kopfknopf" onclick={onschliessen}>Abbrechen</button>
 	{/snippet}
 	{#snippet rechts()}
-		<button type="submit" form="material-neu" class="kopfknopf fett" disabled={sendet}>Sichern</button>
+		<button type="submit" form="material-neu" class="kopfknopf fett" aria-disabled={sendet}>Sichern</button>
 	{/snippet}
 
 	<form id="material-neu" onsubmit={sichern} oninput={() => (fehler = null)} novalidate>

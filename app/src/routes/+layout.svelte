@@ -24,6 +24,9 @@
 	import EinstellungenBlatt from '#lib/components/EinstellungenBlatt.svelte';
 	import Plakette from '#lib/components/Plakette.svelte';
 	import { nach_tipp_sehen } from '#lib/angetippt';
+	import { fokus_bewahren } from '#lib/fokus';
+	import { nur_gemeintes } from '#lib/gemeint';
+	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { bereich_getippt, bewegung_zu_ende, laeuft, tipp_weiterreichen, uebergang } from '#lib/uebergang';
 	import { merken, verlassen } from '#lib/verlauf.svelte';
 	import { neue_fassung } from '#lib/neue_fassung';
@@ -33,8 +36,12 @@
 	import type { Symbolname } from '#lib/symbole';
 	import { cookie_pfad, ohne_basis, pfad } from '#lib/pfad';
 	import { mitteilung_schliessen, worker_anmelden } from '#lib/push';
-	import { nachlesen, seite_gewechselt } from '#lib/nachlesen';
-	import { server_abwarten } from '#lib/wecken';
+	import { aufgewacht, nachlesen, seite_gewechselt } from '#lib/nachlesen';
+	import { keine_verbindung } from '#lib/netz';
+	import { geht_los, seite_da, start_merken, wechsel_absichern } from '#lib/seitenwechsel';
+	import { begleiten } from '#lib/still';
+	import { antwortet, server_abwarten } from '#lib/wecken';
+	import { zeitpunkt } from '#lib/zeit';
 
 	let { data, children } = $props();
 
@@ -85,7 +92,7 @@
 	const in_einstellungen = $derived(ort.startsWith('/einstellungen'));
 
 	beforeNavigate((weg) => {
-		if (!blatt_zuerst(weg)) neue_fassung(weg);
+		if (!blatt_zuerst(weg)) neue_fassung(weg, antwortet);
 	});
 	/* Einen Augenblick später: Erst dann hört SvelteKit auf Verweise. */
 	onMount(() => void setTimeout(() => window.nachholen?.()));
@@ -102,7 +109,28 @@
 		const { from, to } = nav;
 		merken(nav);
 		seite_gewechselt();
+		if (to) seite_da(to.url);
 		if (from?.url.pathname !== to?.url.pathname) void bewegung_zu_ende().then(() => (kapsel = kapsel_gross(window.scrollY)));
+	});
+
+	// Geht die Zeile, auf der VoiceOver steht, bekommt die nächste den Fokus.
+	onMount(fokus_bewahren);
+	onMount(nur_gemeintes);
+
+	/* Ist das Netz weg, steht nach dem Tipp da, was dort zuletzt stand, oder Pleje bleibt, wo es ist. */
+	onMount(() => {
+		wechsel_absichern({
+			erreichbar: antwortet,
+			von_vorhin: (um) => {
+				hinweis_zeigen({ text: `Keine Verbindung – Stand: ${zeitpunkt(um)}.` });
+				void nachlesen();
+			},
+			geblieben: () => keine_verbindung()
+		});
+		return start_merken(begleiten());
+	});
+	$effect(() => {
+		if (navigating.to) geht_los(navigating.to.url);
 	});
 
 	/** Der gewählte Tab noch einmal: aus der Tiefe an den Anfang, oben nach oben (tab-bars.md). */
@@ -262,7 +290,7 @@
 	 */
 	onMount(() => {
 		if (!data.benutzer) return;
-		const sichtbar = () => void (document.visibilityState === 'visible' && nachlesen());
+		const sichtbar = () => void (document.visibilityState === 'visible' && aufgewacht());
 		document.addEventListener('visibilitychange', sichtbar);
 		// Bleibt Pleje über Nacht offen stehen, hieße am Morgen noch „heute“, was gestern war.
 		let tag = heute();
@@ -303,10 +331,20 @@
 />
 
 <div class="geruest" class:ohne-navigation={ohne_leiste} data-seitenleiste={seitenleiste}>
+	<div class="inhalt">
+		{@render children()}
+		{#if data.benutzer}<Aktualisieren />{/if}
+	</div>
+
+	<!-- Auch vor der Anmeldung: Dort sagt er, wenn ein Formular nicht durchkam (lib/netz.ts). -->
+	<Hinweis />
+
 	{#if !ohne_leiste}
 		<!-- Weicher Rand unten hinter der Kapsel: Inhalt blendet aus, statt
 		     hart an sie zu stoßen (scroll-views.md › Scroll edge effects). -->
 		<div class="rand-unten" aria-hidden="true"></div>
+		<!-- Im Dokument nach dem Inhalt: VoiceOver und Tab beginnen oben auf der Seite und nicht bei
+		     der Leiste unten. Ab 768 px steht sie trotzdem links davon (`grid-area`). -->
 		<nav
 			class="navigation glas"
 			class:klein={kapsel.klein}
@@ -334,25 +372,26 @@
 				<span class="linse" aria-hidden="true"></span>
 				{#each TABS as t (t.href)}
 					{@const gewaehlt = aktiver_tab === t.href}
+					{@const zahl = t.href === '/faellig' ? data.faellig.jetzt : 0}
+					<!-- Vorgelesen wird erst der Name, dann die Zahl: Sie steht im Symbol, also davor. -->
 					<a
 						href={pfad(t.href)}
 						aria-current={gewaehlt ? 'page' : undefined}
+						aria-label={zahl > 0 ? `${t.text}, ${zahl} fällig` : t.text}
 						class:gewaehlt
 						onclick={(e) => tab_tippen(e, t.href)}
 					>
-						<span class="symbol">
+						<span class="symbol" aria-hidden="true">
 							<Symbol name={t.symbol} gefuellt={gewaehlt} groesse="1.5em" />
-							{#if t.href === '/faellig' && data.faellig.jetzt > 0}
-								<span class="zahl" class:kritisch={data.faellig.ueberfaellig > 0}>
-									{data.faellig.jetzt}<span class="nur-vorlesen"> fällig</span>
-								</span>
+							{#if zahl > 0}
+								<span class="zahl" class:kritisch={data.faellig.ueberfaellig > 0}>{zahl}</span>
 							{/if}
 						</span>
-						<span class="text">{t.text}</span>
-						{#if t.href === '/faellig' && data.faellig.jetzt > 0}
+						<span class="text" aria-hidden="true">{t.text}</span>
+						{#if zahl > 0}
 							<!-- In der Seitenleiste grau und rechtsbündig wie in Mail;
 							     rote Plaketten gehören den Mitteilungen (sidebars.md). -->
-							<span class="zahl-leise" aria-hidden="true">{data.faellig.jetzt}</span>
+							<span class="zahl-leise" aria-hidden="true">{zahl}</span>
 						{/if}
 					</a>
 				{/each}
@@ -367,22 +406,16 @@
 					aria-current={in_einstellungen ? 'page' : undefined}
 				>
 					<Plakette anzeigename={data.benutzer.anzeigename} bildUrl={data.benutzer.bild ?? null} groesse={28} />
-					<span class="text">{data.benutzer.anzeigename}</span>
+					<span class="text" aria-hidden="true">{data.benutzer.anzeigename}</span>
 				</a>
 			{/if}
 		</nav>
 	{/if}
 
-	<!-- Auch vor der Anmeldung: Dort sagt er, wenn ein Formular nicht durchkam (lib/netz.ts). -->
-	<Hinweis />
-	{#if data.benutzer}
-		<Aktualisieren />
-		<EinstellungenBlatt />
-	{/if}
+	{#if data.benutzer}<EinstellungenBlatt />{/if}
 
-	<div class="inhalt">
-		{@render children()}
-	</div>
+	<!-- Fester Platz für alles, was nur zu hören ist (lib/ansage.ts). -->
+	<p id="ansage" class="nur-vorlesen" role="status"></p>
 </div>
 
 <style>
@@ -639,7 +672,12 @@
 			grid-template-columns: var(--seitenleiste-platz) minmax(0, 1fr);
 		}
 
+		.geruest:not(.ohne-navigation) > .inhalt {
+			grid-area: 1 / 2;
+		}
+
 		.navigation {
+			grid-area: 1 / 1;
 			position: sticky;
 			top: 0;
 			align-self: start;

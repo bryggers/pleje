@@ -66,8 +66,11 @@ Kopf jeder Datei:
 | `lib/uebergang.ts`, `lib/ebenen.ts` | Schieben zwischen den Ebenen, die Leiste unten bleibt stehen |
 | `lib/zurueck.ts`, `lib/verlauf.svelte.ts` | Zurückwischen schließt zuerst das Blatt, „‹ …“ findet die Liste wieder |
 | `lib/haptik.ts`, `lib/eingabe.ts` | der spürbare Tipp, die Eingabetaste |
+| `lib/fokus.ts`, `lib/ansage.ts`, `lib/vorlesen.ts` | VoiceOver: wohin der Fokus geht, wenn eine Zeile geht, was angesagt wird, eine Zeile als ein Satz |
 | `lib/auftrag.ts` | was gerade zum Server unterwegs ist. Ein Auftrag gehört keiner Seite |
 | `lib/still.ts`, `lib/nachlesen.ts` | nachladen, ohne die Seite zu riskieren |
+| `lib/seitenwechsel.ts` | ohne Netz steht da, was dort zuletzt stand, oder die App bleibt, wo sie ist |
+| `lib/gemeint.ts` | ein Klick gilt nur dem, worauf der Finger kam, auch wenn beim Loslassen etwas anderes dort liegt |
 | `lib/neue_fassung.ts` | nach einem Update lädt der nächste Wechsel ganz neu |
 
 Was man dabei leicht wieder kaputtmacht:
@@ -75,8 +78,19 @@ Was man dabei leicht wieder kaputtmacht:
 - **Haptik** gibt iOS seit 26.5 nur, wenn der Finger selbst ein Label trifft, zu dem ein `<input switch>` gehört. Aus Code
   ausgelöst bleibt es stumm. Der Schalter muss im Label liegen, sonst tut der Knopf mit VoiceOver nichts. Und das Label muss
   den Tipp überleben: Baut ihn jemand im selben Augenblick neu, ist nichts zu spüren.
+- **Ansagen** nur über `ansagen()`. Ein `role="status"`, das erst mit seinem Text erscheint, bleibt in Safari stumm, und
+  derselbe Text zweimal auch. Ausnahmen: `role="alert"` für Fehler im Blatt, `aria-live` an einem Knopf, der nur sein Wort
+  wechselt („Wirklich entfernen?“).
+- **Knöpfe, die während des Sendens ruhen,** bekommen `aria-disabled`, nicht `disabled`: Sonst verlieren sie den Fokus, und
+  VoiceOver beginnt wieder oben. Der zweite Tipp muss dann im Code abgefangen sein.
+- **Die Leiste steht im Dokument nach dem Inhalt,** in einer Zeile kommen die Wischknöpfe zuletzt. So liest VoiceOver
+  von oben nach unten. Ab 768 px rückt `grid-area` die Leiste nach links.
+- **Namen für Felder** stehen am Feld (`aria-label`), der Text daneben ist `aria-hidden`. In Blättern macht das
+  `feldnamen` in `Formblatt.svelte` von selbst.
 - **Blätter haben `overflow: clip`,** nicht `hidden`: Sonst rollt Safari den Dialog zum Knopf mit dem Fokus, während das Blatt
   noch draußen ist, und alles kommt zu hoch herein.
+- **Kommen die Daten einer Seite nicht,** lädt SvelteKit alles neu, und das kommt dann auch nicht. Deshalb läuft jeder Abruf
+  durch `lib/still.ts` (`begleiten` im Layout). Gemerktes gilt nur, bis jemand etwas ändert: Jedes `POST` vergisst es.
 - **`invalidate` ohne Netz** ersetzt die ganze Seite durch die Fehlerseite, samt dem, was in einem Blatt getippt war. Deshalb
   immer `laden()` aus `lib/nachlesen.ts` nehmen.
 - **Nach dem Warten** nichts mehr aus den Daten der Seite lesen: Sie gehören dann vielleicht schon zu einer anderen.

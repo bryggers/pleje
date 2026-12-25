@@ -14,12 +14,14 @@
 	import Seite from '#lib/components/Seite.svelte';
 	import Wischzeile from '#lib/components/Wischzeile.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
+	import Gruppenkopf from '#lib/components/Gruppenkopf.svelte';
 	import Kringel from '#lib/components/Kringel.svelte';
 	import { aktion } from '#lib/aktion';
 	import { auftrag, auftragsstand } from '#lib/auftrag';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { heute } from '#lib/faellig';
 	import { auffrischen, rueckgaengig } from '#lib/rueckgaengig';
+	import { EIN_SATZ } from '#lib/vorlesen';
 
 	let { data } = $props();
 
@@ -30,6 +32,8 @@
 	 */
 	const ruhig = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const gleiten = { duration: ruhig ? 0 : 280, easing: cubicOut };
+
+	const BATTERIEN: [string, string] = ['Batterie', 'Batterien'];
 
 	type B = (typeof data.liste)[number];
 	const still = $derived(data.liste.filter((b) => b.still));
@@ -60,6 +64,7 @@
 
 	let sendet = $state<string | null>(null);
 	async function auf_liste(z: { typ: string; fehlt: number }) {
+		if (sendet === z.typ) return;
 		sendet = z.typ;
 		const r = await aktion<{ schon_drauf: boolean }>('/batterien?/liste', { typ: z.typ, menge: String(z.fehlt) });
 		sendet = null;
@@ -79,7 +84,8 @@
 	<Wischzeile
 		rechts={{ beschriftung: 'Gewechselt', vorlesen: `Batterie gewechselt: ${b.name}`, farbe: 'var(--signal-gut-flaeche)', ausfuehren: () => gewechselt(b) }}
 	>
-		<div class="zeile" class:laeuft aria-busy={laeuft ? 'true' : undefined}>
+		<!-- Mit `tabindex`: Ist die Zeile darüber abgehakt, bekommt diese den Fokus (lib/fokus.ts). -->
+		<div class="zeile" class:laeuft aria-busy={laeuft ? 'true' : undefined} tabindex="-1" {...EIN_SATZ}>
 			<div class="inhalt">
 				<div class="haupt">{b.name}</div>
 				<div class="neben">
@@ -88,7 +94,7 @@
 			</div>
 			<span class="rechts">
 				{#if b.stand !== null}
-					<span class="stand" class:leer={b.leer} class:bald={b.bald} aria-label="{b.stand} Prozent">
+					<span class="stand" class:leer={b.leer} class:bald={b.bald}>
 						<span class="balken" aria-hidden="true"><span style:width="{Math.max(4, b.stand)}%"></span></span>
 						{b.stand} %
 					</span>
@@ -122,7 +128,7 @@
 					{#each data.zettel as z (z.typ)}
 						<li>
 							<div class="zeile">
-								<div class="inhalt">
+								<div class="inhalt" {...EIN_SATZ}>
 									<div class="haupt"><strong>{z.typ}</strong> × {z.n}</div>
 									<div class="neben">
 										{z.vorrat ? `${z.vorrat} im Vorrat` : 'Keine im Vorrat'}{z.fehlt === 0 ? ', reicht' : `, fehlen ${z.fehlt}`}
@@ -132,7 +138,7 @@
 									{#if z.auf_der_liste}
 										<span class="wert">auf der Liste</span>
 									{:else}
-										<button class="kapselknopf" type="button" disabled={sendet === z.typ} onclick={() => void auf_liste(z)}>
+										<button class="kapselknopf" type="button" aria-disabled={sendet === z.typ} aria-label="{z.typ} auf die Liste" onclick={() => void auf_liste(z)}>
 											Auf die Liste
 										</button>
 									{/if}
@@ -153,7 +159,7 @@
 
 		{#if still.length}
 			<section class="gruppe" aria-label="Ohne Lebenszeichen" transition:slide={gleiten}>
-				<h2 class="kopf">Ohne Lebenszeichen <span class="anzahl">{still.length}</span></h2>
+				<Gruppenkopf titel="Ohne Lebenszeichen" zahl={still.length} worte={BATTERIEN} />
 				<ul class="liste">
 					{#each still as b (schluessel(b))}<li transition:slide={gleiten}>{@render zeile(b)}</li>{/each}
 				</ul>
@@ -163,7 +169,7 @@
 
 		{#if knapp.length}
 			<section class="gruppe" aria-label="Leer oder bald leer" transition:slide={gleiten}>
-				<h2 class="kopf">Leer oder bald <span class="anzahl">{knapp.length}</span></h2>
+				<Gruppenkopf titel="Leer oder bald" zahl={knapp.length} worte={BATTERIEN} />
 				<ul class="liste">
 					{#each knapp as b (schluessel(b))}<li transition:slide={gleiten}>{@render zeile(b)}</li>{/each}
 				</ul>
@@ -172,7 +178,7 @@
 
 		{#if rest.length}
 			<section class="gruppe" aria-label="Alle anderen" transition:slide={gleiten}>
-				<h2 class="kopf">Alle anderen <span class="anzahl">{rest.length}</span></h2>
+				<Gruppenkopf titel="Alle anderen" zahl={rest.length} worte={BATTERIEN} />
 				<ul class="liste">
 					{#each rest as b (schluessel(b))}<li transition:slide={gleiten}>{@render zeile(b)}</li>{/each}
 				</ul>
@@ -223,7 +229,8 @@
 		inset: -8px 0;
 	}
 
-	.kapselknopf:disabled {
+	/* `aria-disabled`: Mit `disabled` verlöre der Knopf den Fokus, und VoiceOver begänne von vorn. */
+	.kapselknopf[aria-disabled='true'] {
 		opacity: 0.5;
 	}
 

@@ -7,5 +7,5 @@ import { ohne_basis } from './pfad';
 const BEREICHE = ['/faellig', '/geraete', '/batterien', '/material', '/einstellungen'];
 
 export const erlaubt = (weg: string) => BEREICHE.some((b) => ohne_basis(weg).startsWith(b));
-/** Ohne Verbindung bleibt stehen, was da ist. */
+/** `true`, wenn es frisch dasteht. Ohne Verbindung bleibt stehen, was da ist. */
 export const laden = async (): Promise<unknown> => (await alles_laden()) || keine_verbindung();

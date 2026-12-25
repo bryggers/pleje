@@ -299,6 +299,13 @@ html {
 	height: 100%;
 	/* Zweimal schnell getippt zoomt nicht hinein, und Safari wartet nie auf einen zweiten Tipp. Aufziehen mit zwei Fingern geht weiter. */
 	touch-action: manipulation;
+	/* Was die Tastatur mit Tab ins Bild holt, liegt nicht unter Kopf und Leiste. */
+	scroll-padding: calc(var(--rand-oben) + var(--treffflaeche)) 0 var(--raum-5);
+}
+@media (max-width: 767.98px), (max-height: 499.98px) {
+	html {
+		scroll-padding-bottom: calc(var(--kapsel-unten) + var(--kapsel-hoehe) + var(--raum-3));
+	}
 }
 
 /* Langes Drücken auf Leiste, Zeile oder Knopf öffnete sonst Safaris Linkvorschau und markierte die Beschriftung, wie es keine App tut.
@@ -770,7 +777,7 @@ h2.kopf > .anzahl {
 		-webkit-hyphenate-limit-before: 4;
 		-webkit-hyphenate-limit-after: 5;
 		hyphenate-limit-chars: 12 4 5;
-		/* Trennt nur, was auch allein nicht in die nächste Zeile passt. */
+		/* Lässt ein Wort eher ganz in die nächste Zeile, statt es zu trennen. */
 		text-wrap-style: pretty;
 	}
 

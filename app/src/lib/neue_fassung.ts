@@ -3,15 +3,28 @@
  * App vom Home-Bildschirm tagelang im Hintergrund, die alte Fassung liefe weiter, bis jemand sie
  * wegwischt. Deshalb lädt der nächste Wechsel die Seite ganz neu.
  *
- * Dass es eine neue gibt, merkt SvelteKit an jeder Antwort des Servers und beim Aufwachen.
+ * Dass es eine neue gibt, merkt SvelteKit an jeder Antwort des Servers und beim Aufwachen. Ist er
+ * inzwischen weg, käme auch die ganze Seite nicht. Dann bleibt es noch einmal bei der alten.
  */
-import type { BeforeNavigate } from '$app/navigation';
+import { goto, type BeforeNavigate } from '$app/navigation';
 import { updated } from '$app/state';
 
+/** Diesen Wechsel macht noch die alte Fassung. */
+let noch_alt = false;
+
 /** Aus `beforeNavigate` im Layout. */
-export function neue_fassung(weg: BeforeNavigate) {
-	if (!updated.current || weg.willUnload || !weg.to) return;
-	// Sonst wechselte erst noch die alte Seite. Bei einem Schritt im Verlauf ist die Adresse schon die neue, da nähme `cancel` ihn zurück.
-	if (weg.type !== 'popstate') weg.cancel();
-	location.href = weg.to.url.href;
+export function neue_fassung(weg: BeforeNavigate, erreichbar: () => Promise<boolean>) {
+	if (!updated.current || noch_alt || weg.willUnload || !weg.to) return;
+	const ziel = weg.to.url.href;
+	// Bei einem Schritt im Verlauf ist die Adresse schon die neue, da nähme `cancel` ihn zurück. Die alte Seite wechselt dann erst noch mit.
+	const schritt = weg.type === 'popstate';
+	if (!schritt) weg.cancel();
+	void erreichbar().then(async (da) => {
+		if (da) location.href = ziel;
+		else if (!schritt) {
+			noch_alt = true;
+			await goto(ziel).catch(() => undefined);
+			noch_alt = false;
+		}
+	});
 }

@@ -12,8 +12,9 @@ const ZEITLIMIT_MS = 2000;
 
 const warten = (ms: number) => new Promise<void>((weiter) => setTimeout(weiter, ms));
 
-async function antwortet(): Promise<boolean> {
-	return fetch(pfad('/gesundheit'), { cache: 'no-store', signal: AbortSignal.timeout(ZEITLIMIT_MS) }).then(
+/** Ist der Server gerade da? */
+export async function antwortet(ms = ZEITLIMIT_MS): Promise<boolean> {
+	return fetch(pfad('/gesundheit'), { cache: 'no-store', signal: AbortSignal.timeout(ms) }).then(
 		(r) => r.ok,
 		() => false
 	);

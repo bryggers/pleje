@@ -9,9 +9,11 @@
 	import ArtSymbol from '#lib/components/ArtSymbol.svelte';
 	import FaelligAnsicht from '#lib/components/FaelligAnsicht.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
+	import Gruppenkopf from '#lib/components/Gruppenkopf.svelte';
 	import { heute } from '#lib/faellig';
 	import { euro } from '#lib/geld';
 	import { pfad } from '#lib/pfad';
+	import { EIN_SATZ } from '#lib/vorlesen';
 
 	let { data } = $props();
 
@@ -69,7 +71,7 @@
 
 	{#each monate as m (m.schluessel)}
 		<section class="gruppe" aria-label={m.titel}>
-			<h2 class="kopf">{m.titel} {#if m.kosten}<span class="anzahl">{euro(m.kosten)}</span>{/if}</h2>
+			<Gruppenkopf titel={m.titel} zahl={m.kosten ? euro(m.kosten) : null} />
 			<ul class="liste" style:--trenner-links="57px">
 				{#each m.liste as e (e.schluessel)}
 					<li>
@@ -79,7 +81,7 @@
 								<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
 							</a>
 						{:else}
-							<div class="zeile">{@render inhalt(e)}</div>
+							<div class="zeile" {...EIN_SATZ}>{@render inhalt(e)}</div>
 						{/if}
 					</li>
 				{/each}

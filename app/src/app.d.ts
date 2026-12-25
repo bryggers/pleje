@@ -22,7 +22,7 @@ declare global {
 	}
 	interface Window {
 		/** Holt einen Tipp nach, der kam, bevor die App übernommen hatte (app.html). */
-		nachholen?: () => void;
+		nachholen?: () => Promise<void>;
 	}
 }
 

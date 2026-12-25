@@ -6,6 +6,7 @@
 	import { aktion } from '#lib/aktion';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { laden } from '#lib/nachlesen';
+	import { EIN_SATZ } from '#lib/vorlesen';
 	import { zuletzt } from '#lib/zuletzt.svelte';
 	import { datum_lesbar, einheit_text, heute } from '#lib/faellig';
 	import { gelesen, nachfragen } from '#lib/tippen';
@@ -152,7 +153,7 @@
 		<button type="button" class="kopfknopf" onclick={onschliessen}>Abbrechen</button>
 	{/snippet}
 	{#snippet rechts()}
-		<button type="submit" form={formular} class="kopfknopf fett" disabled={sendet}>Sichern</button>
+		<button type="submit" form={formular} class="kopfknopf fett" aria-disabled={sendet}>Sichern</button>
 	{/snippet}
 
 	{#if p}
@@ -182,7 +183,7 @@
 			{#if p.auf_der_liste !== null}
 				<div class="blatt-karte">
 					{#if p.auf_der_liste}
-						<div class="blatt-zeile"><span>Einkaufsliste</span><span class="wert">steht drauf</span></div>
+						<div class="blatt-zeile" {...EIN_SATZ}><span>Einkaufsliste</span> <span class="wert">steht drauf</span></div>
 					{:else}
 						<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => void erst_sichern(onliste)}>Auf die Einkaufsliste</button>
 					{/if}
@@ -190,10 +191,10 @@
 			{/if}
 			<div class="blatt-karte">
 				{#if p.teilenummer}
-					<div class="blatt-zeile"><span>Teilenummer</span><span class="wert">{p.teilenummer}</span></div>
+					<div class="blatt-zeile" {...EIN_SATZ}><span>Teilenummer</span> <span class="wert">{p.teilenummer}</span></div>
 				{/if}
 				{#if p.url}
-					<a class="blatt-zeile" href={p.url} target="_blank" rel="noopener noreferrer external"><span>Bezugsquelle</span><span class="auf">Öffnen ↗</span></a>
+					<a class="blatt-zeile" href={p.url} target="_blank" rel="noopener noreferrer external"><span>Bezugsquelle</span><span class="auf">Öffnen <span aria-hidden="true">↗</span></span></a>
 				{/if}
 				<label class="blatt-zeile">
 					<span>Menge</span>
@@ -211,11 +212,12 @@
 				<h3 class="blatt-kopf">Unterwegs</h3>
 				{#each p.unterwegs as b (b.id)}
 					<div class="blatt-karte">
-						<div class="blatt-zeile"><span>{b.menge} {p.einheit ? einheit_text(b.menge, p.einheit) : 'Stück'}</span><span class="wert">bestellt am {datum_lesbar(b.bestellt_am, heute())}</span></div>
+						<div class="blatt-zeile" {...EIN_SATZ}><span>{b.menge} {p.einheit ? einheit_text(b.menge, p.einheit) : 'Stück'}</span> <span class="wert">bestellt am {datum_lesbar(b.bestellt_am, heute())}</span></div>
 						<button type="button" class="blatt-knopfzeile" disabled={sendet} onclick={() => onangekommen(p, b)}>Angekommen</button>
 						<button
 							type="button"
 							class="blatt-knopfzeile blatt-rot"
+							aria-live="polite"
 							disabled={sendet}
 							onclick={() => mit_nachfrage(`b${b.id}`, () => void senden('stornieren', { bestellung: String(b.id) }, false))}
 						>
@@ -231,7 +233,7 @@
 
 			{#if !p.aufgaben.length}
 				<div class="blatt-karte weg">
-					<button type="button" class="blatt-knopfzeile blatt-rot" disabled={sendet} onclick={() => mit_nachfrage('weg', () => void senden('entfernen', { id: String(p.id) }))}>
+					<button type="button" class="blatt-knopfzeile blatt-rot" aria-live="polite" disabled={sendet} onclick={() => mit_nachfrage('weg', () => void senden('entfernen', { id: String(p.id) }))}>
 						{sicher === 'weg' ? 'Wirklich entfernen?' : 'Material entfernen'}
 					</button>
 				</div>

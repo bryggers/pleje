@@ -15,6 +15,7 @@
 	import { bestand_text, fehlmenge, genug, type Material } from '#lib/material';
 	import { laden } from '#lib/nachlesen';
 	import Schalter from './Schalter.svelte';
+	import { EIN_SATZ } from '#lib/vorlesen';
 	import { zuletzt as bis_zuletzt } from '#lib/zuletzt.svelte';
 
 	let {
@@ -88,7 +89,7 @@
 		<button type="button" class="kopfknopf" onclick={onschliessen}>Abbrechen</button>
 	{/snippet}
 	{#snippet rechts()}
-		<button type="submit" form="erledigen" class="kopfknopf fett" disabled={sendet}>{sendet ? 'Sichert …' : 'Sichern'}</button>
+		<button type="submit" form="erledigen" class="kopfknopf fett" aria-disabled={sendet}>{sendet ? 'Sichert …' : 'Sichern'}</button>
 	{/snippet}
 
 	{#if gezeigt.wert}
@@ -117,7 +118,7 @@
 				{@const m = x.material}
 				<h3 class="blatt-kopf">Material</h3>
 				<div class="blatt-karte">
-					<div class="blatt-zeile">
+					<div class="blatt-zeile" {...EIN_SATZ}>
 						<span>{m.name}</span>
 						<span class="bestand">{[bestand_text(m.bestand), m.unterwegs ? `${m.unterwegs} unterwegs` : ''].filter(Boolean).join(', ')}</span>
 					</div>
@@ -145,9 +146,11 @@
 					<textarea class="blatt-feld links" rows="3" bind:value={notiz} maxlength="2000" placeholder="Was war, was fehlt fürs nächste Mal"></textarea>
 				</label>
 			</div>
-			<p class="blatt-fussnote" class:blatt-fehler={!!fehler} aria-live="polite">
-				{fehler ?? x.faellig.danach ?? `Danach wieder ${x.faellig.rhythmus}, gerechnet ab diesem Tag.`}
-			</p>
+			{#if fehler}
+				<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>
+			{:else}
+				<p class="blatt-fussnote">{x.faellig.danach ?? `Danach wieder ${x.faellig.rhythmus}, gerechnet ab diesem Tag.`}</p>
+			{/if}
 			{#if onbearbeiten || !hat_anleitung(x.anleitung)}
 				<div class="blatt-karte">
 					{#if !hat_anleitung(x.anleitung)}

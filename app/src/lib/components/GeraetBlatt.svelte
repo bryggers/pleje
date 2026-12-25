@@ -105,7 +105,7 @@
 		<button type="button" class="kopfknopf" onclick={onschliessen}>Abbrechen</button>
 	{/snippet}
 	{#snippet rechts()}
-		<button type="submit" form="geraet" class="kopfknopf fett" disabled={sendet}>Sichern</button>
+		<button type="submit" form="geraet" class="kopfknopf fett" aria-disabled={sendet}>Sichern</button>
 	{/snippet}
 
 	<form id="geraet" onsubmit={sichern} oninput={() => (fehler = null)} novalidate>
@@ -133,7 +133,8 @@
 		<h3 class="blatt-kopf">Symbol</h3>
 		<div class="blatt-karte symbole">
 			{#each Object.entries(ARTEN) as [schluessel, a] (schluessel)}
-				<button type="button" aria-label={a.name} title={a.name} aria-pressed={art === schluessel} onclick={() => (art = schluessel)}>
+				<!-- Nur `title`: Mit `aria-label` dazu läse VoiceOver den Namen zweimal. -->
+				<button type="button" title={a.name} aria-pressed={art === schluessel} onclick={() => (art = schluessel)}>
 					<ArtSymbol {schluessel} groesse={36} />
 				</button>
 			{/each}
@@ -161,7 +162,7 @@
 				</label>
 			</div>
 			<div class="blatt-karte">
-				<button type="button" class="blatt-knopfzeile blatt-rot" onclick={entfernen}>
+				<button type="button" class="blatt-knopfzeile blatt-rot" aria-live="polite" onclick={entfernen}>
 					{sicher ? 'Wirklich entfernen?' : 'Gerät entfernen'}
 				</button>
 			</div>

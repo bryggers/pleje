@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const invalidate = vi.fn(async (_was: string, _behalten?: boolean) => undefined);
 const hinweis_zeigen = vi.fn((_h: { text: string; rueckgaengig?: () => Promise<void> }) => undefined);
+vi.mock('$app/state', () => ({ navigating: { to: null }, page: { state: {}, data: {} } }));
 vi.mock('$app/navigation', () => ({ invalidate }));
 vi.mock('$app/forms', () => ({ deserialize: JSON.parse }));
 vi.mock('../src/lib/pfad', () => ({ pfad: (p: string) => p }));

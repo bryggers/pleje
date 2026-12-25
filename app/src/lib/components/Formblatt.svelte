@@ -3,6 +3,7 @@
 	import { blattzug } from '#lib/blattzug';
 	import { Auftritt, BLATT, schliessbar } from '#lib/dialog';
 	import { eingabe } from '#lib/eingabe';
+	import { feldnamen } from '#lib/vorlesen';
 	import Aktionsblatt from './Aktionsblatt.svelte';
 
 	/**
@@ -315,6 +316,7 @@
 			onpointerdowncapture={vor_der_eingabe}
 			onfocusincapture={vor_der_eingabe}
 			use:eingabe
+			use:feldnamen
 			oninput={beruehren}
 			onchange={beruehren}
 			onclick={(e) => (e.target as Element).closest('[aria-pressed], [aria-checked]') && beruehren()}
@@ -486,7 +488,7 @@
 	}
 
 	/* Große Schrift oder ein sehr schmaler Schirm: Der Titel bekommt eine eigene Zeile. Sonst schöbe er „Sichern“ neben das Blatt. */
-	@container formblatt (max-width: 19em) {
+	@container formblatt (max-width: 19em) or (max-width: 340px) {
 		header {
 			grid-template-columns: 1fr auto;
 			row-gap: 0;
@@ -605,13 +607,14 @@
 		font-weight: 600;
 	}
 
-	.blatt :global(.kopfknopf:disabled) {
+	/* `aria-disabled`, solange es sichert: Mit `disabled` verlöre der Knopf den Fokus, und VoiceOver begänne von vorn. */
+	.blatt :global(.kopfknopf:is(:disabled, [aria-disabled='true'])) {
 		background: var(--ruhend);
 		color: var(--ruhend-inhalt);
 		cursor: default;
 	}
 
-	.blatt :global(.kopfknopf:active:not(:disabled)) {
+	.blatt :global(.kopfknopf:active:not(:disabled, [aria-disabled='true'])) {
 		opacity: 0.6;
 	}
 

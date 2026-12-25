@@ -4,7 +4,7 @@
 	 * Blatt (EinstellungenBlatt.svelte) und schließt es beim zweiten Tipp
 	 * wieder – wie in Styr. Ab 768 px führt es auf die Seite.
 	 */
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import { preloadData, pushState } from '$app/navigation';
 	import { als_blatt, blatt_schliessen } from '#lib/einstellungen';
 	import Plakette from './Plakette.svelte';
@@ -18,11 +18,14 @@
 		if (als_blatt()) void preloadData(pfad('/einstellungen')).catch(() => {});
 	}
 
-	function tippen(e: MouseEvent) {
+	async function tippen(e: MouseEvent) {
 		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0 || !als_blatt()) return;
 		e.preventDefault();
-		if (offen) blatt_schliessen();
-		else pushState('', { einstellungen: true });
+		// Schon gewünscht, aber die Daten sind noch unterwegs: Der zweite Tipp nähme es sonst zurück, ehe etwas zu sehen war.
+		if (offen) return document.documentElement.classList.contains('einstellungen-offen') ? blatt_schliessen() : undefined;
+		// Geht gerade noch eine Seite auf, erst sie: Sonst läge das Blatt unter ihrer Adresse über der davor. Kam sie nicht oder tippte jemand weiter, hat sich der Wunsch erledigt.
+		const ging = (await navigating.complete?.then(() => true, () => false)) ?? true;
+		if (ging && !navigating.to && !page.state.einstellungen) pushState('', { einstellungen: true });
 	}
 </script>
 
