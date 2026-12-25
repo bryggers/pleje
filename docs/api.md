@@ -82,7 +82,7 @@ Eine Aufgabe:
 - **`POST /api/v1/aufgaben/{id}/verschieben`** mit `{ "bis": "2026-12-30" }`, `null` hebt es auf → `{ "aufgabe": Aufgabe }`
 - **`POST /api/v1/aufgaben/{id}/auslassen`** → `{ "erledigt_id": 8, "aufgabe": Aufgabe }`; **409**, wenn `auslassbar` falsch ist.
 - **`DELETE /api/v1/erledigt/{id}`** nimmt ein Erledigen (oder Auslassen) zurück → `{ "id": 7, "zurueckgenommen": true }`
-- **`GET /api/v1/erledigt`** (`?tage=7`, 1 bis 3650) → `{ "eintraege": [ { "id": 7, "art": "erledigt", "aufgabe_id": 9, "am", "titel", "geraet", "geraet_id", "notiz", "kosten": 38.9, "quelle": "hand", "wer": "Anna" } ] }`, neueste zuerst.
+- **`GET /api/v1/erledigt`** (`?tage=7`, 1 bis 3650, höchstens 10.000 Einträge) → `{ "eintraege": [ { "id": 7, "art": "erledigt", "aufgabe_id": 9, "am", "titel", "geraet", "geraet_id", "notiz", "kosten": 38.9, "quelle": "hand", "wer": "Anna" } ] }`, neueste zuerst.
   `wer` ist bei Erledigungen über einen Schlüssel dessen Name, etwa „Home Assistant“.
   `art` ist `erledigt` oder `batterie` (dann `aufgabe_id: null`), `quelle` ist `hand`, `ha` (von Home Assistant erkannt) oder `uebersprungen`.
 - **`GET /api/v1/kalender`** (`?von=&bis=`, höchstens 400 Tage) → `{ "von", "bis", "eintraege": [ { "id": "9-2027-04-25", "aufgabe_id": 9, "datum", "titel", "geraet", "raum", "art": "faellig", "wichtig", "beschreibung" } ] }`.

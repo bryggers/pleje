@@ -5,5 +5,5 @@ import { verlauf_lesen } from '#lib/server/pflege';
 
 export const GET: RequestHandler = antworten(async ({ url }) => {
 	const tage = zahl_aus(url, 'tage', 7, 1, 3650);
-	return { eintraege: (await verlauf_lesen({ ab: plus(heute(), 1 - tage, 'tage'), grenze: 1000 })).map(verlauf_json) };
+	return { eintraege: (await verlauf_lesen({ ab: plus(heute(), 1 - tage, 'tage'), grenze: 10_000 })).map(verlauf_json) };
 });

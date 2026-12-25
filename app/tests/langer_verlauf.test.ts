@@ -6,7 +6,8 @@ import { aufgabe, batteriewechsel, erledigt } from '#lib/server/db/schema';
 import { VERLAUF_ZEILEN, erledigen, erledigt_loeschen, geraet_lesen, jahreszahlen, verlauf_lesen, verlauf_stueck, type VerlaufEintrag } from '#lib/server/pflege';
 import { heute, plus } from '#lib/faellig';
 import { GET } from '../src/routes/faellig/verlauf/mehr/+server';
-import { aufgabe_neu, geraet_neu, leeren } from './hilfe';
+import { schluessel_anlegen } from '#lib/server/api_schluessel';
+import { aufgabe_neu, geraet_neu, leeren, rufen } from './hilfe';
 
 beforeEach(leeren);
 
@@ -108,5 +109,18 @@ describe('Summen zählen auch, was die Seite noch nicht geladen hat', () => {
 		expect((await geraet_lesen(blumen.id))!.kosten).toBe(1250);
 		await erledigt_loeschen(e.id);
 		expect((await geraet_lesen(blumen.id))!.kosten).toBe(0);
+	});
+});
+
+describe('Programme bekommen, wonach sie fragen, auch wenn es lange her ist', () => {
+	it('der Kalender eines Monats vor sieben Jahren, und alles seitdem', async () => {
+		const g = await geraet_neu('Blumen', 'Wohnzimmer');
+		const giessen = await aufgabe_neu(g.id, { titel: 'Blumen gießen', intervallWert: 1, intervallEinheit: 'tage' });
+		await db.insert(erledigt).values(Array.from({ length: 2600 }, (_, i) => ({ aufgabeId: giessen.id, am: plus(heute(), -i, 'tage') })));
+		const token = (await schluessel_anlegen({ name: 'Home Assistant' })).klartext;
+		const [von, bis] = [plus(heute(), -2590, 'tage'), plus(heute(), -2561, 'tage')];
+		const k = (await rufen('GET', `/api/v1/kalender?von=${von}&bis=${bis}`, { token })).daten.eintraege as { datum: string; art: string }[];
+		expect(k.map((e) => e.datum).sort()).toEqual(Array.from({ length: 30 }, (_, i) => plus(von, i, 'tage')));
+		expect((await rufen('GET', '/api/v1/erledigt?tage=2600', { token })).daten.eintraege).toHaveLength(2600);
 	});
 });

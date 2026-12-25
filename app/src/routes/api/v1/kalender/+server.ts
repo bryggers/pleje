@@ -10,6 +10,6 @@ export const GET: RequestHandler = antworten(async ({ url }) => {
 	const bis = tag_feld(url.searchParams.get('bis'), 'bis') ?? plus(von, 30, 'tage');
 	if (bis < von) throw new EingabeFehler('„bis“ liegt vor „von“.');
 	if (tage_zwischen(von, bis) > 400) throw new EingabeFehler('Höchstens 400 Tage auf einmal.');
-	const [aufgaben, erledigt] = await Promise.all([aufgaben_mit_stand(), von <= heute() ? verlauf_lesen({ ab: von, grenze: 2000 }) : []]);
+	const [aufgaben, erledigt] = await Promise.all([aufgaben_mit_stand(), von <= heute() ? verlauf_lesen({ ab: von, vor: plus(bis, 1, 'tage'), grenze: 10_000 }) : []]);
 	return { von, bis, eintraege: kalender(aufgaben, erledigt, von, bis, heute()) };
 });
