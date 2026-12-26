@@ -7,7 +7,7 @@ import { abendtext } from '#lib/server/abend';
 import { vergessen } from '#lib/server/abruf';
 import { auslassen, aufgabe_sichern_aktion, verschieben } from '#lib/server/bearbeiten';
 import { ha, termine_ordnen } from '#lib/server/ha';
-import { kalender_vergessen } from '#lib/server/quelle';
+import { kalender_vergessen } from '#lib/server/kalender_stand';
 import { aufgabe_lesen, erledigen, erledigt_loeschen, verlauf_lesen } from '#lib/server/pflege';
 import { morgenzeile } from '#lib/server/ueberblick';
 import { faellige_melden, vergessen_alles } from '#lib/server/waechter';
@@ -15,7 +15,7 @@ import { kalender_waehlen } from '#lib/server/werte';
 import { wochentext } from '#lib/server/woche';
 import { zuhoeren, type Ereignis } from '#lib/server/ereignisse';
 import { aufgabe_aus_form } from '#lib/aufgabe_form';
-import { faelligkeit, offene_termine, termin_als_zahl, zahl_als_termin, type Termin } from '#lib/faellig';
+import { faelligkeit, offene_termine, termin_als_zahl, zahl_als_termin, type Gedeckt, type Termin } from '#lib/faellig';
 import { jahresplan, termine } from '#lib/jahr';
 import { kalender } from '#lib/kalender';
 import { schlicht } from '#lib/umbruch';
@@ -24,17 +24,19 @@ import { HA, TOKEN, welt } from './falsche_welt';
 
 const t = (tag: string, was = 'Biomüll', bis = '12:00'): Termin => ({ tag, was, bis });
 const am = (tag: string, uhr = '09:00') => new Date(`${tag}T${uhr}:00+01:00`);
+/** Alles bis dahin ist erledigt. */
+const bis = (tag: string): Gedeckt => ({ tage: [], bis: tag });
 /** Mittwoch, Samstag, Mittwoch, Freitag. */
 const PLAN = [t('2026-12-30'), t('2027-01-02', 'Altpapier'), t('2027-01-06', 'Restmüll'), t('2027-01-08', 'Gelbe Säcke')];
 
 describe('Wann sie dran ist', () => {
-	const f = (jetzt: Date, gedeckt: string | null = null, plan: Termin[] | null = PLAN, vorlaufTage = 1) => {
+	const f = (jetzt: Date, gedeckt: Gedeckt | null = null, plan: Termin[] | null = PLAN, vorlaufTage = 1) => {
 		const x = faelligkeit({ art: 'kalender', angelegtAm: '2026-12-01', termine: plan, gedeckt, vorlaufTage }, null, null, jetzt);
 		return { ...x, rechts: schlicht(x.rechts), rhythmus: schlicht(x.rhythmus) };
 	};
 	it('am Tag davor, bis dahin unter „Demnächst“ und nie unter „Diese Woche“', () => {
-		expect(f(am('2026-12-26'))).toMatchObject({ stand: 'bald', faellig_am: '2026-12-29', tage: 3, rechts: 'Di', rhythmus: 'Biomüll am Mittwoch', kurz: true });
-		expect(f(am('2026-12-29'))).toMatchObject({ stand: 'woche', tage: 0, rechts: 'heute', rhythmus: 'Biomüll am Mittwoch' });
+		expect(f(am('2026-12-26'))).toMatchObject({ stand: 'bald', faellig_am: '2026-12-29', tage: 3, rechts: 'Di', rhythmus: 'Biomüll am Mittwoch', termin: '2026-12-30' });
+		expect(f(am('2026-12-29'))).toMatchObject({ stand: 'woche', tage: 0, rechts: 'heute', rhythmus: 'Biomüll am Mittwoch', kurz: true });
 	});
 	it('am Morgen der Abholung ist es noch nicht zu spät, ab mittags schon', () => {
 		expect(f(am('2026-12-30', '07:00'))).toMatchObject({ stand: 'ueberfaellig', rechts: 'seit gestern' });
@@ -42,11 +44,11 @@ describe('Wann sie dran ist', () => {
 		expect(f(am('2026-12-30', '12:00'))).toMatchObject({ stand: 'bald', faellig_am: '2027-01-01', rhythmus: 'Altpapier am Samstag' });
 	});
 	it('erledigt gilt bis zum nächsten Termin, auch wenn der zwei Tage später kommt', () => {
-		expect(f(am('2027-01-05', '18:00'), '2027-01-06')).toMatchObject({ stand: 'bald', faellig_am: '2027-01-07' });
-		expect(f(am('2027-01-07'), '2027-01-06')).toMatchObject({ stand: 'woche', rhythmus: 'Gelbe Säcke am Freitag' });
+		expect(f(am('2027-01-05', '18:00'), bis('2027-01-06'))).toMatchObject({ stand: 'bald', faellig_am: '2027-01-07' });
+		expect(f(am('2027-01-07'), bis('2027-01-06'))).toMatchObject({ stand: 'woche', rhythmus: 'Gelbe Säcke am Freitag' });
 	});
 	it('weiter weg mit Datum, über den Jahreswechsel mit Jahr', () => {
-		expect(f(am('2026-12-26'), '2027-01-02')).toMatchObject({ stand: 'bald', rhythmus: 'Restmüll am 6. Januar 2027' });
+		expect(f(am('2026-12-26'), bis('2027-01-02'))).toMatchObject({ stand: 'bald', rhythmus: 'Restmüll am 6. Januar 2027' });
 		expect(f(am('2026-12-26'), null, [t('2027-03-04', 'Sperrmüll')])).toMatchObject({ stand: 'spaeter', faellig_am: '2027-03-03' });
 	});
 	it('ein Termin mit Uhrzeit ist vorbei, wenn er beginnt', () => {
@@ -63,8 +65,8 @@ describe('Wann sie dran ist', () => {
 		expect(f(am('2026-12-29'), null, [])).toMatchObject({ stand: 'spaeter', rechts: 'kein Termin' });
 	});
 	it('nach der Uhr in Berlin, nicht nach der des Servers', () => {
-		expect(offene_termine(PLAN, 1, null, new Date('2026-12-30T10:59:00Z'))[0].tag).toBe('2026-12-30');
-		expect(offene_termine(PLAN, 1, null, new Date('2026-12-30T11:00:00Z'))[0].tag).toBe('2027-01-02');
+		expect(offene_termine(PLAN, { vorlauf: 1 }, new Date('2026-12-30T10:59:00Z'))[0].tag).toBe('2026-12-30');
+		expect(offene_termine(PLAN, { vorlauf: 1 }, new Date('2026-12-30T11:00:00Z'))[0].tag).toBe('2027-01-02');
 	});
 	it('ein Termin als Zahl und zurück, auch über die Zeitumstellung', () => {
 		for (const d of ['2026-12-30', '2027-03-28', '2028-02-29', '2027-10-31']) expect(zahl_als_termin(termin_als_zahl(d))).toBe(d);
@@ -133,7 +135,7 @@ describe('Abhaken', () => {
 		vi.spyOn(console, 'log').mockImplementation(() => {});
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		um('2026-12-29');
-		w = welt({ states: { [K]: 'off', 'calendar.familie': 'off' }, kalender: { [K]: ROH } });
+		w = welt({ states: { [K]: 'off', 'calendar.familie': 'off', 'calendar.pleje_muster_pflege': 'off' }, kalender: { [K]: ROH } });
 		await ha.verbinden({ url: HA, schluessel: TOKEN });
 		id = (await aufgabe_neu((await geraet_neu('Mülltonnen', 'Außen')).id, { titel: 'Müll rausbringen', art: 'kalender', intervallWert: null, intervallEinheit: null, entity: K, vorlaufTage: 1 })).id;
 	});
@@ -185,9 +187,14 @@ describe('Abhaken', () => {
 		await auslassen(id, { benutzer_id: null });
 		expect((await lesen())[1]).toBe('2027-01-01');
 	});
-	it('„Später“ gilt bis zu dem Tag', async () => {
-		await verschieben(id, '2027-01-04');
-		expect((await lesen()).slice(0, 2)).toEqual(['spaeter', '2027-01-04']);
+	it('„Später“ gilt bis zu dem Tag, aber nicht über den Termin hinaus: Der danach fiele still aus', async () => {
+		await verschieben(id, '2026-12-30');
+		expect((await lesen()).slice(0, 2)).toEqual(['spaeter', '2026-12-30']);
+		await expect(verschieben(id, '2026-12-31')).rejects.toThrow('Da ist der Termin schon vorbei.');
+		// Rückt der Termin danach nach vorn, gilt es auch nicht mehr.
+		w.kalender[K] = [roh('2026-12-29', 'Biomüll'), ...ROH.slice(1)];
+		um('2026-12-28');
+		expect((await lesen()).slice(0, 2)).toEqual(['woche', '2026-12-28']);
 	});
 	it('verschiebt die Gemeinde die Abholung, verschiebt sie sich mit', async () => {
 		w.kalender[K] = [roh('2026-12-31', 'Biomüll'), ...ROH.slice(1)];
@@ -245,10 +252,11 @@ describe('Abhaken', () => {
 		um('2027-01-05');
 		await auslassen(id, { benutzer_id: null });
 		expect(await notizen()).toEqual([['uebersprungen', 'Restmüll'], ['hand', 'Altpapier. Tonne war übervoll'], ['hand', 'Biomüll']]);
-		// Nachgetragen: Welche es war, weiß der Kalender nicht mehr.
+		// Nachgetragen: die erste offene ab diesem Tag, auch wenn der Kalender sie nicht mehr nennt.
 		um('2027-01-10');
+		w.kalender[K] = [roh('2027-01-13', 'Biomüll')];
 		await abhaken('2027-01-06');
-		expect((await notizen())[0]).toEqual(['hand', null]);
+		expect([(await notizen())[0], (await lesen())[2]]).toEqual([['hand', 'Gelber Sack'], 'Biomüll am Mittwoch']);
 	});
 	it('sagt Home Assistant Bescheid, wenn sie dran ist', async () => {
 		const e: Ereignis[] = [];
@@ -271,7 +279,7 @@ describe('Abhaken', () => {
 		const davor = await aufgabe_neu(g.id, { titel: 'Tonnen waschen', art: 'vorlauf', bezugAufgabeId: id, vorlaufTage: 1, intervallWert: null, intervallEinheit: null });
 		expect((await aufgabe_lesen(davor.id)).faellig.faellig_am).toBe('2026-12-28');
 	});
-	it('anlegen und ändern über das Blatt, und die Auswahl der Kalender', async () => {
+	it('anlegen und ändern über das Blatt, und die Auswahl der Kalender ohne den eigenen', async () => {
 		const g = await geraet_neu('Tonnen', 'Hof');
 		const sichern = (d: Record<string, string>) => aufgabe_sichern_aktion({ request: new Request('http://pleje.test/', { method: 'POST', body: new URLSearchParams({ titel: 'Müll', art: 'kalender', entity: K, tage: '2', ...d }) }) } as never);
 		expect(await sichern({ geraet: String(g.id) })).toEqual({ ok: true });

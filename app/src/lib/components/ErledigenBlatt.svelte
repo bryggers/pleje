@@ -9,7 +9,7 @@
 	import AnleitungBlatt from './AnleitungBlatt.svelte';
 	import { hat_anleitung, schritte, type Anleitung } from '#lib/anleitung';
 	import { aktion } from '#lib/aktion';
-	import { erledigt_melden, type ErledigtAntwort } from '#lib/erledigen';
+	import { aufgabe_felder, erledigt_melden, type ErledigtAntwort } from '#lib/erledigen';
 	import { heute, plus } from '#lib/faellig';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { bestand_text, fehlmenge, genug, type Material } from '#lib/material';
@@ -24,7 +24,7 @@
 		onschliessen,
 		onbearbeiten
 	}: {
-		aufgabe: { id: number; titel: string; geraet: { name: string }; faellig: { rhythmus: string; danach?: string }; anleitung: Anleitung; art: string; material: Material | null } | null;
+		aufgabe: { id: number; titel: string; geraet: { name: string }; faellig: { rhythmus: string; danach?: string; termin?: string }; anleitung: Anleitung; art: string; material: Material | null } | null;
 		onschliessen: () => void;
 		/** Auf der Geräteseite: von hier zum Bearbeiten. */
 		onbearbeiten?: (id: number) => void;
@@ -64,7 +64,7 @@
 		sendet = true;
 		const { id, titel } = aufgabe;
 		const r = await aktion<ErledigtAntwort>('/faellig?/erledigen', {
-			aufgabe: String(aufgabe.id),
+			...aufgabe_felder(aufgabe),
 			am,
 			kosten,
 			notiz,

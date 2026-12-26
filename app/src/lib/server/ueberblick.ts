@@ -19,12 +19,15 @@ export function morgenzeile(aufgaben: AufgabeMitStand[], material: Knapp[] = [])
 }
 
 /** „Entkalken (Kaffeemaschine)“, aber „Blumen gießen“, wenn das Gerät schon im Titel steckt. Nach Kalender steht da, wofür: „Müll rausbringen (Biomüll)“. */
-const benannt = (a: AufgabeMitStand) =>
+export const benannt = (a: AufgabeMitStand) =>
 	a.termine?.length ? `${a.titel} (${a.termine[0].was})` : a.titel.toLocaleLowerCase('de').includes(a.geraet.name.toLocaleLowerCase('de')) ? a.titel : `${a.titel} (${a.geraet.name})`;
 
-/** Wöchentliches an seinem Tag. Tägliches nicht: Eine Zeile, die jeden Morgen dasteht, liest niemand. */
+/**
+ * Wöchentliches an seinem Tag. Tägliches nicht: Eine Zeile, die jeden Morgen dasteht, liest niemand. Nach einem
+ * Kalender auch am Morgen des Termins: Mittags ist der Müll weg.
+ */
 function heute_dran(aufgaben: AufgabeMitStand[]): string {
-	const dran = aufgaben.filter((a) => a.faellig.kurz && a.faellig.tage === 0 && !a.faellig.verschoben && !ist_taeglich(a.felder.intervallWert, a.felder.intervallEinheit));
+	const dran = aufgaben.filter((a) => a.faellig.kurz && (a.art === 'kalender' ? a.faellig.tage! <= 0 : a.faellig.tage === 0) && !a.faellig.verschoben && !ist_taeglich(a.felder.intervallWert, a.felder.intervallEinheit));
 	return dran.length ? `Heute dran: ${aufzaehlen(dran.map(benannt))}` : '';
 }
 

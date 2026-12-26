@@ -87,23 +87,38 @@ Einmal erledigt, gilt er bis zu deren nächstem Erledigen. Lässt jemand sie im 
 aus, beginnt der neue Durchgang an diesem Tag, nicht erst im ausgelassenen Monat. Zieht
 der Frost sie vor, ist auch der Vorlauf früher dran. Vorläufe hängen nie aneinander.
 
-**Kalender** (`kalender_termine()` in `lib/server/quelle.ts`): Die Termine kommen aus Home Assistant,
-Pleje liest sie alle halbe Stunde und speichert keine. Verschiebt die Gemeinde die Müllabfuhr,
-verschiebt sich die Aufgabe mit.
+**Kalender** (`lib/server/kalender_stand.ts`): Die Termine kommen aus Home Assistant, Pleje liest sie
+alle halbe Stunde. Verschiebt die Gemeinde die Müllabfuhr, verschiebt sich die Aufgabe mit. Keine
+Abholung darf still ausfallen, im Zweifel erinnert Pleje einmal zu viel.
 
-- **Für welchen Termin sie erledigt ist,** steht als Zahl in `erledigt.zaehler_stand` (Tage seit 1970).
-  Der Tag des Abhakens allein genügt nicht: Mittwoch früh gilt es noch für mittwochs, abends schon für
-  donnerstags. Wer drei Tage vorher abhakt, meint trotzdem diesen Termin. Nachgetragenes gilt für alles,
-  was an dem Tag schon dran war.
-- **Was es war,** kommt beim Abhaken in die Notiz („Biomüll“), denn Vergangenes steht nicht mehr im
-  Kalender. In Mitteilungen steht es statt des Geräts: „Müll rausbringen (Biomüll)“.
+- **Für welchen Termin sie erledigt ist,** steht als Zahl in `erledigt.zaehler_stand` (Tage seit 1970),
+  und es gilt genau der. Der Tag des Abhakens allein genügt nicht: Mittwoch früh gilt es noch für
+  mittwochs, abends schon für donnerstags.
+- **Welchen jemand meint,** sagt die Ansicht (`termin`): den, der dort stand. Hat ihn inzwischen jemand
+  anders abgehakt, ist es dasselbe Mal, auch Stunden oder Tage später (`termin_dafuer` in `pflege.ts`).
+- **Ohne `termin`,** etwa aus Home Assistant oder Vink, gilt der, der gerade dran ist, bis eine Stunde nach
+  seinem Ende auch der eben vergangene. Ist keiner dran und schon einer abgehakt, der noch kommt, ist es
+  dasselbe Mal, damit ein zweiter Haken nicht still für den nächsten zählt. Sonst gilt der nächste, wenn er
+  binnen einer Woche dran ist.
+- **Nachgetragen** gilt es für einen früheren, der ab diesem Tag noch offen ist, sonst für den, der auf der
+  Ansicht stand. Kannte Pleje den Kalender damals noch nicht, gilt es bis zum Tag danach.
+- **Was es war,** kommt beim Abhaken in die Notiz („Biomüll“). In Mitteilungen und im Alarm steht es
+  statt des Geräts: „Müll rausbringen (Biomüll)“.
 - **Ist der Termin vorbei, ist sie es auch,** ganztägige ab mittags, andere, sobald sie beginnen. Nachmittags
   bringt niemand mehr den Müll hinaus, und eine Mitteilung am Abend wäre falsch. Ohne Vorlauf hat sie den
-  ganzen Tag.
+  ganzen Tag, Wichtiges noch den danach: Erst dann ist es überfällig, und der Alarm kommt.
+- **„Später“ geht bis zum Termin,** nicht darüber hinaus. Sonst fiele der nächste mit aus.
 - **Sie zählt erst am Tag selbst,** wie Wöchentliches, sonst stünde der Müll immer unter „Diese Woche“.
-  Damit erinnert Pleje auch abends an sie.
-- **Antwortet Home Assistant nicht,** gilt der letzte Stand bis zu zwei Wochen, wie bei den Zählern. Gibt es den
-  Kalender nicht mehr, steht dort „kein Wert“.
+  Abends erinnert Pleje am ersten Tag und am Abend vor dem Termin, bei langem Vorlauf dazwischen nicht.
+  Im Morgen-Überblick steht sie auch noch am Morgen des Termins.
+- **Antwortet Home Assistant nicht,** gilt der letzte Stand bis zu zwei Wochen, wie bei den Zählern. Er steht
+  in der Tabelle `einstellung` (`kalender:<entity>`) und übersteht auch einen Neustart von Pleje. Nennt Home
+  Assistant auf einmal gar keine Termine mehr, gilt er noch drei Stunden: Oft lädt es nach einem Neustart
+  erst. Gibt es den Kalender nicht mehr, steht dort „kein Wert“, ein Alarm dazu endet, und in der
+  Wochenmitteilung steht es jeden Samstag, bis es jemand richtet.
+- **Vergangenes** bleibt dort ein Jahr stehen, denn die meisten Kalender nennen nur, was kommt. Daran hängt
+  auch, wann eine Aufgabe „vor dem Müll“ wieder dran ist: Ihr Durchgang beginnt mit jedem Termin neu, auch
+  wenn den Müll selbst niemand abhakt.
 
 ## Zähler und Läufe ohne Zeitreihen (`lib/server/staende.ts`)
 

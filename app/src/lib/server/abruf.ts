@@ -12,7 +12,7 @@ export async function json_holen<T>(url: string, init: RequestInit = {}): Promis
 	const antwort = await fetch(url, { ...init, signal: AbortSignal.timeout(ZEITLIMIT_MS) });
 	if (!antwort.ok) {
 		const text = await antwort.text().catch(() => '');
-		throw new Error(`${antwort.status} von ${new URL(url).host}: ${text.slice(0, 200)}`);
+		throw Object.assign(new Error(`${antwort.status} von ${new URL(url).host}: ${text.slice(0, 200)}`), { status: antwort.status });
 	}
 	return (await antwort.json()) as T;
 }
@@ -27,6 +27,12 @@ export function gemerkt<T>(schluessel: string, holen: () => Promise<T>, ms = SPE
 	wert.catch(() => speicher.delete(schluessel));
 	if (speicher.size > 500) for (const [k, v] of speicher) if (v.bis <= jetzt) speicher.delete(k);
 	return wert;
+}
+
+/** Was unter diesem Namen noch gilt, ohne es zu holen. */
+export function noch_da<T>(schluessel: string): Promise<T> | undefined {
+	const da = speicher.get(schluessel);
+	return da && da.bis > Date.now() ? (da.wert as Promise<T>) : undefined;
 }
 
 /** Nach einer eigenen Änderung (Wechsel, Styr-Buchung) frisch holen. */

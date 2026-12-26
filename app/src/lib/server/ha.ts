@@ -102,10 +102,16 @@ export function termine_ordnen(roh: HaTermin[]): Termin[] {
 	return [...tage].map(([tag, t]) => ({ tag, was: aufzaehlen(t.was), bis: t.bis })).sort((a, b) => (a.tag < b.tag ? -1 : 1));
 }
 
-/** Kalender zum Auswählen, nach Namen. */
+/** Der Kalender, den die Integration von Pleje in Home Assistant anlegt: `calendar.pleje_pflege`. */
+const EIGENER = /^calendar\.pleje(_|$)/;
+
+/**
+ * Kalender zum Auswählen, nach Namen. Der eigene fehlt: Eine Aufgabe, die nach
+ * ihm ginge, stünde selbst darin und rückte mit jedem Lesen weiter vor.
+ */
 export async function ha_kalender(): Promise<{ entity: string; name: string }[]> {
 	return [...(await ha_zustaende()).values()]
-		.filter((z) => z.entity_id.startsWith('calendar.'))
+		.filter((z) => z.entity_id.startsWith('calendar.') && !EIGENER.test(z.entity_id))
 		.map((z) => ({ entity: z.entity_id, name: text(z.attributes.friendly_name) ?? z.entity_id }))
 		.sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }

@@ -4,7 +4,7 @@
  */
 import type { RequestEvent } from '@sveltejs/kit';
 import { erledigen, erledigt_loeschen } from './pflege';
-import { datum_feld, falsch, kosten_feld, text_feld, zahl_feld } from './formular';
+import { datum_feld, falsch, kosten_feld, termin_feld, text_feld, zahl_feld } from './formular';
 import { heute } from '#lib/faellig';
 
 export async function erledigen_aktion({ request, locals }: RequestEvent) {
@@ -22,6 +22,7 @@ export async function erledigen_aktion({ request, locals }: RequestEvent) {
 		notiz: text_feld(form, 'notiz'),
 		kosten_cent: kosten,
 		benutzer_id: locals.benutzer?.id ?? null,
+		termin: termin_feld(form),
 		// Beim Wischen fehlt das Feld: ausbuchen. Das Blatt schickt "" für nein.
 		ausbuchen: form.get('ausbuchen') !== ''
 	});

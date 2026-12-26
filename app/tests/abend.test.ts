@@ -96,6 +96,12 @@ describe('Wer', () => {
 		await woche_pruefen(winter('09:00', '2026-12-26'));
 		expect(hinaus().map((x) => [x.an, x.titel]).sort()).toEqual([['beides', 'Diese Woche in Pleje'], ['nur-samstags', 'Diese Woche in Pleje']]);
 	});
+	it('nur an einen Push-Dienst im Netz, nie an eine Adresse im Haus', async () => {
+		const senden = (endpoint: unknown) =>
+			Promise.resolve(anmelden({ request: new Request('http://pleje.test/push/anmelden', { method: 'POST', body: JSON.stringify({ anmeldung: { endpoint, keys: { p256dh: 'p', auth: 'a' } } }) }), locals: { benutzer: { id: anna } } } as never)).then((r) => r.status, (e: { status: number }) => e.status);
+		for (const e of ['http://192.0.2.1/x', 'https://192.0.2.1/', 'https://3221225985/', 'https://[::1]/', 'https://localhost:8006/', 'https://a.localhost/', 'https://nas/', 'https://drucker.local/', 'https://nas.fritz.box/', 'https://pleje.example.ts.net/', 'https://a:b@example.net/', 'https://example.net:8443/', 'file:///etc/passwd', 'unsinn', '', 7]) expect(await senden(e), String(e)).toBe(400);
+		for (const e of ['https://web.push.apple.com/x', 'https://fcm.googleapis.com/fcm/send/x', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://wns2-db5p.notify.windows.com/w/?token=x', 'https://ntfy.example.net/up?x=1']) expect(await senden(e), e).toBe(200);
+	});
 	it('ein neues Gerät bekommt beides, danach zählt der Schalter', async () => {
 		const senden = (mehr: object) =>
 			anmelden({ request: new Request('http://pleje.test/push/anmelden', { method: 'POST', body: JSON.stringify({ anmeldung: { endpoint: 'https://push.example.net/iphone', keys: { p256dh: 'p', auth: 'a' } }, ...mehr }) }), locals: { benutzer: { id: anna } } } as never);

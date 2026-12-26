@@ -2,6 +2,21 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-26: **Nach einem Kalender: Keine Abholung fällt still aus.**
+  - Hakte jemand ab, was auf einem anderen Gerät schon abgehakt war, galt das für die nächste Abholung,
+    und an die erinnerte dann niemand. Jetzt gilt ein Haken für den Termin, der dastand, und aus Home
+    Assistant für den, der gerade dran ist.
+  - Pleje merkt sich die Termine auch über einen Neustart. Schweigt Home Assistant um 19 Uhr, kommt die
+    Abendmitteilung trotzdem. Gibt es den Kalender dort nicht mehr, steht das samstags in der Mitteilung.
+  - Mit „gestern“ nachgetragen, gilt es für die Abholung danach, wenn sie noch offen ist. „Später“ geht nur
+    bis zum Termin.
+  - Am Morgen der Abholung steht sie noch im Morgen-Überblick. Bei langem Vorlauf kommt die
+    Abendmitteilung am ersten und am letzten Abend, nicht jeden Tag.
+  - Hängt Home Assistant, dauert das Abhaken keine halbe Minute mehr.
+  - Programme können beim Abhaken den `termin` nennen ([Schnittstelle](api.md)).
+- 2026-12-26: Für Mitteilungen lässt sich nur noch ein Push-Dienst im Netz eintragen, keine Adresse im Haus.
+- 2026-12-26: Der eigene Kalender von Pleje steht nicht zur Wahl, wenn eine Aufgabe nach einem Kalender
+  gehen soll. Sie stünde selbst darin und rückte alle halbe Stunde einen Tag vor.
 - 2026-12-26: Über dem Verlauf bleibt die Summe des alten Jahres bis Ende Januar stehen, unter der des
   neuen. Bisher verschwand sie mit dem ersten Eintrag im Januar.
 - 2026-12-26: **Aufgaben nach einem Kalender.** „Müll rausbringen“ ist am Tag vor der Abholung dran, und

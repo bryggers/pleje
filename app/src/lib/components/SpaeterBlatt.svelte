@@ -57,6 +57,14 @@
 		else datum = '';
 	}
 	const auf = (bis: string) => aufgabe && void tun(() => verschieben(aufgabe, bis, vorher));
+
+	/** Nach einem Kalender nur bis zum Termin: Danach ist der Müll weg, und der nächste fiele still aus. */
+	const termin = $derived(aufgabe?.faellig.termin ?? null);
+	const morgen = $derived(plus(tag, 1, 'tage'));
+	const wahl = $derived(
+		(termin ? [['Morgen', morgen], ['In 1\u00a0Woche', plus(tag, 1, 'wochen')]] : [['In 1\u00a0Woche', plus(tag, 1, 'wochen')], ['In 1\u00a0Monat', plus(tag, 1, 'monate')]]).filter(([, bis]) => !termin || bis <= termin)
+	);
+	const spaetestens = $derived([plus(tag, aufgabe?.wichtig ? 1 : 24, 'monate'), ...(termin ? [termin] : [])].sort()[0]);
 </script>
 
 <Formblatt {offen} titel="Später" klein {onschliessen}>
@@ -65,25 +73,30 @@
 	{/snippet}
 
 	{#if aufgabe}
-		<p class="blatt-fussnote worum">{fest(aufgabe.titel)}&nbsp;· {aufgabe.geraet.name}</p>
-		<div class="blatt-karte" class:laeuft={sendet} inert={sendet}>
-			{#each [['In 1\u00a0Woche', plus(tag, 1, 'wochen')], ['In 1\u00a0Monat', plus(tag, 1, 'monate')]] as [text, bis] (text)}
-				<button type="button" class="blatt-zeile knopfzeile" onclick={() => auf(bis)}>
-					<span>{text}</span><span class="neben">{datum_lesbar(bis, tag)}</span>
-				</button>
-			{/each}
-			<label class="blatt-zeile">
-				<span>Bis</span>
-				<input
-					type="date"
-					bind:value={datum}
-					min={plus(tag, 1, 'tage')}
-					max={plus(tag, aufgabe.wichtig ? 1 : 24, 'monate')}
-					onchange={() => !kalender() && jahr_fertig(datum) && auf(datum)}
-					onblur={kalender_zu}
-				/>
-			</label>
-		</div>
+		<p class="blatt-fussnote worum">{fest(aufgabe.titel)}&nbsp;· {termin ? aufgabe.faellig.rhythmus : aufgabe.geraet.name}</p>
+		{#if morgen <= spaetestens}
+			<div class="blatt-karte" class:laeuft={sendet} inert={sendet}>
+				{#each wahl as [text, bis] (text)}
+					<button type="button" class="blatt-zeile knopfzeile" onclick={() => auf(bis)}>
+						<span>{text}</span><span class="neben">{datum_lesbar(bis, tag)}</span>
+					</button>
+				{/each}
+				<!-- Bleibt nur ein Tag, steht er schon darüber. -->
+				{#if morgen < spaetestens}
+					<label class="blatt-zeile">
+						<span>Bis</span>
+						<input
+							type="date"
+							bind:value={datum}
+							min={morgen}
+							max={spaetestens}
+							onchange={() => !kalender() && jahr_fertig(datum) && auf(datum)}
+							onblur={kalender_zu}
+						/>
+					</label>
+				{/if}
+			</div>
+		{/if}
 		{#if auslassbar(aufgabe.art) || aufgabe.faellig.verschoben}
 			<div class="blatt-karte" class:laeuft={sendet} inert={sendet}>
 				{#if aufgabe.faellig.verschoben}

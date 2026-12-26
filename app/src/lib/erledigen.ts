@@ -16,12 +16,14 @@ import { laden, nachlesen } from './nachlesen';
 import { rueckgaengig } from './rueckgaengig';
 
 export type ErledigtAntwort = { erledigt_id: number; naechste: string; material?: string | null };
-type Aufgabe = { id: number; titel: string };
+type Aufgabe = { id: number; titel: string; faellig?: Pick<Faelligkeit, 'termin'> };
 
 /** Steht etwas Wichtiges da, muss man es auch lesen können. */
 const LESEN_MS = 6000;
 
 const sache = (a: Aufgabe) => `aufgabe ${a.id}`;
+/** Was der Server zu einer Aufgabe wissen muss. Nach einem Kalender auch, welcher Termin hier steht: Den hakt der Tipp ab, nicht einen späteren. */
+export const aufgabe_felder = (a: Omit<Aufgabe, 'titel'>): Record<string, string> => ({ aufgabe: String(a.id), ...(a.faellig?.termin ? { termin: a.faellig.termin } : {}) });
 /** Für die Zeile: Läuft zu dieser Aufgabe gerade etwas? */
 export const aufgabe_stand = (id: number) => auftragsstand(`aufgabe ${id}`);
 
@@ -60,10 +62,10 @@ async function dort_dran_am(id: number, seite: string): Promise<string | null | 
 
 export function schnell_erledigen(a: Aufgabe): Promise<void> {
 	// Jetzt festhalten: Bis die Antwort da ist, zeigt die Seite vielleicht schon etwas anderes.
-	return auftrag([{ id: a.id, titel: a.titel }], sache, async ([d], setzen) => {
+	return auftrag([{ id: a.id, titel: a.titel, felder: aufgabe_felder(a) }], sache, async ([d], setzen) => {
 		const seite = page.url.href;
 		const vorher = dran_am(d.id, page.data);
-		const r = await aktion<ErledigtAntwort>('/faellig?/erledigen', { aufgabe: String(d.id) });
+		const r = await aktion<ErledigtAntwort>('/faellig?/erledigen', d.felder);
 		if (r.ok) {
 			erledigt_melden(d.titel, r.daten);
 			// Der Server hat zugestimmt: Die Zeile geht, die frischen Daten kommen gleich nach.
@@ -108,7 +110,7 @@ export function verschieben(a: Aufgabe, bis: string, vorher = ''): Promise<strin
 
 export function auslassen(a: Aufgabe): Promise<string | null> {
 	const { id, titel } = a;
-	return aus_dem_blatt<{ erledigt_id: number }>({ id, titel }, '/faellig?/auslassen', { aufgabe: String(id) }, (d) => ({
+	return aus_dem_blatt<{ erledigt_id: number }>({ id, titel }, '/faellig?/auslassen', aufgabe_felder(a), (d) => ({
 		text: `„${titel}“ diesmal ausgelassen.`,
 		rueckgaengig: rueckgaengig(erledigt_zurueck(d))
 	}));

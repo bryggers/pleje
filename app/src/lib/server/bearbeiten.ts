@@ -2,17 +2,17 @@
  * Geräte, Räume und Aufgaben anlegen, ändern, entfernen, verschieben und
  * auslassen. Entfernen blendet nur aus (`aktiv`), der Verlauf bleibt.
  */
-import { and, asc, desc, eq, gt, max, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, max, ne, or, sql } from 'drizzle-orm';
 import type { RequestEvent } from '@sveltejs/kit';
 import { db } from './db';
 import { aufgabe, erledigt, geraet, raum } from './db/schema';
-import { adresse_feld, falsch, text_feld, zahl_feld } from './formular';
+import { adresse_feld, falsch, termin_feld, text_feld, zahl_feld } from './formular';
 import { EingabeFehler, als_aktion } from './fehler';
 import { geaendert } from './ereignisse';
 import { heute, ist_tag, plus } from '#lib/faellig';
 import { ARTEN } from '#lib/arten';
 import { material_finden } from './material';
-import { auslassen_am, termin_dafuer } from './pflege';
+import { auslassen_am, naechster_termin, termin_dafuer } from './pflege';
 import { zaehlerstand_am } from './quelle';
 import { aufgabe_aus_form, auslassbar, verschieben_fehler } from '#lib/aufgabe_form';
 
@@ -126,8 +126,8 @@ export async function aufgabe_sichern_aktion({ request }: RequestEvent) {
 		const hoechstens = plus(heute(), 1, 'monate');
 		const zu_lang = gemeinsam.wichtig && alt.verschobenBis !== null && alt.verschobenBis > hoechstens;
 		await db.update(aufgabe).set({ ...neu, ...(anders ? { verschobenBis: null } : zu_lang ? { verschobenBis: hoechstens } : {}) }).where(eq(aufgabe.id, alt.id));
-		// Der gemerkte Stand gehört zum alten Zähler oder zur alten Art zu zählen.
-		if (andere_messung) await db.update(erledigt).set({ zaehlerStand: null }).where(eq(erledigt.aufgabeId, alt.id));
+		// Der gemerkte Stand gehört zum alten Zähler oder zur alten Art zu zählen. Von einem Kalender zum anderen bleibt es derselbe Tag.
+		if (andere_messung && !(alt.art === 'kalender' && f.art === 'kalender')) await db.update(erledigt).set({ zaehlerStand: null }).where(eq(erledigt.aufgabeId, alt.id));
 	} else {
 		const geraetId = zahl_feld(form, 'geraet');
 		if (geraetId === null) return falsch('Zu welchem Gerät?');
@@ -171,7 +171,7 @@ async function aufgabe_noetig(id: number | null) {
 export async function verschieben(id: number | null, bis: string | null) {
 	const a = await aufgabe_noetig(id);
 	if (bis) {
-		const fehler = verschieben_fehler(bis, heute(), a.wichtig);
+		const fehler = verschieben_fehler(bis, heute(), a.wichtig, await naechster_termin(a));
 		if (fehler) throw new EingabeFehler(fehler);
 	}
 	await db.update(aufgabe).set({ verschobenBis: bis }).where(eq(aufgabe.id, a.id));
@@ -181,13 +181,15 @@ export async function verschieben(id: number | null, bis: string | null) {
 /** Zwei Tipps, die dasselbe meinen. Kürzer als beim Erledigen: Wer auch den Termin danach auslassen will, tut das gleich. */
 const EBEN = sql`now() - interval '10 seconds'`;
 
-/** Diesmal auslassen: schiebt den Termin weiter, gilt aber nicht als erledigt. */
-export async function auslassen(id: number | null, wer: { benutzer_id: string | null; ueber?: string | null }): Promise<number> {
+/** Diesmal auslassen: schiebt den Termin weiter, gilt aber nicht als erledigt. `gemeint`: bei einem Kalender der Termin, der auf der Ansicht stand. */
+export async function auslassen(id: number | null, wer: { benutzer_id: string | null; ueber?: string | null }, gemeint: string | null = null): Promise<number> {
 	const a = await aufgabe_noetig(id);
 	if (!auslassbar(a.art)) throw new EingabeFehler('Zähler aus Home Assistant lassen sich nur verschieben.', 409);
 	const am = await auslassen_am(a);
 	// Bei einem Kalender zählt der Termin, der ausfällt, nicht der Tag.
-	const termin = await termin_dafuer(a, am);
+	const termin = await termin_dafuer(a, am, gemeint);
+	const eben = and(eq(erledigt.quelle, 'uebersprungen'), gt(erledigt.angelegtAm, EBEN));
+	const derselbe = termin && eq(erledigt.zaehlerStand, termin.zaehlerStand);
 	const n = await db.transaction(async (tx) => {
 		// Wie beim Erledigen: Der zweite Tipp wartet auf die Aufgabe und sieht dann den ersten.
 		const [jetzt] = await tx.select({ bis: aufgabe.verschobenBis }).from(aufgabe).where(eq(aufgabe.id, a.id)).for('update');
@@ -195,7 +197,7 @@ export async function auslassen(id: number | null, wer: { benutzer_id: string | 
 		const [schon] = await tx
 			.select({ id: erledigt.id })
 			.from(erledigt)
-			.where(and(eq(erledigt.aufgabeId, a.id), eq(erledigt.quelle, 'uebersprungen'), gt(erledigt.angelegtAm, EBEN)))
+			.where(and(eq(erledigt.aufgabeId, a.id), derselbe ? (gemeint ? derselbe : or(derselbe, eben)) : eben))
 			.orderBy(desc(erledigt.id))
 			.limit(1);
 		if (schon) return schon;
@@ -215,6 +217,7 @@ export const verschieben_aktion = als_aktion(async ({ request }) => {
 	return { ok: true };
 });
 
-export const auslassen_aktion = als_aktion(async ({ request, locals }) => ({
-	erledigt_id: await auslassen(zahl_feld(await request.formData(), 'aufgabe'), { benutzer_id: locals.benutzer?.id ?? null })
-}));
+export const auslassen_aktion = als_aktion(async ({ request, locals }) => {
+	const form = await request.formData();
+	return { erledigt_id: await auslassen(zahl_feld(form, 'aufgabe'), { benutzer_id: locals.benutzer?.id ?? null }, termin_feld(form)) };
+});

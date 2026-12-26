@@ -203,8 +203,8 @@
 		{#if v.stand === 'fehler'}<p class="fuss fehler" role="alert">{v.fehler}</p>{/if}
 	{/each}
 	<p class="fuss">
-		Home Assistant liefert Zählerstände, Wetter und Batterien. Styr zählt den Vorrat an Batterien und zeigt, was hier fällig ist. Vink meldet
-		Überfälliges aufs Handy. Alles davon ist freiwillig, Aufgaben nach Kalender gehen immer.
+		Home Assistant liefert Zählerstände, Kalender, Wetter und Batterien. Styr zählt den Vorrat an Batterien und zeigt, was hier fällig ist.
+		Vink meldet Überfälliges aufs Handy. Alles davon ist freiwillig, Aufgaben nach Datum gehen immer.
 	</p>
 </section>
 

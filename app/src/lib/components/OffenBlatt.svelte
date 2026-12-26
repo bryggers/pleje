@@ -11,7 +11,7 @@
 	import Formblatt from './Formblatt.svelte';
 	import Symbol from './Symbol.svelte';
 	import { aktion } from '#lib/aktion';
-	import { erledigt_melden, erledigt_zurueck, type ErledigtAntwort } from '#lib/erledigen';
+	import { aufgabe_felder, erledigt_melden, erledigt_zurueck, type ErledigtAntwort } from '#lib/erledigen';
 	import { datum_lesbar, heute, type Faelligkeit } from '#lib/faellig';
 	import { spuerbar } from '#lib/haptik';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
@@ -52,7 +52,7 @@
 
 	async function abhaken(id: number) {
 		abgehakt[id] = null;
-		const r = await aktion<ErledigtAntwort>('/faellig?/erledigen', { aufgabe: String(id) });
+		const r = await aktion<ErledigtAntwort>('/faellig?/erledigen', aufgabe_felder(aufgaben.find((a) => a.id === id) ?? { id }));
 		if (r.ok) abgehakt[id] = r.daten;
 		else {
 			delete abgehakt[id];

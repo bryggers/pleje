@@ -11,6 +11,7 @@ import { ha } from './ha';
 import { ohne_ersatz } from './metriken';
 import { aufgaben_mit_stand, batterien_mit_stand, material_mit_stand, type AufgabeMitStand } from './pflege';
 import { verschicken, type Mitteilung } from './push';
+import { benannt } from './ueberblick';
 import { aufzaehlen } from '#lib/aufzaehlen';
 import { heute } from '#lib/faellig';
 import { geht_zur_neige, type Knapp } from '#lib/material';
@@ -35,10 +36,13 @@ export function wochentext(
 		.sort((x, y) => reihe[x.faellig.stand] - reihe[y.faellig.stand]);
 	const saetze: string[] = [];
 	if (dran.length) {
-		const namen = dran.slice(0, HOECHSTENS).map((a) => `${a.titel} (${a.geraet.name})`);
+		const namen = dran.slice(0, HOECHSTENS).map((a) => (a.art === 'kalender' ? benannt(a) : `${a.titel} (${a.geraet.name})`));
 		if (dran.length > HOECHSTENS) namen.push(`${dran.length - HOECHSTENS} weitere`);
 		saetze.push(`${aufzaehlen(namen)}.`);
 	}
+	// Sonst erinnerte an diese Aufgaben nie wieder jemand, und in der App steht es nur klein am Ende.
+	const ohne = aufgaben.filter((a) => a.kalender_fehlt).map((a) => `„${a.titel}“`);
+	if (ohne.length) saetze.push(`Den Kalender für ${aufzaehlen(ohne)} gibt es in Home Assistant nicht mehr.`);
 	const knapp = geht_zur_neige(material);
 	if (knapp) saetze.push(`${knapp}.`);
 
@@ -60,7 +64,7 @@ export function wochentext(
 	if (still) saetze.push(still === 1 ? '1 Batterie ohne Lebenszeichen.' : `${still} Batterien ohne Lebenszeichen.`);
 
 	if (!saetze.length) return null;
-	return { titel: 'Diese Woche in Pleje', text: saetze.join(' '), pfad: dran.length || knapp ? '/faellig' : '/batterien', marke: 'woche' };
+	return { titel: 'Diese Woche in Pleje', text: saetze.join(' '), pfad: dran.length || ohne.length || knapp ? '/faellig' : '/batterien', marke: 'woche' };
 }
 
 /** Samstag 9–12 Uhr in Berlin? Dann der Kalendertag als Schlüssel. */

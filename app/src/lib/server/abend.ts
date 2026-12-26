@@ -12,6 +12,7 @@ import { PROBEDATEN } from '$app/env/private';
 import { db } from './db';
 import { benutzer, pushAnmeldung, versand, type Benutzer } from './db/schema';
 import { ha, ha_zustaende, type HaZustand } from './ha';
+import { kalender_schweigt } from './kalender_stand';
 import { grund } from './log';
 import { aufgaben_mit_stand, type AufgabeMitStand } from './pflege';
 import { push_bereit, verschicken, type Mitteilung } from './push';
@@ -64,7 +65,7 @@ export async function abend_pruefen(jetzt = new Date()) {
 	const stunde = stunde_in_berlin(jetzt);
 	if (stunde < ABEND_VON || stunde >= ABEND_BIS || !push_bereit()) return;
 	// Erst nachsehen, dann den Platz belegen: Scheitert das Nachsehen, versucht es der nächste Blick in fünf Minuten.
-	let text: Promise<Mitteilung | null> | undefined;
+	let aufgaben: Promise<AufgabeMitStand[]> | undefined;
 	const personen = await db
 		.selectDistinct({ id: benutzer.id, benutzername: benutzer.benutzername, anzeigename: benutzer.anzeigename, haBenutzerId: benutzer.haBenutzerId })
 		.from(pushAnmeldung)
@@ -76,7 +77,10 @@ export async function abend_pruefen(jetzt = new Date()) {
 		const [schon] = await db.select({ s: versand.schluessel }).from(versand).where(eq(versand.schluessel, schluessel));
 		// Unterwegs: beim nächsten Mal wieder nachsehen.
 		if (schon || (await ist_unterwegs(p))) continue;
-		const m = await (text ??= abendtext_jetzt());
+		const alle = await (aufgaben ??= aufgaben_mit_stand());
+		// Home Assistant startet gerade neu, und ob morgen der Müll geholt wird, weiß noch niemand. Die letzte Stunde nimmt, was da ist.
+		if (stunde < ABEND_BIS - 1 && alle.some((a) => a.art === 'kalender' && a.faellig.stand === 'unbekannt' && kalender_schweigt(a.felder.entity ?? ''))) return;
+		const m = abendtext(alle);
 		// Erst den Platz belegen, dann schicken. Auch wenn nichts offen ist, gilt das für den ganzen Abend.
 		const [frei] = await db.insert(versand).values({ schluessel }).onConflictDoNothing().returning({ s: versand.schluessel });
 		if (!frei) continue;

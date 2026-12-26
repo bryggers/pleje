@@ -121,8 +121,9 @@ export function aufgabe_aus_form(form: FormData, heute: string, bisher: string |
 }
 
 /** Wichtige Aufgaben höchstens um einen Monat verschieben, sonst wird aus „wichtig“ nichts. */
-export function verschieben_fehler(bis: string, heute: string, wichtig: boolean): string | null {
+export function verschieben_fehler(bis: string, heute: string, wichtig: boolean, termin: string | null = null): string | null {
 	if (!ist_tag(bis) || bis <= heute) return 'Bitte einen Tag nach heute wählen.';
+	if (termin && bis > termin) return 'Da ist der Termin schon vorbei. Fällt er aus, geht „Diesmal auslassen“.';
 	if (wichtig && bis > plus(heute, 1, 'monate')) return 'Wichtige Aufgaben höchstens um einen Monat verschieben.';
 	if (bis > plus(heute, 2, 'jahre')) return 'Höchstens zwei Jahre.';
 	return null;

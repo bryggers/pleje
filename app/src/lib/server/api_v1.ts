@@ -89,6 +89,7 @@ export const aufgabe_json = (a: AufgabeMitStand) => ({
 	...faelligkeit_json(a.faellig),
 	// Hier lesen Programme mit, der Wortlaut bleibt.
 	rhythmus: a.faellig.rhythmus === NACH_NUTZUNG ? 'Zähler aus HA' : schlicht(a.faellig.rhythmus),
+	...(a.art === 'kalender' ? { termin: a.faellig.termin ?? null } : {}),
 	letzte: a.letzte,
 	verschoben: a.faellig.verschoben ?? false,
 	notiz: a.notiz,

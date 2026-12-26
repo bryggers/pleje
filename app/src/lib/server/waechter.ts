@@ -11,7 +11,7 @@ import { geaendert, melden } from './ereignisse';
 import { aufgaben_mit_stand, type AufgabeMitStand } from './pflege';
 
 /** Je Aufgabe der letzte bekannte Stand und was zuletzt zu sehen war. */
-const vorher = new Map<number, { stand: Stand; gesehen: string; vorhersage_am: number | null }>();
+const vorher = new Map<number, { stand: Stand; faellig_am: string | null; gesehen: string; vorhersage_am: number | null }>();
 /** So lange zählt nach dem Ausfall der Vorhersage noch der Stand mit ihr. Danach gilt allein der Monat, sonst bliebe Fälliges für immer still. */
 const OHNE_VORHERSAGE_MS = 24 * 3600_000;
 let bekannt = false;
@@ -21,6 +21,10 @@ export function wird_faellig(alt: Stand | undefined, neu: Stand): boolean {
 	if (neu !== 'woche' && neu !== 'ueberfaellig') return false;
 	return alt !== undefined && alt !== 'unbekannt' && STAND_RANG[neu] < STAND_RANG[alt];
 }
+
+/** Abholung an zwei Tagen hintereinander: Ist die erste vorbei, ist für die zweite schon wieder „heute“. Dringender wird es dabei nicht, neu ist es trotzdem. */
+const naechster_dran = (a: AufgabeMitStand, alt: { faellig_am: string | null } | undefined) =>
+	a.art === 'kalender' && !!alt?.faellig_am && !!a.faellig.faellig_am && a.faellig.faellig_am > alt.faellig_am && (a.faellig.stand === 'woche' || a.faellig.stand === 'ueberfaellig');
 
 export async function faellige_melden(lesen: () => Promise<AufgabeMitStand[]> = aufgaben_mit_stand): Promise<number> {
 	const aufgaben = await lesen();
@@ -35,7 +39,7 @@ export async function faellige_melden(lesen: () => Promise<AufgabeMitStand[]> = 
 			vorher.set(a.id, { ...alt, gesehen });
 			continue;
 		}
-		if (bekannt && wird_faellig(alt?.stand, a.faellig.stand)) {
+		if (bekannt && (wird_faellig(alt?.stand, a.faellig.stand) || naechster_dran(a, alt))) {
 			neu++;
 			melden({
 				art: 'aufgabe_faellig',
@@ -51,7 +55,7 @@ export async function faellige_melden(lesen: () => Promise<AufgabeMitStand[]> = 
 				}
 			});
 		}
-		vorher.set(a.id, { stand: a.faellig.stand, gesehen, vorhersage_am: (a.felder.wetter || a.felder.pvMinKwh != null) && !a.ohne_vorhersage ? Date.now() : null });
+		vorher.set(a.id, { stand: a.faellig.stand, faellig_am: a.faellig.faellig_am, gesehen, vorhersage_am: (a.felder.wetter || a.felder.pvMinKwh != null) && !a.ohne_vorhersage ? Date.now() : null });
 	}
 	if (bekannt && anders) geaendert('pflege');
 	bekannt = true;

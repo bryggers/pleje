@@ -56,10 +56,10 @@ export type AufgabeRegel = {
 	vorhersage?: Wettertag[];
 	/** vorlauf und kalender: so viele Tage vor der Bezugsaufgabe oder dem Termin. */
 	vorlaufTage?: number | null;
-	/** kalender: die Termine ab heute, `[]` = keine; leer = unbekannt. */
+	/** kalender: was im Kalender steht, auch Vergangenes; `[]` = nichts, leer = unbekannt. */
 	termine?: Termin[] | null;
-	/** kalender: Termine bis zu diesem Tag sind schon erledigt. */
-	gedeckt?: string | null;
+	/** kalender: was davon schon erledigt ist. */
+	gedeckt?: Gedeckt | null;
 	/** vorlauf: die Bezugsaufgabe, ihre Fälligkeit und seit wann ihr Durchgang läuft. */
 	bezug?: Bezug | null;
 	/** „Später“: bis zu diesem Tag ruht die Aufgabe. */
@@ -78,6 +78,12 @@ export type Bezug = {
 
 /** Ein Tag im Kalender mit allem, was dort steht („Restmüll und Weihnachtsbäume“). `bis`: Ab dieser Uhrzeit ist er vorbei. */
 export type Termin = { tag: string; was: string; bis: string };
+
+/**
+ * Welche Termine erledigt sind: genau diese. Kommt danach ein früherer in den Kalender, ist er noch
+ * offen. Wusste beim Abhaken niemand, für welchen es war, gilt es für alles bis zum Tag `bis`.
+ */
+export type Gedeckt = { tage: string[]; bis: string | null };
 
 /** Monate, in denen eine Sonnen-Aufgabe (`pvMinKwh`) drankommen darf. */
 export const SOMMER_BIS = 8;
@@ -103,8 +109,10 @@ export type Faelligkeit = {
 	rhythmus: string;
 	/** Fußnote im Erledigen-Blatt, wo „Danach wieder …, gerechnet ab diesem Tag“ nicht passt. */
 	danach?: string;
-	/** Zählt erst am Tag selbst: alle sieben Tage oder öfter dran, etwa täglich, oder nach einem Kalender. */
+	/** Zählt erst am Tag selbst: alle sieben Tage oder öfter dran, etwa täglich, oder nach einem Kalender. Daran erinnert Pleje abends. */
 	kurz?: true;
+	/** Nach einem Kalender: der Tag, um den es geht. Wer abhakt, meint den, der dastand. */
+	termin?: string;
 	/** Vor dem Frost vorgezogen: erste Frostnacht und ihr Tiefstwert. */
 	frost?: { ab: string; min: number };
 	/** Mit „Später“ verschoben; `faellig_am` ist dann der neue Tag. */
@@ -269,16 +277,21 @@ export function stand_nach_tagen(t: number): Stand {
 	return 'spaeter';
 }
 
+/** Ist dieser Termin schon erledigt? */
+export const ist_gedeckt = (tag: string, g: Gedeckt | null | undefined) => !!g && (g.tage.includes(tag) || (g.bis !== null && tag <= g.bis));
+
 /**
  * Termine, für die noch etwas zu tun ist, der nächste zuerst. Ist einer vorbei,
  * holt es niemand nach: Nachmittags ist der Müll schon weg. Was am Tag des
- * Termins selbst dran ist (`vorlauf` 0), hat dafür den ganzen Tag.
+ * Termins selbst dran ist (`vorlauf` 0), hat dafür den ganzen Tag, Wichtiges
+ * noch den danach: Erst dann ist es überfällig, und sein Alarm kommt.
  */
-export function offene_termine(termine: Termin[], vorlauf: number, gedeckt: string | null, jetzt = new Date()): Termin[] {
+export function offene_termine(termine: Termin[], regel: { vorlauf: number; gedeckt?: Gedeckt | null; wichtig?: boolean | null }, jetzt = new Date()): Termin[] {
 	const h = heute(jetzt);
+	const seit = regel.wichtig ? plus(h, -1, 'tage') : h;
 	return termine
-		.filter((t) => t.tag > h || (t.tag === h && (vorlauf === 0 || uhr(jetzt) < t.bis)))
-		.filter((t) => gedeckt === null || t.tag > gedeckt)
+		.filter((t) => t.tag > h || (regel.vorlauf === 0 ? t.tag >= seit : t.tag === h && uhr(jetzt) < t.bis))
+		.filter((t) => !ist_gedeckt(t.tag, regel.gedeckt))
 		.sort((a, b) => (a.tag < b.tag ? -1 : 1));
 }
 
@@ -324,6 +337,8 @@ export function faelligkeit(
 	const f = mit_wetter(a, nach_regel(a, letzte, messung, jetzt), h);
 	const bis = a.verschobenBis;
 	if (!bis || bis <= h) return f;
+	// Über den Termin hinaus gilt „Später“ nicht: Der danach fiele sonst still aus.
+	if (f.termin && bis > f.termin) return f;
 	// Verschoben zählt nirgends als fällig, auch nicht unter „Demnächst“.
 	return { ...f, stand: 'spaeter', faellig_am: bis, tage: tage_zwischen(h, bis), rechts: `ab ${datum_lesbar(bis, h)}`, verschoben: true };
 }
@@ -496,13 +511,16 @@ function nach_regel(
 		const rhythmus = n === 0 ? 'am Termin' : `${n}\u00a0${n === 1 ? 'Tag' : 'Tage'} vor dem Termin`;
 		const danach = 'Danach wieder zum nächsten Termin im Kalender.';
 		if (!a.termine) return { ...unbekannt(rhythmus), danach };
-		const [naechster] = offene_termine(a.termine, n, a.gedeckt ?? null, jetzt);
+		// Was vor dem Anlegen war, hat niemand versäumt.
+		const [naechster] = offene_termine(a.termine.filter((x) => x.tag >= a.angelegtAm), { vorlauf: n, gedeckt: a.gedeckt, wichtig: a.wichtig }, jetzt);
 		if (!naechster) return { stand: 'spaeter', faellig_am: null, tage: null, rechts: 'kein Termin', rhythmus, danach };
 		const faellig_am = plus(naechster.tag, -n, 'tage');
 		const t = tage_zwischen(h, faellig_am);
 		// Wie Wöchentliches erst am Tag selbst, sonst stünde der Müll immer unter „Diese Woche“.
 		const stand = t > 0 && t <= KURZ_TAGE ? 'bald' : stand_nach_tagen(t);
-		return { stand, faellig_am, tage: t, rechts: rechts_nach_tagen(t, faellig_am, h), rhythmus: termin_text(naechster, h), danach, kurz: true };
+		// Bei langem Vorlauf nicht jeden Abend: am ersten Tag, und noch einmal kurz vor dem Termin.
+		const kurz = t === 0 || tage_zwischen(h, naechster.tag) <= 1;
+		return { stand, faellig_am, tage: t, rechts: rechts_nach_tagen(t, faellig_am, h), rhythmus: termin_text(naechster, h), danach, termin: naechster.tag, ...(kurz ? { kurz } : {}) };
 	}
 
 	return unbekannt('unbekannte Art');

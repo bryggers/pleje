@@ -41,14 +41,14 @@ export type Alarm = { labels: Record<string, string>; annotations: Record<string
 type Batterien = Pick<Awaited<ReturnType<typeof batterien_mit_stand>>, 'liste' | 'styr' | 'zettel'>;
 
 /** In den Labels nur, was sich nicht ändert: Daran erkennt Vink denselben Alarm wieder. */
-export function pflege_alarme(aufgaben: Pick<AufgabeMitStand, 'id' | 'titel' | 'wichtig' | 'geraet' | 'faellig'>[], adresse: string | null): Alarm[] {
+export function pflege_alarme(aufgaben: (Pick<AufgabeMitStand, 'id' | 'titel' | 'wichtig' | 'geraet' | 'faellig'> & Partial<Pick<AufgabeMitStand, 'termine'>>)[], adresse: string | null): Alarm[] {
 	return aufgaben
 		.filter((a) => a.wichtig && a.faellig.stand === 'ueberfaellig')
 		.map((a) => ({
 			labels: { alertname: 'PflegeUeberfaellig', severity: 'warning', quelle: 'pleje', aufgabe_id: String(a.id) },
 			annotations: {
 				summary: `${a.geraet.name}: ${a.titel} ist überfällig`,
-				description: `${a.titel} (${a.geraet.name}), ${schlicht(a.faellig.rechts)}. In Pleje erledigen oder verschieben.`,
+				description: `${a.titel} (${a.termine?.[0]?.was ?? a.geraet.name}), ${schlicht(a.faellig.rechts)}. In Pleje erledigen oder verschieben.`,
 				...(adresse ? { pleje: `${adresse}/geraete/${a.geraet.id}` } : {})
 			},
 			...(a.faellig.faellig_am ? { startsAt: `${a.faellig.faellig_am}T00:00:00Z` } : {})
@@ -94,7 +94,8 @@ async function aufgaben_jetzt(adresse: string | null): Promise<{ liste: Alarm[];
 		const [alarm] = pflege_alarme([a], adresse);
 		const quelle_da = a.felder.entity ? (a.felder.entity.startsWith('vm:') ? vm_bereit() : mit_ha) : false;
 		if (alarm) neu.set(a.id, { alarm, letzte: a.letzte });
-		else if (quelle_da && a.wichtig && a.faellig.stand === 'unbekannt') {
+		// Einen Kalender kennt Pleje auch, wenn Home Assistant schweigt. „Kein Wert“ heißt dort, dass es ihn nicht mehr gibt.
+		else if (quelle_da && a.wichtig && a.faellig.stand === 'unbekannt' && a.art !== 'kalender') {
 			if (alt && a.letzte === alt.letzte) neu.set(a.id, alt);
 			else if (!alt) vollstaendig = false;
 		}

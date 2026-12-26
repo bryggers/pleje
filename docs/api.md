@@ -73,15 +73,17 @@ Eine Aufgabe:
 | `faellig_am`, `tage` | `null` bei Aufgaben nach Zähler oder Läufen, und wenn im Kalender kein Termin steht; `tage` negativ = überfällig |
 | `rhythmus` | „halbjährlich“, „im Oktober“, bei `kalender` der nächste Termin: „Biomüll am Mittwoch“ |
 | `text` | fertig zum Anzeigen: „seit 6 Tagen“, „noch 34 Getränke“ |
+| `termin` | nur bei `kalender`: der Tag, um den es geht, oder `null` |
 | `letzte` | Tag des letzten Erledigens oder `null` |
 | `material`, `raum`, `notiz` | dürfen `null` sein |
 
 - **`GET /api/v1/aufgaben`** (`?stand=ueberfaellig,woche`) → `{ "heute", "aufgaben": [Aufgabe] }`, dringend zuerst.
 - **`GET /api/v1/aufgaben/{id}`** → `{ "aufgabe": Aufgabe }`
-- **`POST /api/v1/aufgaben/{id}/erledigen`** mit `{ "am"?, "notiz"?, "kosten"?, "ausbuchen"? }`, alles freiwillig. `am` nie in der Zukunft, `kosten` in Euro als Zahl, `ausbuchen` (Standard `true`) zieht Material ab.
+- **`POST /api/v1/aufgaben/{id}/erledigen`** mit `{ "am"?, "notiz"?, "kosten"?, "ausbuchen"?, "termin"? }`, alles freiwillig. `am` nie in der Zukunft, `kosten` in Euro als Zahl, `ausbuchen` (Standard `true`) zieht Material ab.
+  `termin` nur bei `kalender`: der, den das Programm gerade zeigt. Ist er schon abgehakt, kommt derselbe Eintrag zurück. Ohne ihn gilt der, der gerade dran ist. Ist es keiner, gilt noch einmal der abgehakte, solange er nicht vorbei ist, danach der nächste, wenn er binnen einer Woche dran ist. Mit `am` von früher gilt zuerst ein älterer, der noch offen ist.
   → `{ "erledigt_id": 7, "titel", "am", "naechste": { "stand", "faellig_am", "tage", "text" }, "material": "1 × Filter abgezogen." }`
-- **`POST /api/v1/aufgaben/{id}/verschieben`** mit `{ "bis": "2026-12-30" }`, `null` hebt es auf → `{ "aufgabe": Aufgabe }`
-- **`POST /api/v1/aufgaben/{id}/auslassen`** → `{ "erledigt_id": 8, "aufgabe": Aufgabe }`; **409**, wenn `auslassbar` falsch ist.
+- **`POST /api/v1/aufgaben/{id}/verschieben`** mit `{ "bis": "2026-12-30" }`, `null` hebt es auf → `{ "aufgabe": Aufgabe }`. Bei `kalender` höchstens bis zum `termin`.
+- **`POST /api/v1/aufgaben/{id}/auslassen`**, auf Wunsch mit `{ "termin" }` → `{ "erledigt_id": 8, "aufgabe": Aufgabe }`; **409**, wenn `auslassbar` falsch ist.
 - **`DELETE /api/v1/erledigt/{id}`** nimmt ein Erledigen (oder Auslassen) zurück → `{ "id": 7, "zurueckgenommen": true }`
 - **`GET /api/v1/erledigt`** (`?tage=7`, 1 bis 3650, höchstens 10.000 Einträge) → `{ "eintraege": [ { "id": 7, "art": "erledigt", "aufgabe_id": 9, "am", "titel", "geraet", "geraet_id", "notiz", "kosten": 38.9, "quelle": "hand", "wer": "Anna" } ] }`, neueste zuerst.
   `wer` ist bei Erledigungen über einen Schlüssel dessen Name, etwa „Home Assistant“.

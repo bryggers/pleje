@@ -22,6 +22,12 @@ export function datum_feld(form: FormData, name: string): string | null {
 	return ist_tag(roh) ? roh : null;
 }
 
+/** Bei einer Aufgabe nach einem Kalender der Termin, der auf der Ansicht stand. Eine ältere Ansicht schickt keinen. */
+export function termin_feld(form: FormData): string | null {
+	const roh = form.get('termin');
+	return ist_tag(roh) ? roh : null;
+}
+
 /** Kosten in Cent; leer = null, Unsinn = undefined. */
 export function kosten_feld(form: FormData, name: string): number | null | undefined {
 	const roh = String(form.get(name) ?? '').replace(/€|EUR|\s/gi, '');

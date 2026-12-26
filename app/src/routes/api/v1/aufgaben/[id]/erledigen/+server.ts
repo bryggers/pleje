@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types';
-import { antworten, faelligkeit_json, kennung, koerper, text_wert, vergangener_tag, wer } from '#lib/server/api_v1';
+import { antworten, faelligkeit_json, kennung, koerper, tag_feld, text_wert, vergangener_tag, wer } from '#lib/server/api_v1';
 import { EingabeFehler } from '#lib/server/fehler';
 import { aufgabe_lesen, erledigen } from '#lib/server/pflege';
 
@@ -17,6 +17,7 @@ export const POST: RequestHandler = antworten(async (e) => {
 		notiz: text_wert(d.notiz, 'notiz'),
 		kosten_cent: typeof d.kosten === 'number' ? Math.round(d.kosten * 100) : null,
 		ausbuchen: d.ausbuchen !== false,
+		termin: tag_feld(d.termin, 'termin'),
 		...wer(e)
 	});
 	return { erledigt_id: r!.id, titel: r!.titel, am, naechste: faelligkeit_json(r!.naechste), material: r!.material };
