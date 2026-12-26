@@ -2,6 +2,8 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-26: Über dem Verlauf bleibt die Summe des alten Jahres bis Ende Januar stehen, unter der des
+  neuen. Bisher verschwand sie mit dem ersten Eintrag im Januar.
 - 2026-12-26: **Aufgaben nach einem Kalender.** „Müll rausbringen“ ist am Tag vor der Abholung dran, und
   welche Tonne es ist, steht darunter. Die Termine kommen aus einem Kalender in Home Assistant. Verschiebt
   sich einer, verschiebt sich die Aufgabe mit. Ist er vorbei, wartet sie auf den nächsten, statt überfällig

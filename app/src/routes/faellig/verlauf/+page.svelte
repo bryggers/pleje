@@ -14,7 +14,7 @@
 	import ListenEnde from '#lib/components/ListenEnde.svelte';
 	import { heute } from '#lib/faellig';
 	import { euro } from '#lib/geld';
-	import { jahressumme } from '#lib/jahressumme';
+	import { jahressummen } from '#lib/jahressumme';
 	import { pfad } from '#lib/pfad';
 	import { fest } from '#lib/umbruch';
 	import { verlauf_liste } from '#lib/verlauf_liste';
@@ -44,7 +44,7 @@
 	});
 
 	// Mit den Daten neu gerechnet: Bleibt die Seite über Silvester offen, zählt danach das neue Jahr.
-	const jahr = $derived(jahressumme(data.jahre, heute()));
+	const jahre = $derived(jahressummen(data.jahre, heute()));
 </script>
 
 <svelte:head><title>Verlauf – Pleje</title></svelte:head>
@@ -68,10 +68,12 @@
 
 	{#if liste.zeilen.length === 0}
 		<Leer symbol="erledigt" titel="Noch nichts erledigt" text="Was hier landet, steht auch beim Gerät." />
-	{:else if jahr}
-		<p class="jahr">
-			{jahr.jahr}: {jahr.zahl === 1 ? 'ein Eintrag' : `${jahr.zahl.toLocaleString('de-DE')}\u00a0Einträge`}{jahr.kosten ? `, zusammen ${euro(jahr.kosten)}` : ''}.
-		</p>
+	{:else if jahre.length}
+		<div class="jahre">
+			{#each jahre as j (j.jahr)}
+				<p>{j.jahr}: {j.zahl === 1 ? 'ein Eintrag' : `${j.zahl.toLocaleString('de-DE')}\u00a0Einträge`}{j.kosten ? `, zusammen ${euro(j.kosten)}` : ''}.</p>
+			{/each}
+		</div>
 	{/if}
 
 	{#each monate as m (m.schluessel)}
@@ -97,7 +99,7 @@
 </Seite>
 
 <style>
-	.jahr {
+	.jahre {
 		margin: calc(-1 * var(--raum-3)) 0 var(--raum-4);
 		color: var(--text-zweit);
 		font-size: var(--unterzeile);

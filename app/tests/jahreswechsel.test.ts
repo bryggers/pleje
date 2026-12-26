@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { datum_lesbar, faelligkeit, heute, monat_lesbar, naechster_wochentag, plus, type AufgabeRegel } from '../src/lib/faellig';
 import { jahresplan } from '../src/lib/jahr';
-import { jahressumme } from '../src/lib/jahressumme';
+import { jahressummen } from '../src/lib/jahressumme';
 import { versandfenster } from '../src/lib/server/woche';
 import { tag_name } from '../src/lib/zeit';
 import { load as monat_laden } from '../src/routes/faellig/jahr/[monat]/+page.server';
@@ -60,14 +60,23 @@ describe('Die Zeile über dem Verlauf', () => {
 		{ jahr: '2027', zahl: 1, kosten: 250 }
 	];
 	it('zählt das laufende Jahr und an Neujahr noch das alte, bis etwas darin steht', () => {
-		expect(jahressumme([j2025, j2026], '2026-12-31')).toEqual(j2026);
-		expect(jahressumme([j2026, j2025], '2027-01-01')).toEqual(j2026);
-		expect(jahressumme([j2025, j2027, j2026], '2027-01-01')).toEqual(j2027);
+		expect(jahressummen([j2025, j2026], '2026-12-31')).toEqual([j2026]);
+		expect(jahressummen([j2026, j2025], '2027-01-01')).toEqual([j2026]);
+	});
+	it('steht etwas darin, bleibt das alte bis Ende Januar darunter', () => {
+		const alle = [j2025, j2027, j2026];
+		expect(jahressummen(alle, '2027-01-01')).toEqual([j2027, j2026]);
+		expect(jahressummen(alle, '2027-01-31')).toEqual([j2027, j2026]);
+		expect(jahressummen(alle, '2027-02-01')).toEqual([j2027]);
+		// Gab es im alten nichts, steht dort nicht ein noch älteres.
+		expect(jahressummen([j2025, j2027], '2027-01-15')).toEqual([j2027]);
+		// Die Reihenfolge der Datenbank bleibt, wie sie war.
+		expect(alle).toEqual([j2025, j2027, j2026]);
 	});
 	it('was schon für nächstes Jahr dasteht, zählt erst dann', () => {
-		expect(jahressumme([j2026, j2027], '2026-12-31')).toEqual(j2026);
-		expect(jahressumme([j2027], '2026-12-31')).toBeNull();
-		expect(jahressumme([], '2027-01-01')).toBeNull();
+		expect(jahressummen([j2026, j2027], '2026-12-31')).toEqual([j2026]);
+		expect(jahressummen([j2027], '2026-12-31')).toEqual([]);
+		expect(jahressummen([], '2027-01-01')).toEqual([]);
 	});
 });
 
