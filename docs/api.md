@@ -25,7 +25,7 @@ Schlüssel**; Pleje speichert nur den SHA-256 und zeigt den Schlüssel einmal.
 **`GET /api/v1/info`**
 
 ```json
-{ "app": "pleje", "version": "0.2.0", "instanz_id": "uuid", "haushalt_name": null,
+{ "app": "pleje", "version": "0.3.0", "instanz_id": "uuid", "haushalt_name": null,
   "link": "https://pleje.example.net", "ha_pfad": null, "bereich": "haushalt",
   "funktionen": { "home_assistant": true, "styr": true, "vink": false, "web_push": true, "metriken": false, "oidc": false } }
 ```

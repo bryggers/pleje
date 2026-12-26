@@ -4,7 +4,7 @@ Drei Wege. Alle bringen ihre Datenbank mit.
 
 | Weg | Wann |
 |---|---|
-| [App in Home Assistant](https://github.com/bryggers/pleje-homeassistant) | Home Assistant OS oder Supervised. Am wenigsten zu tun, und Zählerstände, Batterien und Wetter sind sofort da |
+| [App in Home Assistant](https://github.com/bryggers/pleje-homeassistant) | Home Assistant OS oder Supervised. Am wenigsten zu tun, und Zählerstände, Kalender, Batterien und Wetter sind sofort da |
 | Docker Compose | eigener Server oder NAS, amd64 oder arm64 |
 | Docker mit Tailscale | HTTPS ohne offenen Port: [docker/beispiele/tailscale/](../docker/beispiele/tailscale/LIESMICH.md) |
 

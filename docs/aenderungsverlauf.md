@@ -2,6 +2,10 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-26: **0.3.0.** Alles seit 0.2.1 als Fassung, als Abbild und als App für Home Assistant:
+  Aussehen und Bedienung wie bei einer App von iOS 27, Aufgaben nach einem Kalender, VoiceOver, Pleje
+  ohne Netz und der ganze Verlauf. Einzustellen ist nichts, und eine Migration gibt es nicht. Zurück
+  auf 0.2.1 geht, nur haben Aufgaben nach einem Kalender dort „kein Wert“ und lassen sich nicht ändern.
 - 2026-12-26: **Nach einem Kalender: Keine Abholung fällt still aus.**
   - Hakte jemand ab, was auf einem anderen Gerät schon abgehakt war, galt das für die nächste Abholung,
     und an die erinnerte dann niemand. Jetzt gilt ein Haken für den Termin, der dastand, und aus Home
