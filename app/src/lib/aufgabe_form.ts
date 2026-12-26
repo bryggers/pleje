@@ -6,7 +6,7 @@ import { SOMMER_BIS, ist_tag, plus, type Einheit } from './faellig.ts';
 
 export const EINHEITEN: Einheit[] = ['tage', 'wochen', 'monate', 'jahre'];
 
-export const ARTEN_WANN = ['intervall', 'saison', 'laeufe', 'zaehler', 'vorlauf'] as const;
+export const ARTEN_WANN = ['intervall', 'saison', 'laeufe', 'zaehler', 'vorlauf', 'kalender'] as const;
 
 export type AufgabeFelder = {
 	art: (typeof ARTEN_WANN)[number];
@@ -110,6 +110,13 @@ export function aufgabe_aus_form(form: FormData, heute: string, bisher: string |
 		if (tage === null) return 'Bitte angeben, wie viele Tage vorher.';
 		return { ...LEER, art, bezugAufgabeId: bezug, vorlaufTage: tage };
 	}
+	if (art === 'kalender') {
+		const entity = lies('entity');
+		if (!/^calendar\.[a-z0-9_]+$/.test(entity)) return 'Bitte einen Kalender wählen.';
+		const tage = ganz(lies('tage'), 0, 365);
+		if (tage === null) return 'Bitte angeben, wie viele Tage vorher.';
+		return { ...LEER, art, entity, vorlaufTage: tage };
+	}
 	return 'Bitte wählen, wann die Aufgabe dran ist.';
 }
 
@@ -122,4 +129,4 @@ export function verschieben_fehler(bis: string, heute: string, wichtig: boolean)
 }
 
 /** Nur wo es einen Termin gibt; Zähler und Läufe kommen aus HA. */
-export const auslassbar = (art: string) => art === 'intervall' || art === 'saison' || art === 'vorlauf';
+export const auslassbar = (art: string) => art === 'intervall' || art === 'saison' || art === 'vorlauf' || art === 'kalender';

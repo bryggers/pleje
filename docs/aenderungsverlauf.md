@@ -2,6 +2,10 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-26: **Aufgaben nach einem Kalender.** „Müll rausbringen“ ist am Tag vor der Abholung dran, und
+  welche Tonne es ist, steht darunter. Die Termine kommen aus einem Kalender in Home Assistant. Verschiebt
+  sich einer, verschiebt sich die Aufgabe mit. Ist er vorbei, wartet sie auf den nächsten, statt überfällig
+  zu werden. Geräte können jetzt auch „Müll“ sein.
 - 2026-12-25: **Der Verlauf reicht bis zum ersten Eintrag zurück.** Bisher hörte er nach 500 Einträgen
   auf, beim Gerät nach 50, ohne es zu sagen. Und die Summen darüber zählten nur, was dastand. Jetzt
   kommen ältere Monate beim Rollen nach, und gezählt wird alles. Der Kalender für Home Assistant

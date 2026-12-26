@@ -12,7 +12,7 @@ import { geaendert } from './ereignisse';
 import { heute, ist_tag, plus } from '#lib/faellig';
 import { ARTEN } from '#lib/arten';
 import { material_finden } from './material';
-import { auslassen_am } from './pflege';
+import { auslassen_am, termin_dafuer } from './pflege';
 import { zaehlerstand_am } from './quelle';
 import { aufgabe_aus_form, auslassbar, verschieben_fehler } from '#lib/aufgabe_form';
 
@@ -186,6 +186,8 @@ export async function auslassen(id: number | null, wer: { benutzer_id: string | 
 	const a = await aufgabe_noetig(id);
 	if (!auslassbar(a.art)) throw new EingabeFehler('Zähler aus Home Assistant lassen sich nur verschieben.', 409);
 	const am = await auslassen_am(a);
+	// Bei einem Kalender zählt der Termin, der ausfällt, nicht der Tag.
+	const termin = await termin_dafuer(a, am);
 	const n = await db.transaction(async (tx) => {
 		// Wie beim Erledigen: Der zweite Tipp wartet auf die Aufgabe und sieht dann den ersten.
 		const [jetzt] = await tx.select({ bis: aufgabe.verschobenBis }).from(aufgabe).where(eq(aufgabe.id, a.id)).for('update');
@@ -199,7 +201,7 @@ export async function auslassen(id: number | null, wer: { benutzer_id: string | 
 		if (schon) return schon;
 		const [neu] = await tx
 			.insert(erledigt)
-			.values({ aufgabeId: a.id, am, quelle: 'uebersprungen', benutzerId: wer.benutzer_id, ueber: wer.ueber ?? null, verschobenBis: jetzt?.bis ?? null })
+			.values({ aufgabeId: a.id, am, quelle: 'uebersprungen', benutzerId: wer.benutzer_id, ueber: wer.ueber ?? null, zaehlerStand: termin?.zaehlerStand ?? null, notiz: termin?.was ?? null, verschobenBis: jetzt?.bis ?? null })
 			.returning({ id: erledigt.id });
 		return neu;
 	});

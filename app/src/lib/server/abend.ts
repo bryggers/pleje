@@ -15,7 +15,8 @@ import { ha, ha_zustaende, type HaZustand } from './ha';
 import { grund } from './log';
 import { aufgaben_mit_stand, type AufgabeMitStand } from './pflege';
 import { push_bereit, verschicken, type Mitteilung } from './push';
-import { abends_offen, aufzaehlen } from './ueberblick';
+import { abends_offen } from './ueberblick';
+import { aufzaehlen } from '#lib/aufzaehlen';
 import { heute } from '#lib/faellig';
 import { stunde_in_berlin } from '#lib/zeit';
 

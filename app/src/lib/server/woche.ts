@@ -11,7 +11,7 @@ import { ha } from './ha';
 import { ohne_ersatz } from './metriken';
 import { aufgaben_mit_stand, batterien_mit_stand, material_mit_stand, type AufgabeMitStand } from './pflege';
 import { verschicken, type Mitteilung } from './push';
-import { aufzaehlen } from './ueberblick';
+import { aufzaehlen } from '#lib/aufzaehlen';
 import { heute } from '#lib/faellig';
 import { geht_zur_neige, type Knapp } from '#lib/material';
 import { stunde_in_berlin } from '#lib/zeit';

@@ -4,6 +4,7 @@
  * (werkzeuge/testdaten.ts).
  */
 import type { Batterie } from './quelle';
+import { heute, plus, type Termin } from '#lib/faellig';
 
 /** Zählerstände je Entity. */
 export const PROBE_ZAEHLER: Record<string, number> = {
@@ -24,6 +25,11 @@ export const PROBE_LAEUFE: Record<string, number> = {
 	'sensor.spuelmaschine_zyklen': 52,
 	'sensor.waschmaschine_zyklen': 12
 };
+
+/** Eine Müllabfuhr: morgen, in vier Tagen und dann jede Woche. */
+export const PROBE_KALENDER = [{ entity: 'calendar.muellabfuhr', name: 'Müllabfuhr' }, { entity: 'calendar.familie', name: 'Familie' }];
+export const probe_termine = (): Termin[] =>
+	([[1, 'Biomüll'], [4, 'Altpapier'], [8, 'Restmüll'], [10, 'Gelbe Säcke'], [15, 'Biomüll'], [22, 'Restmüll und Weihnachtsbäume'], [24, 'Gelbe Säcke'], [32, 'Altpapier']] as const).map(([in_tagen, was]) => ({ tag: plus(heute(), in_tagen, 'tage'), was, bis: '12:00' }));
 
 const vor_tagen = (n: number) => new Date(Date.now() - n * 24 * 3600 * 1000).toISOString().slice(0, 10);
 const still = (tage: number) => new Date(Date.now() - tage * 86400e3).toISOString();

@@ -96,7 +96,7 @@
 	{#if gezeigt.wert}
 		{@const x = gezeigt.wert}
 		<form id="erledigen" onsubmit={sichern} oninput={() => (fehler = null)} novalidate>
-			<p class="blatt-fussnote worum">{fest(x.titel)}&nbsp;· {x.geraet.name}</p>
+			<p class="blatt-fussnote worum">{fest(x.titel)}&nbsp;· {x.art === 'kalender' ? x.faellig.rhythmus : x.geraet.name}</p>
 			{#if hat_anleitung(x.anleitung)}
 				{@const a = x.anleitung}
 				{#if a.schritte}

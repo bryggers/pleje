@@ -35,7 +35,7 @@ export function kalender(aufgaben: Aufgabe[], erledigt: Erledigt[], von: string,
 				raum: a.raum,
 				art: 'faellig',
 				wichtig: a.wichtig,
-				beschreibung: [schlicht(a.faellig.rhythmus), a.notiz].filter(Boolean).join('\n') || null
+				beschreibung: [schlicht(a.termine?.find((t) => t.am === datum || (t.am < heute && datum === heute))?.text ?? a.faellig.rhythmus), a.notiz].filter(Boolean).join('\n') || null
 			}))
 	);
 	const vergangen = erledigt

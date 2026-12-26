@@ -15,10 +15,11 @@ export type Ruf = { method: string; url: string; auth: string | null; body: any 
  * `styr.verbund` entscheidet, was Styr auf `POST /api/v1/verbund` antwortet;
  * ohne ist es eine alte Fassung (404).
  */
-export function welt(o: { states?: Record<string, string>; mehr?: object[]; verlauf?: string | null; styr?: { verbund?: (b: any) => [number, object]; vorrat?: object[]; instanz?: string; liste?: { id: string; name: string }[] }; vink?: { stoerung?: number }; nach_dienst?: (dienst: string, daten: any) => Promise<void> | void } = {}) {
+export function welt(o: { states?: Record<string, string>; /** Termine je Kalender, wie Home Assistant sie schickt. */ kalender?: Record<string, object[]>; mehr?: object[]; verlauf?: string | null; styr?: { verbund?: (b: any) => [number, object]; vorrat?: object[]; instanz?: string; liste?: { id: string; name: string }[] }; vink?: { stoerung?: number }; nach_dienst?: (dienst: string, daten: any) => Promise<void> | void } = {}) {
 	const rufe: Ruf[] = [];
 	const j = (status: number, d: unknown) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } });
 	const states = { ...o.states };
+	const kalender = { ...o.kalender };
 	const styr_keys = new Set([STYR_KEY]);
 	/** Was in Styr offen auf der Einkaufsliste steht. */
 	const liste = o.styr?.liste ?? [];
@@ -39,6 +40,10 @@ export function welt(o: { states?: Record<string, string>; mehr?: object[]; verl
 			if (url.pathname === '/api/config') return j(200, { version: '2026.12.2', location_name: 'Zuhause', components: [], state: ha.state });
 			if (url.pathname === '/api/states') {
 				return j(200, [...Object.entries(states).map(([entity_id, state]) => ({ entity_id, state, attributes: {}, last_changed: '2026-12-01T10:00:00Z' })), ...(o.mehr ?? [])]);
+			}
+			if (url.pathname.startsWith('/api/calendars/')) {
+				const termine = kalender[decodeURIComponent(url.pathname.split('/').at(-1)!)];
+				return termine ? j(200, termine) : j(404, {});
 			}
 			if (url.pathname.startsWith('/api/history/')) return j(200, o.verlauf == null ? [] : [[{ state: o.verlauf }]]);
 			if (method === 'POST') {
@@ -87,5 +92,5 @@ export function welt(o: { states?: Record<string, string>; mehr?: object[]; verl
 		}
 		throw new TypeError('fetch failed');
 	});
-	return { rufe, states, aus, ha, liste };
+	return { rufe, states, kalender, aus, ha, liste };
 }

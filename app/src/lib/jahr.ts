@@ -11,6 +11,8 @@ export type JahrAufgabe = {
 	art: string;
 	geraet: { id: number; name: string; art: string };
 	faellig: Faelligkeit;
+	/** Bei `kalender`: die Tage aus Home Assistant. Hochrechnen geht da nicht. */
+	termine?: { am: string; text: string }[];
 	felder: {
 		intervallWert: number | null;
 		intervallEinheit: string | null;
@@ -55,6 +57,7 @@ export function haeufig(wert: number, einheit: string): boolean {
 export function termine(a: JahrAufgabe, alle: Map<number, JahrAufgabe>, heute: string, bis: string): string[] {
 	const f = a.felder;
 	if (a.art === 'vorlauf') return vorlauf_termine(a, alle, heute, bis);
+	if (a.art === 'kalender') return kalender_tage(a, heute, bis);
 	const naechster = a.faellig.faellig_am;
 	if (!naechster) return [];
 	const erste = naechster < heute ? heute : naechster;
@@ -75,6 +78,13 @@ export function termine(a: JahrAufgabe, alle: Map<number, JahrAufgabe>, heute: s
 		return liste;
 	}
 	return [];
+}
+
+/** Auf später gelegt, gilt bis dahin nur dieser Tag. */
+function kalender_tage(a: JahrAufgabe, heute: string, bis: string): string[] {
+	const verschoben = a.faellig.verschoben ? a.faellig.faellig_am : null;
+	const tage = (a.termine ?? []).map((t) => (t.am < heute ? heute : t.am)).filter((d) => !verschoben || d > verschoben);
+	return [...new Set([...(verschoben ? [verschoben] : []), ...tage])].filter((d) => d <= bis);
 }
 
 function vorlauf_termine(a: JahrAufgabe, alle: Map<number, JahrAufgabe>, heute: string, bis: string): string[] {
@@ -100,10 +110,12 @@ export function jahresplan(aufgaben: JahrAufgabe[], heute: string): Jahresplan {
 
 	for (const a of aufgaben) {
 		const f = a.felder;
-		const wie = f.pvMinKwh != null ? 'bei Sonne' : a.art === 'saison' ? 'im Monat' : a.art === 'vorlauf' ? 'vorher' : a.art === 'intervall' ? 'Abstand' : 'nach Nutzung';
+		const wie = f.pvMinKwh != null ? 'bei Sonne' : a.art === 'saison' ? 'im Monat' : a.art === 'vorlauf' ? 'vorher' : a.art === 'intervall' ? 'Abstand' : a.art === 'kalender' ? 'Kalender' : 'nach Nutzung';
 		const eintrag: Eintrag = { id: a.id, titel: a.titel, geraet: a.geraet, wie };
 		if (a.art === 'zaehler' || a.art === 'laeufe') nutzung.push(eintrag);
 		else if (a.art === 'intervall' && haeufig(f.intervallWert ?? 1, f.intervallEinheit ?? 'monate')) monatlich.push(eintrag);
+		// So oft wie bei `haeufig`: zweimal in neunzig Tagen.
+		else if (a.art === 'kalender' && kalender_tage(a, heute, plus(heute, 90, 'tage')).length > 1) monatlich.push(eintrag);
 		else for (const m of new Set(termine(a, nach_id, heute, bis).map((d) => d.slice(0, 7)))) monate.get(m)?.push(eintrag);
 	}
 	const nach_geraet = (x: Eintrag, y: Eintrag) => x.geraet.name.localeCompare(y.geraet.name, 'de') || x.titel.localeCompare(y.titel, 'de');

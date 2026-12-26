@@ -10,8 +10,8 @@ import { fotos_je_aufgabe } from './anleitung';
 import type { Anleitung } from '#lib/anleitung';
 import { aufgabe, batteriewechsel, benutzer, erledigt, geraet, raum, sprungVerworfen } from './db/schema';
 import type { Aufgabe, Geraet, Raum } from './db/schema';
-import { faelligkeit, heute, noch_offen, plus, tag_des_auslassens, tage_zwischen, vergleichen, type Bezug, type Faelligkeit, type Wettertag } from '#lib/faellig';
-import { aus_heiterem_himmel, batterien, laeufe_seit, pv_heute, wetter_tage, zaehlerstaende, zaehlerstand_am, type Batterie } from './quelle';
+import { faelligkeit, heute, KALENDER_VORLAUF, noch_offen, offene_termine, plus, tag_des_auslassens, tage_zwischen, termin_als_zahl, termin_text, vergleichen, zahl_als_termin, type Bezug, type Faelligkeit, type Termin, type Wettertag } from '#lib/faellig';
+import { aus_heiterem_himmel, batterien, kalender_termine, laeufe_seit, pv_heute, wetter_tage, zaehlerstaende, zaehlerstand_am, type Batterie } from './quelle';
 import { HA_SCHREIBEN } from '$app/env/private';
 import { einstellung_lesen } from './einstellung';
 import { EingabeFehler } from './fehler';
@@ -41,6 +41,8 @@ export type AufgabeMitStand = {
 	ohne_vorhersage: boolean;
 	material: Material | null;
 	anleitung: Anleitung;
+	/** Nur nach Kalender: wann sie nach heutigem Stand dran ist, und wofür: „Biomüll“ und „Biomüll am Mittwoch“. */
+	termine?: { am: string; was: string; text: string }[];
 	felder: {
 		intervallWert: number | null;
 		intervallEinheit: string | null;
@@ -101,6 +103,7 @@ export async function aufgaben_mit_stand(): Promise<AufgabeMitStand[]> {
 	const pv = zeilen.some((z) => z.a.pvMinKwh != null) ? await pv_heute() : null;
 	const vorhersage = zeilen.some((z) => z.a.wetter) ? await wetter_tage() : [];
 	const bezug = await bezuege(zeilen.map((z) => z.a), mit_stand, vorhersage);
+	const kalender = await termine_fuer(zeilen.map((z) => z.a));
 	const mit_zaehler = zeilen.map((z) => z.a).filter((a) => a.art === 'zaehler' && a.entity);
 	const mit_laeufen = zeilen.map((z) => z.a).filter((a) => a.art === 'laeufe' && a.entity);
 	const [zaehler, laeufe] = await Promise.all([
@@ -135,11 +138,12 @@ export async function aufgaben_mit_stand(): Promise<AufgabeMitStand[]> {
 			wichtig: a.wichtig,
 			notiz: a.notiz,
 			letzte: l,
-			faellig: mit_material(a.art, rechnen(a, () => faelligkeit({ ...regel(a, bezug.get(a.id)), pvHeute: pv, vorhersage }, l, messung)), material),
+			faellig: mit_material(a.art, rechnen(a, () => faelligkeit({ ...regel(a, bezug.get(a.id)), ...nach_kalender(a, kalender, mit_stand.get(a.id)), pvHeute: pv, vorhersage }, l, messung)), material),
 			material,
 			pv: a.pvMinKwh != null ? pv : null,
 			ohne_vorhersage: (!!a.wetter && vorhersage.length === 0) || (a.pvMinKwh != null && pv === null),
 			anleitung: { schritte: a.anleitung, teilenummer: a.teilenummer, url: a.materialUrl, fotos: fotos.get(a.id) ?? [] },
+			...(a.art === 'kalender' ? { termine: anstehend(a, kalender, mit_stand.get(a.id)) } : {}),
 			// Für das Blatt „Bearbeiten“.
 			felder: {
 				intervallWert: a.intervallWert,
@@ -149,7 +153,7 @@ export async function aufgaben_mit_stand(): Promise<AufgabeMitStand[]> {
 				monate: a.monate,
 				pvMinKwh: a.pvMinKwh,
 				wetter: a.wetter,
-				schwelle: a.art === 'vorlauf' ? a.vorlaufTage : a.schwelle,
+				schwelle: a.art === 'vorlauf' || a.art === 'kalender' ? a.vorlaufTage : a.schwelle,
 				einheit: a.einheit,
 				entity: a.entity,
 				richtung: a.richtung,
@@ -160,6 +164,26 @@ export async function aufgaben_mit_stand(): Promise<AufgabeMitStand[]> {
 		};
 	});
 	return ergebnis.sort((x, y) => vergleichen(x.faellig, y.faellig) || x.titel.localeCompare(y.titel, 'de'));
+}
+
+/** Die Kalender der Aufgaben, die nach einem gehen. */
+const termine_fuer = (liste: Aufgabe[]) => kalender_termine(liste.filter((a) => a.art === 'kalender' && a.entity).map((a) => a.entity!));
+
+/**
+ * Termine einer Kalender-Aufgabe, und bis zu welchem sie erledigt ist. Beim
+ * Abhaken merkt sich Pleje den Termin (`zaehler_stand`). Ohne ihn, etwa
+ * nachgetragen, gilt es für alles, was an dem Tag schon dran war.
+ */
+function nach_kalender(a: Aufgabe, kalender: Map<string, Termin[]>, l: Letztes | undefined): { termine?: Termin[] | null; gedeckt?: string | null } {
+	if (a.art !== 'kalender') return {};
+	const gedeckt = !l ? null : l.stand !== null ? zahl_als_termin(l.stand) : plus(l.am, a.vorlaufTage ?? KALENDER_VORLAUF, 'tage');
+	return { termine: kalender.get(a.entity ?? '') ?? null, gedeckt };
+}
+
+function anstehend(a: Aufgabe, kalender: Map<string, Termin[]>, l: Letztes | undefined): { am: string; was: string; text: string }[] {
+	const { termine, gedeckt } = nach_kalender(a, kalender, l);
+	const n = a.vorlaufTage ?? KALENDER_VORLAUF;
+	return offene_termine(termine ?? [], n, gedeckt ?? null).map((t) => ({ am: plus(t.tag, -n, 'tage'), was: t.was, text: termin_text(t, heute()) }));
 }
 
 /** Lässt sich eine nicht rechnen (ein Datum, das keins ist), steht sie auf „unbekannt“, statt jede Seite und jeden Alarm mitzureißen. */
@@ -191,7 +215,7 @@ export async function material_mit_stand(aufgaben?: AufgabeMitStand[], nur: (m: 
 /**
  * Für Aufgaben der Art `vorlauf`: die Bezugsaufgabe mit ihrem nächsten
  * Termin und dem Beginn ihres laufenden Durchgangs. Nur Arten mit einem
- * Tag (intervall, saison) liefern einen Termin, deshalb ohne Messwert. Mit
+ * Tag (intervall, saison, kalender) liefern einen Termin, deshalb ohne Messwert. Mit
  * Vorhersage: Zieht der Frost sie vor, muss auch das Kaufen früher sein.
  */
 async function bezuege(liste: Aufgabe[], letzte: Map<number, Letztes>, vorhersage: Wettertag[] = []): Promise<Map<number, Bezug>> {
@@ -204,6 +228,7 @@ async function bezuege(liste: Aufgabe[], letzte: Map<number, Letztes>, vorhersag
 		.innerJoin(geraet, eq(aufgabe.geraetId, geraet.id))
 		.where(and(inArray(aufgabe.id, ids), eq(aufgabe.aktiv, true), eq(geraet.aktiv, true)));
 	const b = new Map(zeilen.map((x) => [x.a.id, x.a]));
+	const kalender = await termine_fuer(zeilen.map((x) => x.a));
 	const m = new Map<number, Bezug>();
 	for (const a of liste) {
 		const z = a.art === 'vorlauf' && a.bezugAufgabeId ? b.get(a.bezugAufgabeId) : undefined;
@@ -211,7 +236,7 @@ async function bezuege(liste: Aufgabe[], letzte: Map<number, Letztes>, vorhersag
 		const l = letzte.get(z.id);
 		// Ausgelassen steht oft unter einem späteren Tag. Der nächste Durchgang beginnt trotzdem an dem, an dem es jemand ausließ.
 		const seit = l ? [l.am, heute(l.eingetragen)].sort()[0] : (z.startAm ?? heute(z.angelegtAm));
-		m.set(a.id, { titel: z.titel, faellig_am: rechnen(z, () => faelligkeit({ ...regel(z), vorhersage }, l?.am ?? null)).faellig_am, seit });
+		m.set(a.id, { titel: z.titel, faellig_am: rechnen(z, () => faelligkeit({ ...regel(z), ...nach_kalender(z, kalender, l), vorhersage }, l?.am ?? null)).faellig_am, seit });
 	}
 	return m;
 }
@@ -309,6 +334,18 @@ async function stand_beim_erledigen(a: Aufgabe, am: string): Promise<number | nu
 	return l && l.stand !== null && (!a.letzterWertAm || l.eingetragen > a.letzterWertAm) ? l.stand : a.letzterWert;
 }
 
+/**
+ * Bei einer Kalender-Aufgabe der Termin, für den jemand sie erledigt oder
+ * auslässt: der, der gerade dasteht. Was es war, kommt in die Notiz, denn
+ * Vergangenes steht nicht mehr im Kalender. Nachgetragen weiß es deshalb niemand.
+ */
+export async function termin_dafuer(a: Aufgabe, am: string): Promise<{ zaehlerStand: number; was: string } | null> {
+	if (a.art !== 'kalender' || am !== heute()) return null;
+	const { termine, gedeckt } = nach_kalender(a, await termine_fuer([a]), (await letzte_mit_stand()).get(a.id));
+	const [dran] = offene_termine(termine ?? [], a.vorlaufTage ?? KALENDER_VORLAUF, gedeckt ?? null);
+	return dran ? { zaehlerStand: termin_als_zahl(dran.tag), was: dran.was } : null;
+}
+
 /** Zweimal getippt oder zwei zugleich: So kurz hintereinander am selben Tag ist es dasselbe Mal. */
 const DOPPELT = sql`now() - interval '2 minutes'`;
 
@@ -331,7 +368,8 @@ export async function erledigen(f: {
 		.where(and(eq(aufgabe.id, f.aufgabe_id), eq(aufgabe.aktiv, true), eq(geraet.aktiv, true)));
 	if (!z) return null;
 	const a = z.a;
-	const zaehlerStand = await stand_beim_erledigen(a, f.am);
+	const termin = await termin_dafuer(a, f.am);
+	const zaehlerStand = termin?.zaehlerStand ?? (await stand_beim_erledigen(a, f.am));
 	const { neu, schon, gebucht } = await db.transaction(async (tx) => {
 		// Sperrt die Aufgabe: Der zweite Tipp wartet hier und sieht dann den ersten. Auch „Später“ erst jetzt lesen, sonst merkten es sich beide.
 		const [jetzt] = await tx.select({ bis: aufgabe.verschobenBis }).from(aufgabe).where(eq(aufgabe.id, a.id)).for('update');
@@ -361,7 +399,7 @@ export async function erledigen(f: {
 			.values({
 				aufgabeId: a.id,
 				am: f.am,
-				notiz: f.notiz,
+				notiz: [termin?.was, f.notiz].filter(Boolean).join('. ') || null,
 				kostenCent: f.kosten_cent,
 				quelle: 'hand',
 				benutzerId: f.benutzer_id,
@@ -378,7 +416,7 @@ export async function erledigen(f: {
 	const bezug = (await bezuege([a], alle_letzten)).get(a.id) ?? null;
 	// Gleich nach dem Erledigen stehen Läufe wieder bei null, Zähler bleiben,
 	// bis HA den neuen Stand meldet (Phase 2).
-	const naechste = faelligkeit(regel({ ...a, verschobenBis: null }, bezug), letzte, a.art === 'laeufe' ? 0 : null);
+	const naechste = faelligkeit({ ...regel({ ...a, verschobenBis: null }, bezug), ...nach_kalender(a, await termine_fuer([a]), alle_letzten.get(a.id)) }, letzte, a.art === 'laeufe' ? 0 : null);
 	if (schon) {
 		geaendert('pflege');
 		return { id: neu.id, titel: a.titel, naechste, material: null };

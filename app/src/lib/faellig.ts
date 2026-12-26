@@ -2,7 +2,7 @@
  * Wann ist eine Aufgabe fällig? Reine Funktionen ohne Datenbank, damit
  * sie sich testen lassen (tests/faellig.test.ts).
  *
- * Fünf Arten:
+ * Sechs Arten:
  *
  * - `intervall`: alle N Tage, Wochen, Monate oder Jahre, gerechnet ab dem
  *   letzten Erledigen, nicht ab dem Plan. Sonst stauen sich verspätete
@@ -19,11 +19,15 @@
  * - `vorlauf`: N Tage vor einer anderen Aufgabe (Ersatzfilter kaufen vor
  *   dem Filtertausch). Einmal erledigt, gilt sie bis zum nächsten Erledigen
  *   der anderen; dann wird sie für deren nächsten Termin wieder fällig.
+ * - `kalender`: N Tage vor dem nächsten Termin eines Kalenders aus HA
+ *   (Müll hinausbringen am Tag vor der Abholung). Einmal erledigt, gilt sie
+ *   bis zum nächsten Termin. Verschiebt sich einer, verschiebt sie sich mit;
+ *   ist er vorbei, ist sie es auch.
  *
  * Alle Tage sind Kalendertage in Berlin als `JJJJ-MM-TT`.
  */
 
-export type Art = 'intervall' | 'saison' | 'zaehler' | 'laeufe' | 'vorlauf';
+export type Art = 'intervall' | 'saison' | 'zaehler' | 'laeufe' | 'vorlauf' | 'kalender';
 export type Einheit = 'tage' | 'wochen' | 'monate' | 'jahre';
 
 /** Wie dringend: bestimmt die Gruppe auf „Fällig“ und die Farbe rechts. */
@@ -50,8 +54,12 @@ export type AufgabeRegel = {
 	/** saison: Wetterregel und die Tagesvorhersage aus HA (leer = unbekannt). */
 	wetter?: string | null;
 	vorhersage?: Wettertag[];
-	/** vorlauf: so viele Tage vor der Bezugsaufgabe. */
+	/** vorlauf und kalender: so viele Tage vor der Bezugsaufgabe oder dem Termin. */
 	vorlaufTage?: number | null;
+	/** kalender: die Termine ab heute, `[]` = keine; leer = unbekannt. */
+	termine?: Termin[] | null;
+	/** kalender: Termine bis zu diesem Tag sind schon erledigt. */
+	gedeckt?: string | null;
 	/** vorlauf: die Bezugsaufgabe, ihre Fälligkeit und seit wann ihr Durchgang läuft. */
 	bezug?: Bezug | null;
 	/** „Später“: bis zu diesem Tag ruht die Aufgabe. */
@@ -68,11 +76,17 @@ export type Bezug = {
 	seit: string;
 };
 
+/** Ein Tag im Kalender mit allem, was dort steht („Restmüll und Weihnachtsbäume“). `bis`: Ab dieser Uhrzeit ist er vorbei. */
+export type Termin = { tag: string; was: string; bis: string };
+
 /** Monate, in denen eine Sonnen-Aufgabe (`pvMinKwh`) drankommen darf. */
 export const SOMMER_BIS = 8;
 
 /** Standard-Vorlauf, wenn an der Aufgabe nichts steht. */
 export const VORLAUF_TAGE = 14;
+
+/** Derselbe für Termine aus einem Kalender. */
+export const KALENDER_VORLAUF = 1;
 
 /** Bis zu diesem Abstand stünde eine Aufgabe immer unter „Diese Woche“, auch frisch erledigt. */
 const KURZ_TAGE = 7;
@@ -89,7 +103,7 @@ export type Faelligkeit = {
 	rhythmus: string;
 	/** Fußnote im Erledigen-Blatt, wo „Danach wieder …, gerechnet ab diesem Tag“ nicht passt. */
 	danach?: string;
-	/** Alle sieben Tage oder öfter dran, etwa täglich. */
+	/** Zählt erst am Tag selbst: alle sieben Tage oder öfter dran, etwa täglich, oder nach einem Kalender. */
 	kurz?: true;
 	/** Vor dem Frost vorgezogen: erste Frostnacht und ihr Tiefstwert. */
 	frost?: { ab: string; min: number };
@@ -112,6 +126,11 @@ export function heute(jetzt = new Date()): string {
 	const t = Object.fromEntries(TEILE.formatToParts(jetzt).map((x) => [x.type, x.value]));
 	return `${t.year}-${t.month}-${t.day}`;
 }
+
+const UHR = new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+/** Uhrzeit in Berlin als `HH:MM`. */
+export const uhr = (d: Date): string => UHR.format(d);
 
 /** Letzte Sekunde eines Kalendertags in Berlin, auch über die Zeitumstellung. */
 export function tagesende(d: string): Date {
@@ -248,6 +267,28 @@ export function stand_nach_tagen(t: number): Stand {
 	if (t <= 7) return 'woche';
 	if (t <= 30) return 'bald';
 	return 'spaeter';
+}
+
+/**
+ * Termine, für die noch etwas zu tun ist, der nächste zuerst. Ist einer vorbei,
+ * holt es niemand nach: Nachmittags ist der Müll schon weg. Was am Tag des
+ * Termins selbst dran ist (`vorlauf` 0), hat dafür den ganzen Tag.
+ */
+export function offene_termine(termine: Termin[], vorlauf: number, gedeckt: string | null, jetzt = new Date()): Termin[] {
+	const h = heute(jetzt);
+	return termine
+		.filter((t) => t.tag > h || (t.tag === h && (vorlauf === 0 || uhr(jetzt) < t.bis)))
+		.filter((t) => gedeckt === null || t.tag > gedeckt)
+		.sort((a, b) => (a.tag < b.tag ? -1 : 1));
+}
+
+/** Der Termin, für den jemand etwas erledigt hat, als Zahl für `erledigt.zaehler_stand`: Tage seit 1970. */
+export const termin_als_zahl = (d: string) => tage_zwischen('1970-01-01', d);
+export const zahl_als_termin = (n: number) => plus('1970-01-01', n, 'tage');
+
+/** „Biomüll am Mittwoch“, weiter weg „Altpapier am 29. Januar“. */
+export function termin_text(t: Termin, h: string): string {
+	return `${t.was} am\u00a0${tage_zwischen(h, t.tag) < 7 ? WOCHENTAGE_LANG[tag(t.tag).getUTCDay()] : datum_lesbar(t.tag, h)}`;
 }
 
 /** Zahlen ohne überflüssige Nachkommastellen, deutsch. */
@@ -450,6 +491,20 @@ function nach_regel(
 		return { stand: stand_nach_tagen(t), faellig_am, tage: t, rechts: rechts_nach_tagen(t, faellig_am, h), rhythmus, danach };
 	}
 
+	if (a.art === 'kalender') {
+		const n = a.vorlaufTage ?? KALENDER_VORLAUF;
+		const rhythmus = n === 0 ? 'am Termin' : `${n}\u00a0${n === 1 ? 'Tag' : 'Tage'} vor dem Termin`;
+		const danach = 'Danach wieder zum nächsten Termin im Kalender.';
+		if (!a.termine) return { ...unbekannt(rhythmus), danach };
+		const [naechster] = offene_termine(a.termine, n, a.gedeckt ?? null, jetzt);
+		if (!naechster) return { stand: 'spaeter', faellig_am: null, tage: null, rechts: 'kein Termin', rhythmus, danach };
+		const faellig_am = plus(naechster.tag, -n, 'tage');
+		const t = tage_zwischen(h, faellig_am);
+		// Wie Wöchentliches erst am Tag selbst, sonst stünde der Müll immer unter „Diese Woche“.
+		const stand = t > 0 && t <= KURZ_TAGE ? 'bald' : stand_nach_tagen(t);
+		return { stand, faellig_am, tage: t, rechts: rechts_nach_tagen(t, faellig_am, h), rhythmus: termin_text(naechster, h), danach, kurz: true };
+	}
+
 	return unbekannt('unbekannte Art');
 }
 
@@ -483,7 +538,7 @@ function unbekannt(rhythmus: string): Faelligkeit {
 	return { stand: 'unbekannt', faellig_am: null, tage: null, rechts: 'kein Wert', rhythmus };
 }
 
-/** Tägliches und Wöchentliches, das heute oder schon länger dran ist und noch niemand abgehakt hat. */
+/** Tägliches, Wöchentliches und was am Kalender hängt: heute oder schon länger dran, und noch niemand hat es abgehakt. */
 export const noch_offen = (f: Faelligkeit) => !!f.kurz && (f.stand === 'woche' || f.stand === 'ueberfaellig');
 
 /** Reihenfolge der Stände: dringend zuerst. */

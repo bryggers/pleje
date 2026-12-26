@@ -43,6 +43,7 @@ export const ARTEN: Record<string, Art> = {
 	wasserhahn: { name: 'Wasserhahn', symbol: 'art-wasserhahn', farbe: '#5f7391' },
 	pumpe: { name: 'Pumpe', symbol: 'art-pumpe', farbe: '#2f6fc0' },
 	bewaesserung: { name: 'Bewässerung', symbol: 'art-bewaesserung', farbe: '#4f7f2f' },
+	muell: { name: 'Müll', symbol: 'art-muell', farbe: '#5c6b52' },
 	sonstiges: { name: 'Sonstiges', symbol: 'art-werkzeug', farbe: '#8e8e93' }
 };
 

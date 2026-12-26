@@ -7,6 +7,7 @@
  *   geht. `keine`, wenn es nichts gibt.
  * - für den Abend, was an Täglichem und Wöchentlichem noch offen ist.
  */
+import { aufzaehlen } from '#lib/aufzaehlen';
 import { ist_taeglich, noch_offen } from '#lib/faellig';
 import { geht_zur_neige, type Knapp } from '#lib/material';
 import type { AufgabeMitStand } from './pflege';
@@ -17,11 +18,9 @@ export function morgenzeile(aufgaben: AufgabeMitStand[], material: Knapp[] = [])
 	return !zeile ? 'keine' : zeile.length > 250 ? `${zeile.slice(0, 249)}…` : zeile;
 }
 
-export const aufzaehlen = (w: string[]) => (w.length < 2 ? (w[0] ?? '') : `${w.slice(0, -1).join(', ')} und ${w.at(-1)}`);
-
-/** „Entkalken (Kaffeemaschine)“, aber „Blumen gießen“, wenn das Gerät schon im Titel steckt. */
+/** „Entkalken (Kaffeemaschine)“, aber „Blumen gießen“, wenn das Gerät schon im Titel steckt. Nach Kalender steht da, wofür: „Müll rausbringen (Biomüll)“. */
 const benannt = (a: AufgabeMitStand) =>
-	a.titel.toLocaleLowerCase('de').includes(a.geraet.name.toLocaleLowerCase('de')) ? a.titel : `${a.titel} (${a.geraet.name})`;
+	a.termine?.length ? `${a.titel} (${a.termine[0].was})` : a.titel.toLocaleLowerCase('de').includes(a.geraet.name.toLocaleLowerCase('de')) ? a.titel : `${a.titel} (${a.geraet.name})`;
 
 /** Wöchentliches an seinem Tag. Tägliches nicht: Eine Zeile, die jeden Morgen dasteht, liest niemand. */
 function heute_dran(aufgaben: AufgabeMitStand[]): string {

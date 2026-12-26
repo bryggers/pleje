@@ -1,6 +1,6 @@
 /**
- * Woher Pleje Zählerstände, Läufe und Batterien bekommt. Die Seiten
- * kennen nur diese drei Funktionen; ohne Quelle liefern sie „unbekannt“
+ * Woher Pleje Zählerstände, Läufe, Termine und Batterien bekommt. Die Seiten
+ * kennen nur diese Funktionen; ohne Quelle liefern sie „unbekannt“
  * statt eines Fehlers, und die Aufgaben stehen dann mit „kein Wert“ da.
  *
  * Schreibweise im Feld `entity` einer Aufgabe:
@@ -24,13 +24,13 @@
  * Mit `PROBEDATEN=1` kommt alles aus lib/server/probedaten.ts.
  */
 import { PROBEDATEN } from '$app/env/private';
-import { PROBE_BATTERIEN, PROBE_LAEUFE, PROBE_ZAEHLER } from './probedaten';
-import { ha, ha_batterien, ha_stand_am, ha_vorhersage, ha_wetter_entity, ha_zahlen } from './ha';
+import { PROBE_BATTERIEN, PROBE_LAEUFE, PROBE_ZAEHLER, probe_termine } from './probedaten';
+import { ha, ha_batterien, ha_stand_am, ha_termine, ha_vorhersage, ha_wetter_entity, ha_zahlen, ha_zustaende, termine_ordnen } from './ha';
 import { gemerkt } from './abruf';
 import { FEHLT_NOCH_MS, gemerkte_staende, staende_merken } from './batterie_stand';
 import { stumme_geraete, vm_bereit, vm_wert, zaehler_am } from './vm';
 import { einstellung_lesen } from './einstellung';
-import { heute, plus, tage_zwischen, type Wettertag } from '#lib/faellig';
+import { heute, plus, tage_zwischen, type Termin, type Wettertag } from '#lib/faellig';
 import { grund } from './log';
 
 export type Batterie = {
@@ -198,6 +198,36 @@ export async function wetter_tage(): Promise<Wettertag[]> {
 			),
 		[]
 	);
+}
+
+/** Was zuletzt in einem Kalender stand. Antwortet er kurz nicht, gilt es weiter, wie bei den Zählern. */
+const zuletzt_im_kalender = new Map<string, { am: number; termine: Termin[] }>();
+/** Für Tests. */
+export const kalender_vergessen = () => zuletzt_im_kalender.clear();
+
+/** Termine je Kalender, alle halbe Stunde neu. Fehlt einer, weiß Pleje ihn gerade nicht. */
+export async function kalender_termine(entities: string[]): Promise<Map<string, Termin[]>> {
+	const gesucht = [...new Set(entities)];
+	if (!gesucht.length) return new Map();
+	if (PROBEDATEN) return new Map(gesucht.map((e) => [e, probe_termine()]));
+	if (!(await ha.bereit())) return new Map();
+	const m = new Map<string, Termin[]>();
+	await Promise.all(
+		gesucht.map(async (e) => {
+			const termine = await fehlerfrei(`Kalender ${e}`, () => gemerkt(`ha:termine:${e}`, async () => termine_ordnen(await ha_termine(e)), 30 * 60_000), null);
+			if (termine) {
+				zuletzt_im_kalender.set(e, { am: Date.now(), termine });
+				m.set(e, termine);
+				return;
+			}
+			const alt = zuletzt_im_kalender.get(e);
+			if (!alt || Date.now() - alt.am >= WERT_GILT_TAGE * 86_400_000) return;
+			// Gibt es ihn in Home Assistant gar nicht mehr, muss jemand etwas ändern.
+			const zustaende = await fehlerfrei('HA', ha_zustaende, null);
+			if (!zustaende || zustaende.has(e)) m.set(e, alt.termine);
+		})
+	);
+	return m;
 }
 
 /** Kalendertag in Berlin: Battery Notes speichert UTC, ein Wechsel um 0:30 gehört zum neuen Tag. */

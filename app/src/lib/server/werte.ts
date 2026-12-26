@@ -3,8 +3,8 @@
  * Zähler, Restlaufzeiten, Prozente. Gesucht wird über Name und Entity-ID.
  */
 import { PROBEDATEN } from '$app/env/private';
-import { ha, ha_zustaende, type HaZustand } from './ha';
-import { PROBE_ZAEHLER } from './probedaten';
+import { ha, ha_kalender, ha_zustaende, type HaZustand } from './ha';
+import { PROBE_KALENDER, PROBE_ZAEHLER } from './probedaten';
 
 export type Wert = { entity: string; name: string; stand: number; einheit: string | null };
 
@@ -41,4 +41,11 @@ export async function werte_suchen(suche: string): Promise<{ verbunden: boolean;
 	}
 	if (!(await ha.bereit())) return { verbunden: false, werte: [] };
 	return { verbunden: true, werte: werte_filtern((await ha_zustaende()).values(), suche) };
+}
+
+/** Kalender, nach denen sich eine Aufgabe richten kann. */
+export async function kalender_waehlen(): Promise<{ verbunden: boolean; kalender: { entity: string; name: string }[] }> {
+	if (PROBEDATEN) return { verbunden: true, kalender: PROBE_KALENDER };
+	if (!(await ha.bereit())) return { verbunden: false, kalender: [] };
+	return { verbunden: true, kalender: await ha_kalender() };
 }

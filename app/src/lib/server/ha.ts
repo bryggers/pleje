@@ -10,8 +10,9 @@
 import { HA_APP_SLUG, HA_TOKEN, HA_URL } from '$app/env/private';
 import { gemerkt, json_holen } from './abruf';
 import { kopf, verbindung } from './zugang';
+import { aufzaehlen } from '#lib/aufzaehlen';
 import { ha_deuten } from '#lib/zugang';
-import { tagesende } from '#lib/faellig';
+import { heute, ist_tag, tagesende, uhr, type Termin } from '#lib/faellig';
 
 export const ha = verbindung({
 	dienst: 'ha',
@@ -70,6 +71,43 @@ export async function ha_vorhersage(entity: string | null) {
 export async function ha_wetter_entity(): Promise<string | null> {
 	const alle = [...(await ha_zustaende()).keys()].filter((e) => e.startsWith('weather.')).sort();
 	return alle.find((e) => /home|zuhause/.test(e)) ?? alle[0] ?? null;
+}
+
+export type HaTermin = { summary?: string | null; start?: { date?: string; dateTime?: string } };
+
+/** Termine eines Kalenders von gestern an für gut ein Jahr. */
+export async function ha_termine(entity: string): Promise<HaTermin[]> {
+	const z = await ha.noetig();
+	const tag_ms = 86_400_000;
+	const p = new URLSearchParams({ start: new Date(Date.now() - tag_ms).toISOString(), end: new Date(Date.now() + 370 * tag_ms).toISOString() });
+	return json_holen<HaTermin[]>(`${z.url}/api/calendars/${encodeURIComponent(entity)}?${p}`, { headers: kopf(z) });
+}
+
+/** Ein ganzer Tag gilt ab mittags als vorbei: Was vormittags abgeholt wird, steht nachmittags nicht mehr da. */
+const GANZTAGS_BIS = '12:00';
+
+/** Je Tag einer, mit allem, was dort steht. Rein, getestet. */
+export function termine_ordnen(roh: HaTermin[]): Termin[] {
+	const tage = new Map<string, { was: string[]; bis: string }>();
+	for (const r of roh) {
+		const beginn = r.start?.dateTime ? new Date(r.start.dateTime) : null;
+		const tag = r.start?.date ?? (beginn && !Number.isNaN(beginn.getTime()) ? heute(beginn) : null);
+		if (!ist_tag(tag)) continue;
+		const bis = beginn ? uhr(beginn) : GANZTAGS_BIS;
+		// Mancher Kalender schreibt „Weihnachts&shy;bäume“.
+		const was = (r.summary ?? '').replace(/&shy;|\u00ad/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Termin';
+		const da = tage.get(tag) ?? { was: [], bis };
+		tage.set(tag, { was: da.was.includes(was) ? da.was : [...da.was, was], bis: da.bis > bis ? da.bis : bis });
+	}
+	return [...tage].map(([tag, t]) => ({ tag, was: aufzaehlen(t.was), bis: t.bis })).sort((a, b) => (a.tag < b.tag ? -1 : 1));
+}
+
+/** Kalender zum Auswählen, nach Namen. */
+export async function ha_kalender(): Promise<{ entity: string; name: string }[]> {
+	return [...(await ha_zustaende()).values()]
+		.filter((z) => z.entity_id.startsWith('calendar.'))
+		.map((z) => ({ entity: z.entity_id, name: text(z.attributes.friendly_name) ?? z.entity_id }))
+		.sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
 /** Nur erlaubte Zeichen in Entity-IDs. */

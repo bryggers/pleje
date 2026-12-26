@@ -63,6 +63,8 @@ Token einsetzen, **Verbinden**.
 
 ### Was Pleje daraus macht
 
+- **Kalender:** Eine Aufgabe „nach einem Kalender“ ist so viele Tage vor jedem Termin dran, wie du
+  einstellst. So steht „Müll rausbringen“ am Tag vor der Abholung da, auch wenn die sich verschiebt.
 - **Zähler und Stände:** Beim Anlegen einer Aufgabe „nach Läufen oder Stunden“
   oder „bei einem bestimmten Stand“ sucht das Blatt in allen Zahlen aus Home
   Assistant.

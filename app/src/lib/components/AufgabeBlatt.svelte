@@ -1,12 +1,14 @@
 <script lang="ts">
 	/**
-	 * Neue Aufgabe oder bestehende ändern. Fünf Rhythmen: Abstand, Monate,
+	 * Neue Aufgabe oder bestehende ändern. Sechs Rhythmen: Abstand, Monate,
 	 * Läufe und Stand eines Werts aus Home Assistant, vor einer anderen
-	 * Aufgabe. Geprüft wird in lib/aufgabe_form.ts.
+	 * Aufgabe, vor den Terminen eines Kalenders. Geprüft wird in
+	 * lib/aufgabe_form.ts.
 	 */
 	import { laden } from '#lib/nachlesen';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import Formblatt from './Formblatt.svelte';
+	import KalenderWahl from './KalenderWahl.svelte';
 	import Schalter from './Schalter.svelte';
 	import WertSuche from './WertSuche.svelte';
 	import { aktion } from '#lib/aktion';
@@ -71,6 +73,8 @@
 	let richtung = $state('ab');
 	let bezug = $state('');
 	let tage = $state('14');
+	let kalender = $state('');
+	let vorher = $state('1');
 	let wichtig = $state(false);
 	let notiz = $state('');
 	let material = $state('');
@@ -110,8 +114,10 @@
 			monate = [...(f?.monate ?? [])];
 			wetter = f?.pvMinKwh != null ? 'sonne' : (f?.wetter ?? '');
 			pv = String(f?.pvMinKwh ?? 20);
-			schwelle = f?.schwelle != null && art !== 'vorlauf' ? String(f.schwelle).replace('.', ',') : '';
-			entity = f?.entity ?? '';
+			schwelle = f?.schwelle != null && art !== 'vorlauf' && art !== 'kalender' ? String(f.schwelle).replace('.', ',') : '';
+			entity = art === 'kalender' ? '' : (f?.entity ?? '');
+			kalender = art === 'kalender' ? (f?.entity ?? '') : '';
+			vorher = art === 'kalender' && f?.schwelle != null ? String(f.schwelle) : '1';
 			masseinheit = f?.einheit ?? '';
 			richtung = f?.richtung ?? 'ab';
 			bezug = String(f?.bezugId ?? '');
@@ -159,11 +165,11 @@
 			wetter,
 			pv,
 			schwelle,
-			entity,
+			entity: art === 'kalender' ? kalender : entity,
 			masseinheit,
 			richtung,
 			bezug,
-			tage,
+			tage: art === 'kalender' ? vorher : tage,
 			wichtig: wichtig ? '1' : '',
 			notiz,
 			material,
@@ -204,6 +210,7 @@
 					<option value="laeufe">nach Läufen oder Stunden</option>
 					<option value="zaehler">bei einem bestimmten Stand</option>
 					{#if moeglich.length || art === 'vorlauf'}<option value="vorlauf">vor einer anderen Aufgabe</option>{/if}
+					<option value="kalender">nach einem Kalender</option>
 				</select>
 			</label>
 		</div>
@@ -310,6 +317,18 @@
 					</label>
 				</div>
 				<p class="blatt-fussnote">Zum Beispiel „Filter kaufen“ zwei Wochen vor „Filter tauschen“. Braucht die andere Aufgabe Material, das noch da ist, ruht diese hier.</p>
+			{:else if art === 'kalender'}
+				<div class="blatt-karte">
+					<KalenderWahl bind:entity={kalender} />
+					<label class="blatt-zeile">
+						<span>Tage vorher</span>
+						<input class="blatt-feld" type="text" inputmode="numeric" bind:value={vorher} maxlength="5" autocomplete="off" />
+					</label>
+				</div>
+				<p class="blatt-fussnote">
+					Für Termine, die Home Assistant kennt, etwa die Müllabfuhr. Verschiebt sich einer, verschiebt sich die Aufgabe mit. Ist er vorbei,
+					wartet sie auf den nächsten.
+				</p>
 			{:else}
 				<div class="blatt-karte raster monate">
 					{#each MONATE as m, i (m)}

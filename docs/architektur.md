@@ -48,6 +48,7 @@ Start.
 | `zaehler` | `entity`, `schwelle`, `richtung`, `vorwarnung`, `einheit` | Wert gegen Schwelle: `ab` = Countdown, `auf` = Verschleiß |
 | `laeufe` | `entity`, `schwelle`, `einheit` | Läufe oder Stunden seit dem letzten Erledigen |
 | `vorlauf` | `bezugAufgabeId`, `vorlaufTage` | so viele Tage vor dem nächsten Termin einer anderen Aufgabe |
+| `kalender` | `entity`, `vorlaufTage` | so viele Tage vor dem nächsten Termin eines Kalenders aus Home Assistant |
 
 Stände: `ueberfaellig`, `woche` (bis 7 Tage), `bald` (bis 30), `spaeter`,
 `unbekannt` (kein Wert). Die Zahl am Tab und am App-Symbol ist überfällig plus
@@ -85,6 +86,24 @@ Browser zum Jahr 26.
 Einmal erledigt, gilt er bis zu deren nächstem Erledigen. Lässt jemand sie im Voraus
 aus, beginnt der neue Durchgang an diesem Tag, nicht erst im ausgelassenen Monat. Zieht
 der Frost sie vor, ist auch der Vorlauf früher dran. Vorläufe hängen nie aneinander.
+
+**Kalender** (`kalender_termine()` in `lib/server/quelle.ts`): Die Termine kommen aus Home Assistant,
+Pleje liest sie alle halbe Stunde und speichert keine. Verschiebt die Gemeinde die Müllabfuhr,
+verschiebt sich die Aufgabe mit.
+
+- **Für welchen Termin sie erledigt ist,** steht als Zahl in `erledigt.zaehler_stand` (Tage seit 1970).
+  Der Tag des Abhakens allein genügt nicht: Mittwoch früh gilt es noch für mittwochs, abends schon für
+  donnerstags. Wer drei Tage vorher abhakt, meint trotzdem diesen Termin. Nachgetragenes gilt für alles,
+  was an dem Tag schon dran war.
+- **Was es war,** kommt beim Abhaken in die Notiz („Biomüll“), denn Vergangenes steht nicht mehr im
+  Kalender. In Mitteilungen steht es statt des Geräts: „Müll rausbringen (Biomüll)“.
+- **Ist der Termin vorbei, ist sie es auch,** ganztägige ab mittags, andere, sobald sie beginnen. Nachmittags
+  bringt niemand mehr den Müll hinaus, und eine Mitteilung am Abend wäre falsch. Ohne Vorlauf hat sie den
+  ganzen Tag.
+- **Sie zählt erst am Tag selbst,** wie Wöchentliches, sonst stünde der Müll immer unter „Diese Woche“.
+  Damit erinnert Pleje auch abends an sie.
+- **Antwortet Home Assistant nicht,** gilt der letzte Stand bis zu zwei Wochen, wie bei den Zählern. Gibt es den
+  Kalender nicht mehr, steht dort „kein Wert“.
 
 ## Zähler und Läufe ohne Zeitreihen (`lib/server/staende.ts`)
 
