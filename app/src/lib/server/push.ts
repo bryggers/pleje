@@ -94,13 +94,13 @@ async function an_geraet(g: PushAnmeldung, m: Fertig, gilt_stunden: number): Pro
 	}
 }
 
-/** An alle Geräte, die diese Art eingeschaltet haben, oder nur an die einer Person. Zurück kommt, wie viele angenommen haben. */
-export async function verschicken(art: MitteilungArt, { gilt_stunden = 12, ...m }: Mitteilung, benutzer_id?: string): Promise<{ geraete: number; zugestellt: number }> {
+/** An alle Geräte, die diese Art eingeschaltet haben, oder nur an die einer Person. `alle`: an jedes, das überhaupt etwas bekommt. Zurück kommt, wie viele angenommen haben. */
+export async function verschicken(art: MitteilungArt | 'alle', { gilt_stunden = 12, ...m }: Mitteilung, benutzer_id?: string): Promise<{ geraete: number; zugestellt: number }> {
 	if (!einrichten()) return { geraete: 0, zugestellt: 0 };
 	const geraete = await db
 		.select()
 		.from(pushAnmeldung)
-		.where(and(eq(pushAnmeldung[art], true), benutzer_id === undefined ? undefined : eq(pushAnmeldung.benutzerId, benutzer_id)));
+		.where(and(art === 'alle' ? undefined : eq(pushAnmeldung[art], true), benutzer_id === undefined ? undefined : eq(pushAnmeldung.benutzerId, benutzer_id)));
 	const f = fertig(m);
 	const ergebnisse = await Promise.all(geraete.map((g) => an_geraet(g, f, gilt_stunden)));
 	return { geraete: geraete.length, zugestellt: ergebnisse.filter(Boolean).length };

@@ -306,6 +306,38 @@ Beschrieben in [api.md](api.md). Warum so:
   widerruft damit alles, was die Person ausgestellt hat oder wohin sie es
   geschickt hat.
 
+**Anklopfen (`lib/server/klopfen.ts`)** spart das Kopieren der Schlüssel. Es geht
+ohne Anmeldung, deshalb zählt nur, wer wirklich nebenan wohnt und gerade klopft:
+Pleje rechnet die Adresse des Nachbarn aus der eigenen aus (`lib/nachbar.ts`) und
+fragt dort nach, ob der Schlüssel einer vom Klopfen ist. Ein Fremder kann so weder
+eine Frage auf den Bildschirm bringen noch Pleje eine Adresse seiner Wahl abrufen
+lassen, und wer irgendeinen Schlüssel des Nachbarn hat, auch nicht.
+
+- **Wer auf „Verbinden“ tippt, vertraut der Adresse daneben,** und nur dort klopft
+  es. „Erlauben“ schützt die App, bei der es klopft. Was unter der Nachbaradresse
+  steht, könnte sich auch selbst eintragen. Deshalb tauscht Pleje nur einen ganzen
+  Namen: Aus `pleje-mueller.duckdns.org` wird kein `vink-mueller.duckdns.org`, das
+  könnte sich jeder holen. `vink.duckdns.org` kann trotzdem jemand Fremdem gehören.
+- **Der Schlüssel vom Klopfen ist ein Einmalschlüssel.** Er hat den Bereich
+  `klopfen` und taugt nur dazu, sich einmal einzutragen, und zwar mit der Adresse,
+  bei der geklopft wurde. Beim „Erlauben“ wird er gegen einen eigenen getauscht, auf
+  demselben Weg wie ein geliehener von Home Assistant. Er endet immer, nach fünf
+  Minuten oder beim Abbrechen.
+- **Geht es nach dem „Erlauben“ schief,** steht hier wieder, was vorher dastand.
+- **Abbrechen gewinnt,** auch wenn drüben im selben Augenblick jemand erlaubt. Klopfen
+  und Abbrechen laufen nacheinander, sonst stünde nach einem Doppeltipp hier eine
+  andere Zahl als drüben.
+- **Eine Absage geht bis zu viermal hinaus,** wenn sie nicht ankommt. Sie trennt nur,
+  was über dieses Klopfen kam: Bis dahin kann längst wieder jemand verbunden haben.
+- **Im Speicher, nicht in der Datenbank,** steht, wer klopft. Nach einem Neustart
+  klopft man noch einmal.
+- **Pleje hält sonst keine Leitung zum Browser offen.** Solange eine App anklopfen
+  könnte, hält jede offene Seite eine (`components/Klopft.svelte`), sonst käme die
+  Frage erst beim nächsten Öffnen. Sind alle verbunden, gibt es sie nicht mehr.
+
+`lib/nachbar.ts`, `lib/server/klopfen.ts`, `lib/server/kurz.ts` und ihre Tests sind in
+Pleje, Styr und Vink gleich. Was hier anders ist, steht in `lib/server/klopfen_hier.ts`.
+
 ## Hinter Home Assistant Ingress (`lib/server/ingress.ts`)
 
 Pleje liegt dann unter einem Pfad, der sich je Sitzung ändert. SvelteKit rechnet

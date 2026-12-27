@@ -17,6 +17,8 @@ import { direkte_origin_lesen } from './ingress';
 import { grund as grund_von } from './log';
 import { styr } from './styr';
 import { alarme_melden, alarme_zuruecknehmen, vink, vink_meldet } from './vink';
+import type { Einlass, Welche } from './klopfen';
+import { kurz_lesen, kurzer_satz } from './kurz';
 import { kopf, type Herkunft, type Werte, type Zugang } from './zugang';
 import { adresse_glatt } from '#lib/zugang';
 
@@ -66,7 +68,34 @@ const trennt = new Map<Partner, Promise<unknown>>();
  * Schlüssel. Klappt es nicht, bleibt die Verbindung in der einen Richtung
  * bestehen: Vorrat lesen und Alarme melden gehen auch so.
  */
-export const anmelden_bei = (app: Partner, o: { vorschlag?: string | null } = {}): Promise<Meldung> => der_reihe_nach(app, () => anmelden(app, o.vorschlag));
+export const anmelden_bei = (app: Partner, o: { vorschlag?: string | null } = {}): Promise<Meldung> => der_reihe_nach(app, () => anmelden(app, eigene_adressen(o.vorschlag)));
+
+/**
+ * Hier hat jemand „Erlauben“ getippt (klopfen.ts). Der Schlüssel vom Klopfen taugt nur zum Verbinden, also ist es wie mit einem
+ * geliehenen: Pleje meldet sich damit an und bekommt dafür einen eigenen. Geht das nicht, steht danach wieder da, was vorher dastand.
+ *
+ * Kam die andere App inzwischen auf einem anderen Weg herein, geht es mit dem weiter: Beide tippten zugleich, oder Home Assistant hat
+ * vermittelt. Fertig ist es damit nicht immer, vielleicht hält sie gerade den Schlüssel, der hier eben endete.
+ */
+export const einlassen = (app: Partner, { eigene, davor, ...z }: Einlass, von: Herkunft): Promise<Meldung> =>
+	der_reihe_nach(app, async () => {
+		const dienst = DIENSTE[app];
+		const { zeile, frei } = await in_einem_zug(app, async (tx) => {
+			const [zeile, da] = [await dienst.zeile(tx), await dienst.lesen(tx)];
+			const frei = !da || da.schluessel === davor;
+			if (frei) await dienst.sichern({ ...z, gegenseitig: false, geliehen: true }, von, tx);
+			return { zeile, frei };
+		});
+		if (!frei && zeile?.gegenseitig && zeile.url === z.url) return { gegenseitig: true };
+		const m: Meldung = frei ? await anmelden(app, [eigene], true) : { gegenseitig: false, grund: `${dienst.name} wurde inzwischen anders verbunden.` };
+		if (m.gegenseitig) return m;
+		if (frei) await in_einem_zug(app, (tx) => dienst.zurueckstellen(z, zeile, tx));
+		const da = await dienst.lesen();
+		if (da?.url !== z.url || da.schluessel === davor) return m;
+		const n = await anmelden(app, [eigene]);
+		if (!n.gegenseitig) await trennen(app, null, da);
+		return n;
+	});
 
 /** Verbindung und Schlüssel weg, wenn sie das bei gehaltener Sperre noch dürfen. Gibt zurück, was dastand. */
 async function wegnehmen(app: VerbundApp, darf: (tx: Tx) => Promise<boolean>): Promise<Zugang | null> {
@@ -94,9 +123,12 @@ async function absagen(app: Partner, z: Zugang) {
 	await wegnehmen(app, async (tx) => (await dienst.lesen(tx))?.schluessel === da.schluessel);
 }
 
-async function anmelden(app: Partner, vorschlag: string | null | undefined): Promise<Meldung> {
+/**
+ * `adressen`: unter welchen die andere App Pleje erreichen könnte. Die erste, mit der es geht, gilt. `klopft`: Der Schlüssel dorthin endet
+ * gleich (klopfen.ts). Ohne einen eigenen aus der Antwort ist es nichts geworden.
+ */
+async function anmelden(app: Partner, adressen: string[], klopft = false): Promise<Meldung> {
 	const dienst = DIENSTE[app];
-	const adressen = eigene_adressen(vorschlag);
 	// In einem Zug: Widerruft gerade jemand, worüber die Verbindung kam, entsteht kein Schlüssel mehr, oder er endet mit.
 	const { z, vorher, mitgabe } = await in_einem_zug(app, async (tx) => {
 		const [z, vorher] = [await dienst.lesen(tx), await dienst.zeile(tx)];
@@ -119,9 +151,13 @@ async function anmelden(app: Partner, vorschlag: string | null | undefined): Pro
 				redirect: 'manual',
 				signal: AbortSignal.timeout(12_000)
 			});
-			const d = (await r.json().catch(() => null)) as { fehler?: string; schluessel?: string; instanz_id?: string; link?: string | null } | null;
+			const d = (await kurz_lesen(r).catch(() => null)) as { fehler?: string; schluessel?: string; instanz_id?: string; link?: string | null } | null;
 			if (r.ok) {
 				const eigener = geliehen && d?.schluessel ? d.schluessel : null;
+				if (klopft && geliehen && !eigener) {
+					grund = `${dienst.name} antwortet nicht.`;
+					break;
+				}
 				const neu = {
 					url: z.url,
 					schluessel: eigener ?? z.schluessel,
@@ -150,13 +186,13 @@ async function anmelden(app: Partner, vorschlag: string | null | undefined): Pro
 				if (!gilt || !fertig) await dienst.ersetzen(da, { ...(gilt ? jetzt : neu), gegenseitig: fertig });
 				if (fertig) return { gegenseitig: true };
 				// Getrennt und schon wieder verbunden: Die andere App hält einen Schlüssel, den es nicht mehr gibt. Also noch einmal.
-				return anmelden(app, vorschlag);
+				return anmelden(app, adressen, klopft);
 			}
 			if (r.status === 404 || r.status === 405) {
 				grund = `Dieses ${dienst.name} ist dafür zu alt.`;
 				break;
 			}
-			if (d?.fehler) grund = d.fehler;
+			grund = kurzer_satz(d) ?? grund;
 			// 422: Unter dieser Adresse kommt die App nicht heran, die nächste probieren.
 			if (r.status !== 422) break;
 		}
@@ -250,19 +286,24 @@ export async function annehmen(a: Angebot, von: Absender = {}) {
  * getrennt und weiß es schon. Sonst erfährt sie es immer: Ob sie Pleje kennt,
  * ist mitten in einer Anmeldung nicht sicher. Erst hier, dann Bescheid sagen:
  * Fragt sie daraufhin zurück, ist hier nichts mehr zu trennen, und es dreht
- * sich nicht im Kreis.
+ * sich nicht im Kreis. `nur`: Es geht um die Verbindung zu dieser Adresse, mit
+ * `schluessel` um genau diese. Steht inzwischen eine andere da, bleibt sie.
  */
-export function trennen(app: VerbundApp, mit?: Treffer | null): Promise<void> {
-	const lauf = loesen(app, mit);
+export function trennen(app: VerbundApp, mit?: Treffer | null, nur?: Welche): Promise<void> {
+	const lauf = loesen(app, mit, nur);
 	// Wer sich danach neu anmeldet, wartet, bis die andere App davon weiß. Sonst träfe es dort die neue Verbindung.
 	if (ist_partner(app)) for (const m of [reihe, trennt]) m.set(app, Promise.allSettled([m.get(app), lauf]));
 	return lauf;
 }
 
-async function loesen(app: VerbundApp, mit?: Treffer | null) {
+async function loesen(app: VerbundApp, mit?: Treffer | null, nur?: Welche) {
 	const von_dort = mit?.fuer === app;
 	// Ist der Schlüssel schon abgelöst, galt das Trennen der Verbindung davor.
-	const alt = await wegnehmen(app, async (tx) => !von_dort || schluessel_da(mit.id, tx));
+	const alt = await wegnehmen(app, async (tx) => {
+		if (von_dort && !(await schluessel_da(mit.id, tx))) return false;
+		const da = nur && (await DIENSTE[app].lesen(tx));
+		return !nur || (da?.url === nur.url && (!nur.schluessel || da.schluessel === nur.schluessel));
+	});
 	if (!alt) return;
 	console.log(`Pleje: Verbindung zu ${DIENSTE[app].name} getrennt.`);
 	// Hat Vink getrennt, gilt der Schlüssel dort schon nicht mehr.

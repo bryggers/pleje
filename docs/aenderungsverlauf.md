@@ -2,6 +2,10 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-27: **Anklopfen statt Schlüssel kopieren.** Unterscheiden sich die Adressen nur im Namen, findet
+  Pleje Styr und Vink selbst. „Verbinden“ antippen, in der anderen App die Zahl vergleichen und erlauben,
+  fertig. Umgekehrt klopfen Styr und Vink auch bei Pleje an ([Verbinden](verbindungen.md)). Beide brauchen
+  dafür ihre nächste Fassung, bei älteren steht wenigstens die Adresse schon da.
 - 2026-12-27: **Nach einer Änderung steht da, was gilt.**
   - Wer zwei Aufgaben kurz nacheinander abhakte, sah die erste noch einmal aufblitzen. Und ging ein Blatt
     zu, während Pleje nachlud, blieb dahinter der alte Stand stehen, etwa die Zahl an „Fällig“.

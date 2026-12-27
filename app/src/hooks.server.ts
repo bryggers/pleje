@@ -5,7 +5,7 @@ import { SCHEIN_BENUTZER } from '$app/env/private';
 import { SITZUNGS_COOKIE, benutzer_nach_namen, benutzer_uebernehmen, sitzung_pruefen, sitzungs_cookie_setzen } from '#lib/server/auth';
 import { anmeldung_konfig } from '#lib/server/anmeldung_konfig';
 import { abgleich_wenn_faellig, alle_wenn_faellig } from '#lib/server/abgleich';
-import { schluessel_aufloesen } from '#lib/server/api_schluessel';
+import { klopfschluessel_loeschen, schluessel_aufloesen } from '#lib/server/api_schluessel';
 import { erkennen } from '#lib/server/erkennen';
 import { alle_stroeme_schliessen } from '#lib/server/ereignisse';
 import {
@@ -61,6 +61,7 @@ export const init: ServerInit = () => {
 	if (new Intl.DateTimeFormat('de-DE', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 11, 1))) !== 'Dezember') {
 		console.warn('Pleje: Diesem Node fehlen die deutschen Sprachdaten (ICU). Monate und Tage erscheinen auf Englisch.');
 	}
+	void klopfschluessel_loeschen().catch((e) => console.warn('Pleje: Schlüssel vom Anklopfen blieben liegen:', grund(e)));
 	regelmaessig('Erkennen', erkennen, 60 * MINUTE);
 	regelmaessig('Zählerstände lesen', staende_nachziehen, 5 * MINUTE);
 	regelmaessig('Verbrauch abziehen', () => verbrauch_nachziehen(), 5 * MINUTE);
@@ -94,6 +95,8 @@ const offen = [
 	'/einladung',
 	'/passwort',
 	'/gesundheit',
+	// Styr und Vink von nebenan (lib/server/klopfen.ts).
+	'/api/v1/anklopfen',
 	// Prüft seinen eigenen Schlüssel.
 	'/ha/ueberblick',
 	'/manifest.webmanifest',
@@ -140,6 +143,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (bearer) {
 		const s = await schluessel_aufloesen(bearer[1], { probe: pfad === '/api/v1/info' });
 		if (!s) return json({ fehler: 'Dieser Schlüssel gilt nicht (mehr).' }, { status: 401 });
+		if (s.bereich === 'klopfen' && !['GET /api/v1/info', 'POST /api/v1/verbund', `DELETE /api/v1/verbund/${s.fuer}`].includes(`${event.request.method} ${pfad}`)) {
+			return json({ fehler: 'Dieser Schlüssel taugt nur zum Verbinden.' }, { status: 403 });
+		}
 		if (s.bereich === 'lesen' && event.request.method !== 'GET' && event.request.method !== 'HEAD') {
 			return json({ fehler: 'Dieser Schlüssel darf nur lesen.' }, { status: 403 });
 		}

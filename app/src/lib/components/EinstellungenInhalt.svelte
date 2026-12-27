@@ -11,7 +11,9 @@
 	import { ansagen } from '#lib/ansage';
 	import { am_netz, keine_verbindung } from '#lib/netz';
 	import { page } from '$app/state';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import Aktionsblatt from './Aktionsblatt.svelte';
+	import Anklopfen from './Anklopfen.svelte';
 	import Plakette from './Plakette.svelte';
 	import Schalter from './Schalter.svelte';
 	import Symbol from './Symbol.svelte';
@@ -19,6 +21,8 @@
 	import SchluesselBlatt from './SchluesselBlatt.svelte';
 	import PersonenBlatt from './PersonenBlatt.svelte';
 	import PasswortBlatt from './PasswortBlatt.svelte';
+	import type { Partner } from '#lib/klopfen';
+	import { NAMEN } from '#lib/nachbar';
 	import type { Dienst } from '#lib/zugang';
 	import { abmelden, als_app_installiert, anmelden, arten_lesen, probe_senden, vom_konto_abmelden, zustand_lesen, zustand_vermutet } from '#lib/push';
 	import { pfad } from '#lib/pfad';
@@ -99,6 +103,23 @@
 	let personen_offen = $state(false);
 	let passwort_offen = $state(false);
 	const geaendert = async () => (neu_laden ? neu_laden() : true);
+
+	/** Wer unter einer Nachbaradresse antwortet (lib/server/klopfen.ts). Kommt nach: Die Einstellungen warten nicht darauf. */
+	let gefunden = $state<{ app: Partner; url: string; klopfen: boolean }[]>([]);
+	const nebenan = $derived(gefunden.filter((n) => data[n.app].stand === 'aus'));
+	onMount(async () => {
+		const r = await fetch(pfad('/einstellungen/klopfen')).catch(() => null);
+		if (r?.ok) gefunden = (await r.json()).gefunden;
+	});
+	let klopft_an = $state<(typeof gefunden)[number] | null>(null);
+	let welche_offen = $state(false);
+	let vorschlag = $state<string | null>(null);
+	/** Mit Schlüssel, wie bisher: bei einer älteren Fassung oder wenn sie woanders steht. */
+	function von_hand(app: Partner, dort = true) {
+		vorschlag = dort ? (gefunden.find((n) => n.app === app)?.url ?? null) : null;
+		verbindung = app;
+		verbindung_offen = true;
+	}
 	/** Mitteilungen gibt es nur außerhalb von Home Assistant: Dort liefert niemand den Service Worker aus. */
 	const mit_mitteilungen = $derived(!data.im_ingress);
 	let meldet_ab = false;
@@ -169,10 +190,31 @@
 </section>
 {/if}
 
+{#if nebenan.length}
+<section class="gruppe">
+	<h2>Gefunden</h2>
+	<ul class="liste">
+		{#each nebenan as n, i (n.app)}
+			<li class="fund" style:--n={i}>
+				<div class="zeile" {...EIN_SATZ}>
+					<img src={pfad(`/apps/${n.app}.svg`)} alt="" width="40" height="40" />
+					<div class="inhalt">
+						<div class="haupt">{NAMEN[n.app]}</div>
+						<div class="neben">{n.url.replace(/^https?:\/\//, '')}</div>
+					</div>
+				</div>
+				<button class="verbinden" type="button" aria-label="{NAMEN[n.app]} verbinden" onclick={() => (n.klopfen ? (klopft_an = n) : von_hand(n.app))}>Verbinden</button>
+			</li>
+		{/each}
+	</ul>
+	<p class="fuss">Unter den Nachbaradressen gefunden. Verbunden {nebenan.length > 1 ? 'sind sie' : 'ist es'} erst, wenn du es dort erlaubst.</p>
+</section>
+{/if}
+
 {#snippet zeile(dienst: Dienst, name: string)}
 	{@const v = data[dienst]}
 	<li>
-		<button class="zeile" type="button" onclick={() => ((verbindung = dienst), (verbindung_offen = true))}>
+		<button class="zeile" type="button" onclick={() => ((vorschlag = null), (verbindung = dienst), (verbindung_offen = true))}>
 			<span class="inhalt">
 				<span class="haupt">{name}</span>
 				{#if v.fest}<span class="neben">Pleje läuft dort als App</span>{:else if v.url}<span class="neben">{v.url.replace(/^https?:\/\//, '')}</span>{/if}
@@ -189,8 +231,17 @@
 	<h2>Verbindungen</h2>
 	<ul class="liste">
 		{@render zeile('ha', 'Home Assistant')}
-		{@render zeile('styr', 'Styr')}
-		{@render zeile('vink', 'Vink')}
+		{#each ['styr', 'vink'] as const as app (app)}
+			{#if !nebenan.some((n) => n.app === app)}{@render zeile(app, NAMEN[app])}{/if}
+		{/each}
+		{#if nebenan.length}
+			<li>
+				<button class="zeile" type="button" onclick={() => (nebenan.length > 1 ? (welche_offen = true) : von_hand(nebenan[0].app, false))}>
+					<span class="haupt">Andere Adresse …</span>
+					<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
+				</button>
+			</li>
+		{/if}
 		<li>
 			<button class="zeile" type="button" onclick={() => (schluessel_offen = true)}>
 				<span class="inhalt"><span class="haupt">Schlüssel</span><span class="neben">für die Integration in Home Assistant und eigene Skripte</span></span>
@@ -243,17 +294,82 @@
 	dienst={verbindung}
 	offen={verbindung_offen}
 	url={data[verbindung].url}
+	{vorschlag}
 	onschliessen={() => (verbindung_offen = false)}
 	gegenseitig={data[verbindung].gegenseitig}
 	meldet={data.vink_melden}
 	fest={data[verbindung].fest}
 	ongeaendert={geaendert}
 />
+<Anklopfen bei={klopft_an} onschliessen={() => (klopft_an = null)} onverbunden={geaendert} onvonhand={von_hand} />
+<Aktionsblatt offen={welche_offen} nachricht="Welche App?" aktionen={nebenan.map((n) => ({ text: NAMEN[n.app], tun: () => ((welche_offen = false), von_hand(n.app, false)) }))} onabbrechen={() => (welche_offen = false)} />
 <SchluesselBlatt offen={schluessel_offen} schluessel={data.schluessel} adresse={data.adresse} onschliessen={() => (schluessel_offen = false)} ongeaendert={geaendert} />
 <PersonenBlatt offen={personen_offen} daten={data} onschliessen={() => (personen_offen = false)} ongeaendert={geaendert} />
 <PasswortBlatt offen={passwort_offen} benutzername={benutzer?.benutzername ?? ''} onschliessen={() => (passwort_offen = false)} />
 
 <style>
+	/* Was gefunden wurde, taucht nacheinander auf. */
+	.fund {
+		position: relative;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		--trenner-links: calc(var(--raum-4) + 40px + var(--raum-3));
+	}
+
+	/* Bleiben Name und Adresse keine 13em, rückt der Knopf darunter. */
+	.fund .zeile {
+		/* Die Trennlinie geht über den Knopf hinweg bis zum Rand. */
+		position: static;
+		--einzug: calc(40px + var(--raum-3));
+		flex: 1 1 min(13em, 100%);
+		flex-wrap: nowrap;
+		min-width: 0;
+		width: auto;
+		padding-block: var(--raum-2);
+	}
+
+	/* Die Adresse steht ganz da, auch ihr Ende, und bricht ohne Trennstrich um: Der sähe aus, als gehörte er dazu. */
+	.fund .neben {
+		white-space: normal;
+		overflow-wrap: anywhere;
+		hyphens: none;
+	}
+
+	.fund img {
+		flex: none;
+		border-radius: 23%;
+	}
+
+	.verbinden {
+		flex: none;
+		min-height: var(--treffflaeche-eng);
+		margin: var(--raum-2) var(--raum-4) var(--raum-2) auto;
+		padding: 7px 16px;
+		border: 0;
+		border-radius: var(--radius-rund);
+		background: var(--akzent-leise);
+		color: var(--akzent);
+		font: inherit;
+		font-size: var(--unterzeile);
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.fund {
+			animation: auftauchen 0.5s cubic-bezier(0.32, 0.72, 0, 1) both;
+			animation-delay: calc(var(--n) * 0.12s);
+		}
+	}
+
+	@keyframes auftauchen {
+		from {
+			opacity: 0;
+			transform: translateY(8px);
+		}
+	}
+
 	.hinweis {
 		padding: var(--raum-3) var(--raum-4);
 	}

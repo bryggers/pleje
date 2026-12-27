@@ -22,12 +22,13 @@
 		dienst,
 		offen,
 		url,
+		vorschlag = null,
 		gegenseitig,
 		meldet,
 		fest,
 		onschliessen,
 		ongeaendert
-	}: { dienst: Dienst; offen: boolean; url: string | null; gegenseitig: boolean; meldet: boolean; fest: boolean; onschliessen: () => void; ongeaendert: () => Promise<unknown> } = $props();
+	}: { dienst: Dienst; offen: boolean; url: string | null; /** Dort antwortet sie, nur verbunden ist sie noch nicht. */ vorschlag?: string | null; gegenseitig: boolean; meldet: boolean; fest: boolean; onschliessen: () => void; ongeaendert: () => Promise<unknown> } = $props();
 
 	const DIENSTE = {
 		ha: { name: 'Home Assistant', schluessel: 'Token', beispiel: 'https://homeassistant.example.net', muster: 'eyJ…', seite: '/profile/security', wo: 'Seite „Sicherheit“' },
@@ -51,7 +52,7 @@
 	let war_offen = false;
 	$effect(() => {
 		if (offen && !war_offen) {
-			adresse = url ?? '';
+			adresse = url ?? vorschlag ?? '';
 			schluessel = '';
 			fehler = null;
 			sicher = false;

@@ -13,7 +13,29 @@ freiwillig: Aufgaben nach Datum laufen immer.
 eigenen Schlüssel aus und meldet sich dort an. Du musst drüben nichts mehr
 eintragen. Trennen wirkt ebenfalls auf beiden Seiten.
 
-## Am einfachsten: über Home Assistant
+## Am einfachsten: anklopfen
+
+Unterscheiden sich die Adressen nur im Namen, etwa `pleje.example.net` und
+`vink.example.net`, finden sich die Apps selbst:
+
+1. In Pleje auf dein Profilbild. Unter **Gefunden** steht, wer antwortet.
+   **Verbinden** antippen, Pleje zeigt eine Zahl.
+2. Die andere App fragt nach, auch mit einer Mitteilung, wenn du sie dort
+   eingeschaltet hast. Steht dort dieselbe Zahl, **Erlauben** antippen.
+
+Aus Styr und Vink geht es genauso. Antwortet fünf Minuten lang niemand, gilt die
+Zahl nicht mehr, dann einfach noch einmal anklopfen.
+
+Die Adresse steht dabei. Verbinde und erlaube nur, was du kennst: Unter einer
+geteilten Domain, etwa `pleje.duckdns.org`, kann `vink.duckdns.org` jemand anderem
+gehören.
+
+Fehlt **Gefunden**, läuft Pleje unter einer IP-Adresse, die Namen passen nicht
+zusammen, oder der Server erreicht die andere App nicht. Auch `pleje-mueller.duckdns.org`
+genügt nicht, weil sich `vink-mueller` jeder holen könnte. Dann geht es wie unten mit
+einem Schlüssel.
+
+## Über Home Assistant
 
 Mit der [Integration für Home Assistant](https://github.com/bryggers/pleje-homeassistant)
 richtest du alles in einem Schritt ein:
@@ -84,7 +106,7 @@ Token einsetzen, **Verbinden**.
 - **Wetter:** Pleje nimmt die erste Wetter-Entität. Eine andere wählst du im
   selben Blatt, ebenso die PV-Prognose (kWh für heute).
 
-## Styr
+## Styr mit Schlüssel
 
 **Von Pleje aus:**
 
@@ -103,7 +125,7 @@ etwa „Batterien CR2032“ oder „AAA Batterie“, und die Einheit „Stück�
 Wechsel bucht die Zellen aus. Auf die Einkaufsliste kommt nur, was jemand per
 Knopf schickt.
 
-## Vink
+## Vink mit Schlüssel
 
 1. In Vink auf dein Profilbild, dann auf **Schlüssel**. **Neuer Schlüssel …**,
    als Zweck **Pleje**.
@@ -132,6 +154,7 @@ kommt alles doppelt.
 | … kennt diesen Token / Schlüssel nicht | Neu kopieren, oder er wurde gelöscht: neuen anlegen |
 | Home Assistant weist Pleje ab (403) | Nach zu vielen falschen Versuchen sperrt Home Assistant Adressen, siehe `ip_bans.yaml` dort |
 | Er braucht den Bereich „Haushalt“ | In Styr einen neuen Schlüssel mit **Haushalt (API v1)** anlegen |
+| Diese Adresse kennt Vink nicht | Die andere App kennt sich unter einer anderen Adresse. Dort `ORIGIN` prüfen, oder von Hand verbinden |
 | Verbunden, nur in eine Richtung | Die andere App erreicht Pleje nicht. Stimmt `ORIGIN`? Sieht sie Pleje unter einer anderen Adresse, gehört die in `EIGENE_ADRESSE` |
 
 ## Ändern und trennen

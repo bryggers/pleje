@@ -22,6 +22,7 @@
 	import Aktualisieren from '#lib/components/Aktualisieren.svelte';
 	import Hinweis from '#lib/components/Hinweis.svelte';
 	import EinstellungenBlatt from '#lib/components/EinstellungenBlatt.svelte';
+	import Klopft from '#lib/components/Klopft.svelte';
 	import Plakette from '#lib/components/Plakette.svelte';
 	import { nach_tipp_sehen } from '#lib/angetippt';
 	import { fokus_bewahren } from '#lib/fokus';
@@ -361,6 +362,7 @@
 	</div>
 
 	<!-- Auch vor der Anmeldung: Dort sagt er, wenn ein Formular nicht durchkam (lib/netz.ts). -->
+	{#if data.benutzer}<Klopft {...data.klopft} />{/if}
 	<Hinweis />
 
 	{#if !ohne_leiste}

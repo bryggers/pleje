@@ -1,6 +1,7 @@
 import type { RequestHandler } from './$types';
 import { antworten, koerper, text_wert } from '#lib/server/api_v1';
 import { EingabeFehler } from '#lib/server/fehler';
+import { ist_partner, mit_klopfschluessel } from '#lib/server/klopfen';
 import { ha } from '#lib/server/ha';
 import { styr } from '#lib/server/styr';
 import { annehmen, ist_app } from '#lib/server/verbund';
@@ -22,6 +23,13 @@ export const POST: RequestHandler = antworten(async ({ request, locals }) => {
 	const url = text_wert(d.url, 'url', 300);
 	const schluessel = text_wert(d.schluessel, 'schluessel', 1000);
 	if (!url || !schluessel) throw new EingabeFehler('„url“ und „schluessel“ werden gebraucht.');
+	const s = locals.schluessel;
+	// Hier hat jemand auf „Verbinden“ getippt und drüben jemand auf „Erlauben“. Mehr als das gibt dieser Schlüssel nicht her.
+	if (s?.bereich === 'klopfen') {
+		if (!ist_partner(d.app)) throw new EingabeFehler('Dieser Schlüssel taugt nur zum Verbinden.', 403);
+		const angebot = { app: d.app, schluessel, link: text_wert(d.link, 'link', 300), deine_url: null, leihweise: false, brauche_schluessel: true, melden: null, ersetzen: false };
+		return await mit_klopfschluessel(d.app, s.id, schluessel, (dort) => annehmen({ ...angebot, url: dort }, { schluessel: s }));
+	}
 	return await annehmen(
 		{
 			app: d.app,
@@ -34,6 +42,6 @@ export const POST: RequestHandler = antworten(async ({ request, locals }) => {
 			melden: typeof d.melden === 'boolean' ? d.melden : null,
 			ersetzen: d.ersetzen === true
 		},
-		{ schluessel: locals.schluessel, benutzer_id: locals.benutzer?.id }
+		{ schluessel: s, benutzer_id: locals.benutzer?.id }
 	);
 });

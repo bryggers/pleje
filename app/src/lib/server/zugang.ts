@@ -12,6 +12,7 @@ import { zugang as tabelle } from './db/schema';
 import { gemerkt, vergessen } from './abruf';
 import { geaendert } from './ereignisse';
 import { EingabeFehler } from './fehler';
+import { kurz_lesen } from './kurz';
 import { grund } from './log';
 import { adresse_glatt, link_glatt, type Dienst, type Stand } from '#lib/zugang';
 
@@ -59,7 +60,7 @@ export function verbindung(v: {
 	async function pruefen(z: Zugang): Promise<Stand> {
 		try {
 			const r = await fetch(`${z.url}${v.pfad}`, { headers: kopf(z), redirect: 'manual', signal: AbortSignal.timeout(5000) });
-			return v.deuten(r.status, await r.json().catch(() => null));
+			return v.deuten(r.status, await kurz_lesen(r).catch(() => null));
 		} catch (e) {
 			console.warn(`Pleje: ${v.name} nicht erreichbar:`, grund(e));
 			return { stand: 'fehler', fehler: 'Unter dieser Adresse antwortet niemand.' };
@@ -116,6 +117,12 @@ export function verbindung(v: {
 		return ok;
 	}
 
+	/** Es ging nicht: Steht `z` noch da, kommt zurück, was davor dastand (`zeile()`), auch wenn das nichts war. */
+	async function zurueckstellen(z: Zugang, davor: typeof tabelle.$inferSelect | undefined, tx: Tx) {
+		const noch_da = and(eq(tabelle.dienst, v.dienst), eq(tabelle.url, z.url), eq(tabelle.schluessel, z.schluessel));
+		await (davor ? tx.update(tabelle).set(davor).where(noch_da) : tx.delete(tabelle).where(noch_da));
+	}
+
 	/** Die Adresse ist noch dieselbe, und die andere App kennt Pleje jetzt. */
 	async function kennt_uns(url: string, tx: Tx): Promise<boolean> {
 		const da = await tx
@@ -153,5 +160,5 @@ export function verbindung(v: {
 		return alt;
 	}
 
-	return { name: v.name, lesen, zeile, noetig, stand, pruefen, pruefen_noetig, sichern, ersetzen, kennt_uns, geschrieben, verbinden, trennen, bereit: async () => (await lesen()) !== null };
+	return { name: v.name, lesen, zeile, noetig, stand, pruefen, pruefen_noetig, sichern, ersetzen, zurueckstellen, kennt_uns, geschrieben, verbinden, trennen, bereit: async () => (await lesen()) !== null };
 }

@@ -5,16 +5,19 @@
  * (hooks.server.ts).
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { and, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { db } from './db';
 import { apiSchluessel, benutzer, zugang } from './db/schema';
 import { alle_stroeme_schliessen, geaendert } from './ereignisse';
 import { EingabeFehler } from './fehler';
+import { KLOPFEN_MS } from '#lib/nachbar';
 import { ist_uuid } from '#lib/uuid';
 
 export const BEREICHE = ['haushalt', 'lesen'] as const;
 export type SchluesselBereich = (typeof BEREICHE)[number];
 export const ist_bereich = (w: unknown): w is SchluesselBereich => w === 'haushalt' || w === 'lesen';
+/** Dazu der vom Anklopfen (klopfen.ts): Er taugt nur dazu, sich zu verbinden (hooks.server.ts), und endet nach fünf Minuten. */
+type Bereich = SchluesselBereich | 'klopfen';
 
 const MUSTER = /^pleje_[A-Za-z0-9_-]{32}$/;
 /** Mehr braucht kein Haushalt; schützt vor einem Skript, das endlos welche anlegt. */
@@ -40,7 +43,7 @@ export const verbund_sperren = (tx: Tx) => tx.execute(sql`select pg_advisory_xac
 export async function schluessel_anlegen(
 	o: {
 		name: string;
-		bereich?: SchluesselBereich;
+		bereich?: Bereich;
 		von?: string | null;
 		fuer?: 'styr' | 'vink' | null;
 		/** Kennung des Schlüssels, über den dieser hier eingetauscht wurde. */
@@ -87,6 +90,7 @@ export async function schluessel_liste() {
 		})
 		.from(apiSchluessel)
 		.leftJoin(benutzer, eq(apiSchluessel.angelegtVon, benutzer.id))
+		.where(ne(apiSchluessel.bereich, 'klopfen'))
 		.orderBy(desc(apiSchluessel.angelegtAm));
 }
 
@@ -170,14 +174,17 @@ export const verbund_schluessel_aufraeumen = () =>
 	);
 
 /** Eben ausgestellt, aber nie angekommen: ohne Folgen wieder weg. */
-export const schluessel_verwerfen = (id: string) => db.delete(apiSchluessel).where(eq(apiSchluessel.id, id));
+export const schluessel_verwerfen = (id: string, tx: Tx = db) => tx.delete(apiSchluessel).where(eq(apiSchluessel.id, id));
+
+/** Beim Start: Was von einem Anklopfen übrig ist. Wer klopfte, weiß davon nichts mehr (klopfen.ts). */
+export const klopfschluessel_loeschen = () => db.delete(apiSchluessel).where(eq(apiSchluessel.bereich, 'klopfen'));
 
 export const schluessel_da = async (id: string, tx: Tx) => (await tx.$count(apiSchluessel, eq(apiSchluessel.id, id))) > 0;
 
 export type Treffer = {
 	id: string;
 	name: string;
-	bereich: SchluesselBereich;
+	bereich: Bereich;
 	/** Gehört dieser App im Verbund; dort darf er nur ihre eigene Verbindung ändern. */
 	fuer: string | null;
 	/** Über welchen Schlüssel er eingetauscht wurde und wer ihn angelegt hat. */
@@ -200,9 +207,11 @@ export async function schluessel_aufloesen(klartext: string, { probe = false } =
 	// Entstand er genau, während die Person entfernt wurde, ist er noch da und gilt trotzdem nicht.
 	if (!z || z.entfernt) return null;
 	const { s } = z;
+	const treffer = { id: s.id, name: s.name, fuer: s.fuer, ueber: s.ueberId, von: s.angelegtVon };
+	if (s.bereich === 'klopfen') return Date.now() - s.angelegtAm.getTime() < KLOPFEN_MS ? { ...treffer, bereich: 'klopfen' } : null;
 	if (Date.now() - (s.zuletztBenutztAm?.getTime() ?? 0) > 60_000) {
 		await db.update(apiSchluessel).set({ zuletztBenutztAm: new Date() }).where(eq(apiSchluessel.id, s.id));
 		if (s.fuer && !probe) await verbund_weg(and(eq(apiSchluessel.fuer, s.fuer), lt(apiSchluessel.angelegtAm, s.angelegtAm), sql`${apiSchluessel.angelegtAm} < ${eben}`));
 	}
-	return { id: s.id, name: s.name, bereich: ist_bereich(s.bereich) ? s.bereich : 'lesen', fuer: s.fuer, ueber: s.ueberId, von: s.angelegtVon };
+	return { ...treffer, bereich: ist_bereich(s.bereich) ? s.bereich : 'lesen' };
 }

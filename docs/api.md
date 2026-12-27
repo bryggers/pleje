@@ -14,8 +14,10 @@ Schlüssel**; Pleje speichert nur den SHA-256 und zeigt den Schlüssel einmal.
 |---|---|
 | `haushalt` | alles unter `/api/v1/`, `GET /metrics` |
 | `lesen` | nur `GET`, auch `/metrics` |
+| `klopfen` | nur, sich zu verbinden, fünf Minuten lang. Entsteht beim [Anklopfen](#anklopfen), nicht von Hand |
 
-- Ohne gültigen Schlüssel **401**, mit zu wenig Rechten **403**.
+- Ohne gültigen Schlüssel **401**, mit zu wenig Rechten **403**. Nur
+  [Anklopfen](#anklopfen) geht ohne.
 - Ein Schlüssel öffnet nur `/api/` und `/metrics`, keine Seite. Eine angemeldete
   Sitzung darf `/api/v1/` ebenfalls benutzen, `/metrics` nicht.
 - Falsche Eingaben **400**, Unbekanntes **404**, „geht gerade nicht“ **409**.
@@ -172,6 +174,51 @@ Was ein Schlüssel hier darf:
 
 - **`GET /api/v1/verbund`** → `{ "home_assistant": { "stand", "url", "gegenseitig" }, "styr": {…}, "vink": {…, "melden": true } }`; `stand` ist `verbunden`, `aus` oder `fehler`.
 - **`DELETE /api/v1/verbund/{app}`** trennt. Pleje trennt erst bei sich und sagt dann der anderen App Bescheid, außer der Aufruf kam mit deren eigenem Schlüssel. Ist der inzwischen abgelöst, galt das Trennen der Verbindung davor und ändert nichts.
+
+## Anklopfen
+
+Verbinden, ohne einen Schlüssel zu kopieren. Unterscheiden sich die Adressen nur
+im Namen (`pleje.example.net`, `vink.example.net`), finden sich die Apps selbst.
+Die eine klopft an und gibt einen Schlüssel mit, der nur zum Verbinden taugt. In
+der anderen tippt jemand **Erlauben**, dann tauscht sie ihn über den
+[Verbund](#verbund) gegen einen eigenen (`brauche_schluessel`). Styr und Vink sprechen
+dasselbe Protokoll.
+
+**`GET /api/v1/anklopfen?von=https://vink.example.net`** →
+`{ "app": "pleje", "nachbar": true }`. `nachbar` sagt, ob Pleje aufmachte, wenn es
+von dort klopft. Mehr erfährt hier niemand.
+
+**`POST /api/v1/anklopfen`**
+
+```json
+{ "app": "vink", "url": "https://vink.example.net", "schluessel": "vink_…", "zahl": "47", "wer": "anna" }
+```
+
+| Feld | |
+|---|---|
+| `app` | `styr` oder `vink` (in Styr und Vink entsprechend `pleje`) |
+| `url` | die eigene Adresse des Absenders. Sie muss die sein, die Pleje für diesen Nachbarn selbst ausrechnet, sonst **403** |
+| `schluessel` | der vom Klopfen. Pleje fragt damit beim Absender nach, und dessen `GET /api/v1/info` muss `"bereich": "klopfen"` sagen, sonst **422**. Ein anderer Schlüssel genügt nicht |
+| `zahl` | zweistellig, steht auf beiden Bildschirmen, damit man sie vergleicht |
+| `wer` | Benutzername dessen, der getippt hat, freiwillig. Heißt hier jemand so, geht die Mitteilung nur an diese Person, sonst an alle |
+
+→ `{ "app": "pleje", "bis": "2026-12-27T10:04:30.000Z" }`. So lange steht die
+Frage in Pleje, viereinhalb Minuten. **409**, wenn schon eine andere Instanz
+verbunden ist. **429** nach zehnmal Klopfen in zehn Minuten; wer sich nicht
+ausweist, zählt nicht mit. Ebenso, wenn Pleje gerade zwanzigmal zugleich beim
+Nachbarn nachfragt.
+
+**`DELETE /api/v1/anklopfen`** mit `{ "app", "schluessel" }` heißt: Daraus wird
+nichts. Es gilt in beide Richtungen, wenn drüben niemand mehr klopft und wenn dort
+jemand ablehnt. Mit `"gescheitert": true` sollte es sein, ging aber nicht. Es zählt
+nur der Schlüssel, mit dem geklopft wurde → `{ "app": "pleje", "erledigt": true }`.
+
+Der Schlüssel vom Klopfen öffnet nur `GET /api/v1/info` und den
+[Verbund](#verbund) der App, für die er ist, sonst **403**. Eintragen kann sie
+sich damit einmal, danach **409**. Als ihre Adresse gilt die, bei der geklopft
+wurde, gleich was in `url` steht. Trennt sie damit, endet nur, was über ihn kam.
+Er endet nach fünf Minuten, beim Abbrechen und beim Neustart, auch wenn die
+Verbindung steht.
 
 ## Zahlen für Prometheus
 

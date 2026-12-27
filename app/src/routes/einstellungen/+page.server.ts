@@ -15,6 +15,7 @@ import { ha } from '#lib/server/ha';
 import { ha_option_setzen } from '#lib/server/ha_optionen';
 import { VERSION } from '#lib/server/haushalt';
 import { direkte_origin_lesen, einladungs_adresse_bauen } from '#lib/server/ingress';
+import { ablehnen, erlauben, ist_partner, klopfen, zuruecknehmen } from '#lib/server/klopfen';
 import { passwort_link_anlegen, person_entfernen, person_zurueckholen } from '#lib/server/personen';
 import { passwort_aendern } from '#lib/server/profil';
 import { push_bereit } from '#lib/server/push';
@@ -92,6 +93,13 @@ function ich({ locals }: RequestEvent) {
 	return locals.benutzer;
 }
 
+async function klopfzettel({ request }: RequestEvent) {
+	const form = await request.formData();
+	const app = form.get('app');
+	if (!ist_partner(app)) throw new EingabeFehler('Diese App kennt Pleje nicht.');
+	return { app, nr: Number(form.get('nr')), url: String(form.get('url') ?? '') };
+}
+
 async function kennung({ request }: RequestEvent) {
 	const id = String((await request.formData()).get('id') ?? '');
 	if (!ist_uuid(id)) throw new EingabeFehler('Das gibt es nicht mehr.', 404);
@@ -124,6 +132,27 @@ export const actions: Actions = {
 		return r;
 	}),
 	vink_trennen: als_aktion(async () => (await trennen('vink'), { ok: true })),
+	/** Anklopfen statt Schlüssel kopieren (lib/server/klopfen.ts): bei uns nebenan, und wenn dort jemand bei uns klopft. */
+	klopfen: als_aktion(async (e) => {
+		const { app, url } = await klopfzettel(e);
+		return klopfen(app, url, ich(e));
+	}),
+	klopfen_zurueck: als_aktion(async (e) => {
+		ich(e);
+		await zuruecknehmen((await klopfzettel(e)).app);
+		return { ok: true };
+	}),
+	klopfen_erlauben: als_aktion(async (e) => {
+		const { app, nr } = await klopfzettel(e);
+		await erlauben(app, nr, ich(e));
+		return { ok: true };
+	}),
+	klopfen_ablehnen: als_aktion(async (e) => {
+		const { app, nr } = await klopfzettel(e);
+		ich(e);
+		await ablehnen(app, nr);
+		return { ok: true };
+	}),
 	vink_melden: als_aktion(async (e) => {
 		const an = (await e.request.formData()).get('an') === 'an';
 		await vink_melden_setzen(an);
