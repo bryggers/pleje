@@ -40,8 +40,8 @@
 
 	let hier = true;
 	onDestroy(() => (hier = false));
-	/** Solange nicht klar ist, ob es ankam, ruht der Knopf. Warum, steht auch da, wenn das Blatt inzwischen zu war. */
-	let unklar: string | null = null;
+	/** Solange nicht klar ist, ob es ankam, ruht der Knopf. Warum, steht so lange da, auch wenn jemand weitertippt oder das Blatt inzwischen zu war. */
+	let unklar = $state<string | null>(null);
 
 	let war_offen = false;
 	$effect(() => {
@@ -49,7 +49,7 @@
 			name = schluessel.some((s) => s.name === 'Home Assistant') ? '' : 'Home Assistant';
 			bereich = 'haushalt';
 			neu = null;
-			fehler = unklar;
+			fehler = null;
 			sicher = null;
 		}
 		war_offen = offen;
@@ -131,7 +131,7 @@
 
 	<form id="schluessel" onsubmit={anlegen} oninput={() => (fehler = null)} novalidate>
 		<h3 class="blatt-kopf">Neuer Schlüssel</h3>
-		{#if fehler}<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>{/if}
+		{#if fehler ?? unklar}<p class="blatt-fussnote blatt-fehler" role="alert">{fehler ?? unklar}</p>{/if}
 		<div class="blatt-karte">
 			<label class="blatt-zeile">
 				<span>Name</span>
