@@ -104,6 +104,13 @@ Was man dabei leicht wieder kaputtmacht:
   durch `lib/still.ts` (`begleiten` im Layout). Gemerktes gilt nur, bis jemand etwas ändert: Jedes `POST` vergisst es.
 - **`invalidate` ohne Netz** ersetzt die ganze Seite durch die Fehlerseite, samt dem, was in einem Blatt getippt war. Deshalb
   immer `laden()` aus `lib/nachlesen.ts` nehmen.
+- **Ein laufendes Nachladen verwirft SvelteKit,** sobald das nächste beginnt oder ein Schritt im Verlauf ein Blatt schließt, und
+  meldet trotzdem, es sei fertig. Eben Abgehaktes stand so kurz wieder da. `lib/still.ts` sieht deshalb nach, ob neue Daten da
+  sind, wartet sonst auf das nächste oder fragt noch einmal.
+  Wechselt gerade jemand die Seite, wartet es, bis er da ist. Sonst fragte es nach der, die er verlässt, und hat er dort eben ein
+  Gerät gelöscht, stünde „Das gibt es nicht mehr“ da.
+- **Legt etwas Neues an und die Antwort bleibt aus,** gilt der Knopf erst wieder, wenn die Liste neu dasteht. Sonst legt der
+  zweite Tipp dasselbe noch einmal an.
 - **Nach dem Warten** nichts mehr aus den Daten der Seite lesen: Sie gehören dann vielleicht schon zu einer anderen.
 - **Startbilder** im Kopf der Seite ohne `device-height` ([WebKit 326500](https://bugs.webkit.org/show_bug.cgi?id=326500)).
 

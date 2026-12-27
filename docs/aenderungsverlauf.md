@@ -2,6 +2,22 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-27: **Nach einer Änderung steht da, was gilt.**
+  - Wer zwei Aufgaben kurz nacheinander abhakte, sah die erste noch einmal aufblitzen. Und ging ein Blatt
+    zu, während Pleje nachlud, blieb dahinter der alte Stand stehen, etwa die Zahl an „Fällig“.
+  - Wer nach dem Abhaken kurz in eine andere App wechselte, sah die Zeile danach noch einmal dastehen.
+  - Riss das Netz gleich nach dem Abhaken oder Auffüllen kurz ab, blieb der alte Bestand stehen, etwa „noch
+    8 da“ statt 13. Jetzt lädt Pleje nach, sobald es wieder geht.
+  - Wer in der Anleitung die Fotoauswahl abbrach, verlor das ganze Blatt. Jetzt bleibt es offen.
+  - Lud ein Foto noch hoch, während es eine neue Fassung von Pleje gab, ging es beim Weitertippen still verloren.
+  - Riss am iPad oder Mac in den Einstellungen die Verbindung gleich nach dem Anlegen eines Schlüssels ab,
+    lud die Seite neu, und er war weg, obwohl er nur dieses eine Mal zu sehen ist. Jetzt bleibt sie stehen.
+  - Ging die Antwort auf „Person einladen“ oder „Anlegen“ verloren, stand die Einladung oder der Schlüssel
+    nicht in der Liste, und der zweite Tipp legte noch einen an. Jetzt lädt die Liste erst neu.
+  - Kam „Sichern“ durch, während Pleje noch fragte, ob die Änderungen verworfen werden sollen, blieb die
+    Frage allein stehen. Jetzt geht sie mit dem Blatt zu.
+  - Herunterziehen und gleich weitertippen meldet nicht mehr „Keine Verbindung zu Pleje“.
+  - Lange Listen gehen etwas schneller auf.
 - 2026-12-26: **0.3.0.** Alles seit 0.2.1 als Fassung, als Abbild und als App für Home Assistant:
   Aussehen und Bedienung wie bei einer App von iOS 27, Aufgaben nach einem Kalender, VoiceOver, Pleje
   ohne Netz und der ganze Verlauf. Einzustellen ist nichts, und eine Migration gibt es nicht. Zurück

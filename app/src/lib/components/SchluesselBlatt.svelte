@@ -5,12 +5,14 @@
 	 * Schlüssel, die der Verbund für Styr ausgestellt hat, gehören zur
 	 * Verbindung und gehen mit ihr.
 	 */
+	import { onDestroy } from 'svelte';
 	import Formblatt from './Formblatt.svelte';
 	import { aktion, kam_an } from '#lib/aktion';
 	import { kopieren } from '#lib/kopieren';
 	import { ansagen } from '#lib/ansage';
 	import { gelesen, nachfragen } from '#lib/tippen';
 	import { EIN_SATZ } from '#lib/vorlesen';
+	import { klaeren } from '#lib/wecken';
 	import type { EinstellungenDaten } from '#lib/einstellungen';
 
 	let {
@@ -36,13 +38,18 @@
 	/** Beim Widerrufen heißt der Knopf wieder wie zuvor. Das soll VoiceOver nicht noch einmal vorlesen. */
 	let widerruft = $state(false);
 
+	let hier = true;
+	onDestroy(() => (hier = false));
+	/** Solange nicht klar ist, ob es ankam, ruht der Knopf. Warum, steht auch da, wenn das Blatt inzwischen zu war. */
+	let unklar: string | null = null;
+
 	let war_offen = false;
 	$effect(() => {
 		if (offen && !war_offen) {
 			name = schluessel.some((s) => s.name === 'Home Assistant') ? '' : 'Home Assistant';
 			bereich = 'haushalt';
 			neu = null;
-			fehler = null;
+			fehler = unklar;
 			sicher = null;
 		}
 		war_offen = offen;
@@ -61,11 +68,18 @@
 		sendet = true;
 		fehler = null;
 		const r = await aktion<{ name: string; klartext: string }>('/einstellungen?/schluessel_neu', { name, bereich });
-		sendet = false;
 		if (!r.ok) {
 			fehler = r.fehler;
+			// Kam keine Antwort, steht er vielleicht trotzdem schon in der Liste. Bis die da ist, legt kein zweiter Tipp ihn noch einmal an.
+			if (!kam_an(r)) {
+				unklar = fehler;
+				await klaeren(ongeaendert, () => hier);
+				unklar = null;
+			}
+			sendet = false;
 			return;
 		}
+		sendet = false;
 		neu = r.daten;
 		name = '';
 		ansagen(`Schlüssel „${neu.name}“ angelegt. Er steht oben, nur dieses eine Mal.`);
@@ -89,7 +103,7 @@
 		widerruft = false;
 		if (r.ok) ansagen(`Schlüssel „${wer}“ gilt nicht mehr.`);
 		else fehler = r.fehler;
-		if (kam_an(r)) await ongeaendert();
+		await (kam_an(r) ? ongeaendert() : klaeren(ongeaendert, () => hier));
 	}
 </script>
 

@@ -98,7 +98,7 @@
 	let schluessel_offen = $state(false);
 	let personen_offen = $state(false);
 	let passwort_offen = $state(false);
-	const geaendert = async () => await neu_laden?.();
+	const geaendert = async () => (neu_laden ? neu_laden() : true);
 	/** Mitteilungen gibt es nur außerhalb von Home Assistant: Dort liefert niemand den Service Worker aus. */
 	const mit_mitteilungen = $derived(!data.im_ingress);
 	let meldet_ab = false;

@@ -27,6 +27,10 @@ const FOTO_MS = 60_000;
  */
 export type Ergebnis<T> = { ok: true; daten: T } | { ok: false; fehler: string; netz?: true };
 
+let fotos = 0;
+/** Lädt gerade eins hoch? Neu geladen (lib/neue_fassung.ts) bräche das ab, und niemand erführe es. */
+export const foto_unterwegs = () => fotos > 0;
+
 export async function aktion<T = Record<string, unknown>>(ziel: string, felder: Record<string, string | Blob>): Promise<Ergebnis<T>> {
 	const form = new FormData();
 	for (const [k, v] of Object.entries(felder)) form.set(k, v);
@@ -34,6 +38,7 @@ export async function aktion<T = Record<string, unknown>>(ziel: string, felder: 
 	const frist = mit_foto ? FOTO_MS : MIT_ANDEREN.test(ziel) ? MIT_ANDEREN_MS : FRIST_MS;
 	const halt = new AbortController();
 	const ende = setTimeout(() => halt.abort(), frist);
+	if (mit_foto) fotos++;
 	try {
 		const antwort = await fetch(pfad(ziel), {
 			method: 'POST',
@@ -51,6 +56,7 @@ export async function aktion<T = Record<string, unknown>>(ziel: string, felder: 
 		return { ok: false, fehler: halt.signal.aborted ? 'Pleje antwortet nicht. Ob es ankam, ist noch unklar.' : 'Keine Verbindung zu Pleje.', netz: true };
 	} finally {
 		clearTimeout(ende);
+		if (mit_foto) fotos--;
 	}
 }
 

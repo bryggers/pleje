@@ -3,18 +3,48 @@
  * Antwort. Mit einer schlechten ersetzte es die ganze Seite, samt dem, was in
  * einem Blatt gerade getippt war.
  */
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+const page = vi.hoisted(() => ({ state: {}, data: {} as object, url: undefined as URL | undefined }));
+const navigating = vi.hoisted(() => ({ to: null as object | null, complete: null as Promise<void> | null }));
 vi.mock('$app/navigation', () => ({ goto: async () => undefined }));
-vi.mock('$app/state', () => ({ navigating: { to: null }, page: { state: {} } }));
+vi.mock('$app/state', () => ({ navigating, page }));
 
-/** Wie SvelteKit: holt die Daten der Seite mit `window.fetch` und merkt sich, was es davon zu sehen bekam. */
+/** Was SvelteKit zu sehen bekam. */
 let sah: unknown[];
 let holt: string;
+/*
+ * SvelteKit in klein, nach `_invalidate`, `navigate` und `popstate` in dessen client.js (3.5). Was im selben
+ * Takt kommt, holt es einmal. Zeigen will es das nur, wenn inzwischen nichts anderes begann. „Fertig“ meldet
+ * es in jedem Fall.
+ */
+let [wechsel, geladen, gezeigt] = [{}, {}, {}];
+let takt: Promise<void> | null = null;
+const zeigen = () => (page.data = gezeigt = {});
 const invalidate = async () => {
-	await Promise.resolve();
+	await (takt ||= Promise.resolve());
+	if (takt === null) return;
+	takt = null;
+	const davor = [(geladen = {}), wechsel, gezeigt];
 	const a = await window.fetch(new URL(holt, location.href), {}).catch((f: Error) => f.name);
 	sah.push(typeof a === 'string' ? a : [a.status, await a.text()]);
+	if ([geladen, wechsel, gezeigt].every((x, i) => x === davor[i])) zeigen();
+};
+/** Ein Schritt im Verlauf, der nur ein Blatt schließt. */
+const blatt_zu = () => void (wechsel = geladen = {});
+/** Jemand tippt auf eine andere Seite, und sie ist nach so vielen Millisekunden da. Oder sie kommt nicht, und er bleibt, wo er ist. */
+const weitertippen = async (ms: number, kommt = true) => {
+	const dieser = (wechsel = geladen = navigating.to = {});
+	let [fertig, abgebrochen]: [() => void, () => void] = [() => {}, () => {}];
+	navigating.complete = new Promise((ja, nein) => ([fertig, abgebrochen] = [ja, () => nein(new Error('navigation aborted'))]));
+	navigating.complete.catch(() => {});
+	await new Promise((da) => setTimeout(da, ms));
+	if (dieser !== wechsel) return abgebrochen();
+	[navigating.to, navigating.complete] = [null, null];
+	if (!kommt) return abgebrochen();
+	zeigen();
+	fertig();
 };
 
 let antwort: (signal?: AbortSignal | null) => Promise<Response>;
@@ -29,6 +59,7 @@ beforeEach(async () => {
 	vi.stubGlobal('window', { fetch: (_was: unknown, wie?: RequestInit) => antwort(wie?.signal) });
 	({ still } = await import('#lib/still'));
 	[antwort, sah, holt] = [json(200), [], '/zettel/97/__data.json?von=%2Fliste&x-sveltekit-invalidated=01'];
+	[page.url, navigating.to, navigating.complete] = [undefined, null, null];
 });
 afterEach(() => {
 	vi.useRealTimers();
@@ -38,6 +69,166 @@ afterEach(() => {
 test('gelingt es, bekommt SvelteKit die Antwort wie sonst', async () => {
 	expect(await still(invalidate)).toBe(true);
 	expect(sah).toEqual([[200, '{"type":"data"}']]);
+});
+
+test('liegt ein Blatt mit eigener Adresse darüber, gilt der Schutz der Seite darunter', async () => {
+	// Oben steht /zettel/neu, geladen wird weiter /zettel.
+	vi.stubGlobal('location', new URL('https://app.example.org/zettel/neu'));
+	page.url = new URL('https://app.example.org/zettel');
+	[holt, antwort] = ['/zettel/__data.json', json(502)];
+	expect(await still(invalidate)).toBe(false);
+	// Mit dem 502 hätte SvelteKit die Seite samt Blatt neu geladen.
+	expect(sah).toEqual([]);
+});
+
+describe('Verwirft SvelteKit das Ergebnis', () => {
+	const nach_100_ms = () => new Promise<Response>((ja) => setTimeout(() => void json(200)().then(ja), 100));
+	const nie = () => new Promise<Response>(() => {});
+	/** Beginnt es und sagt, was bisher daraus wurde. */
+	const beginnen = (abbruch?: AbortSignal) => {
+		const x: { frisch?: boolean } = {};
+		void still(invalidate, abbruch).then((frisch) => (x.frisch = frisch));
+		return x;
+	};
+	let davor: object;
+	const zu_sehen = () => (page.data === davor ? 'altes' : 'frisches');
+	beforeEach(() => {
+		davor = page.data;
+		antwort = nach_100_ms;
+	});
+
+	test('beim Schließen eines Blatts, fragt es noch einmal', async () => {
+		const x = beginnen();
+		await vor(50);
+		blatt_zu();
+		await vor(60);
+		expect([x.frisch, zu_sehen()]).toEqual([undefined, 'altes']);
+		await vor(100);
+		expect([x.frisch, zu_sehen(), sah.length]).toEqual([true, 'frisches', 2]);
+	});
+
+	test('jedes Mal, gibt es irgendwann auf', async () => {
+		antwort = async () => (blatt_zu(), json(200)());
+		expect([await still(invalidate), sah.length]).toEqual([true, 3]);
+	});
+
+	test('für das nächste, wartet es auf dessen Daten und funkt ihm nicht dazwischen', async () => {
+		const erstes = beginnen();
+		await vor(60);
+		const zweites = beginnen();
+		await vor(50);
+		// Die erste Antwort ist da, aber noch nichts davon zu sehen. Eine eben abgehakte Zeile käme jetzt zurück.
+		expect([erstes.frisch, zu_sehen()]).toEqual([undefined, 'altes']);
+		await vor(60);
+		expect([erstes.frisch, zweites.frisch, zu_sehen(), sah.length]).toEqual([true, true, 'frisches', 2]);
+	});
+
+	test('und wird aus dem nächsten nichts, fragt es selbst noch einmal', async () => {
+		const [erstes, halt] = [beginnen(), new AbortController()];
+		await vor(60);
+		antwort = nie;
+		const zweites = beginnen(halt.signal);
+		await vor(50);
+		antwort = nach_100_ms;
+		halt.abort();
+		await vor(110);
+		expect([erstes.frisch, zweites.frisch, zu_sehen()]).toEqual([true, false, 'frisches']);
+	});
+
+	test('und ist der Server weg, sagen es beide', async () => {
+		const erstes = beginnen();
+		await vor(60);
+		antwort = json(502);
+		const zweites = beginnen();
+		await vor(50);
+		expect([erstes.frisch, zweites.frisch, zu_sehen()]).toEqual([false, false, 'altes']);
+	});
+
+	test('und hängt das nächste, gilt der eigene Abbruch trotzdem sofort', async () => {
+		const halt = new AbortController();
+		const erstes = beginnen(halt.signal);
+		await vor(60);
+		antwort = nie;
+		const zweites = beginnen();
+		await vor(50);
+		halt.abort();
+		await vor(1);
+		expect([erstes.frisch, zweites.frisch]).toEqual([false, undefined]);
+	});
+
+	test('weil jemand weitertippt, fragt es nicht nach der Seite, die er verlässt: Vielleicht gibt es sie nicht mehr', async () => {
+		const x = beginnen();
+		await vor(50);
+		void weitertippen(600);
+		await vor(500);
+		expect([x.frisch, sah.length]).toEqual([undefined, 1]);
+		await vor(110);
+		expect([x.frisch, zu_sehen(), sah.length]).toEqual([true, 'frisches', 1]);
+	});
+
+	test('und kommt die andere Seite nicht, steht hier danach Frisches', async () => {
+		const x = beginnen();
+		await vor(50);
+		void weitertippen(600, false);
+		await vor(500);
+		expect([x.frisch, zu_sehen()]).toEqual([undefined, 'altes']);
+		await vor(210);
+		expect([x.frisch, zu_sehen(), sah.length]).toEqual([true, 'frisches', 2]);
+	});
+
+	test('und hängt die andere Seite, wartet es höchstens zehn Sekunden auf sie', async () => {
+		const x = beginnen();
+		await vor(50);
+		void weitertippen(60_000);
+		await vor(9900);
+		expect(x.frisch).toBeUndefined();
+		await vor(300);
+		expect([x.frisch, zu_sehen()]).toEqual([true, 'frisches']);
+	});
+
+	test('und tippt er noch einmal woandershin, gilt die letzte Seite', async () => {
+		const x = beginnen();
+		await vor(50);
+		void weitertippen(300);
+		await vor(100);
+		void weitertippen(500);
+		await vor(400);
+		expect([x.frisch, sah.length]).toEqual([undefined, 1]);
+		await vor(110);
+		expect([x.frisch, zu_sehen(), sah.length]).toEqual([true, 'frisches', 1]);
+	});
+
+	test('und wechselt schon jemand, wenn es beginnt, fragt es erst, wenn er da ist', async () => {
+		void weitertippen(300);
+		const [x, halt] = [beginnen(), new AbortController()];
+		const y = beginnen(halt.signal);
+		await vor(290);
+		expect([x.frisch, sah.length]).toEqual([undefined, 0]);
+		halt.abort();
+		await vor(5);
+		expect([y.frisch, sah.length]).toEqual([false, 0]);
+		await vor(120);
+		expect([x.frisch, zu_sehen(), sah.length]).toEqual([true, 'frisches', 1]);
+	});
+
+	test('und ist die andere Seite da, ist nichts mehr gescheitert, auch wenn diese Frage noch hängt', async () => {
+		antwort = nie;
+		const x = beginnen();
+		void weitertippen(500);
+		await vor(9900);
+		expect([x.frisch, zu_sehen()]).toEqual([undefined, 'frisches']);
+		await vor(200);
+		expect(x.frisch).toBe(true);
+	});
+});
+
+test('zwei im selben Takt sind beide geschützt', async () => {
+	antwort = json(502);
+	expect(await Promise.all([still(invalidate), still(invalidate)])).toEqual([false, false]);
+	// Sonst bekäme SvelteKit das 502 zu sehen und lüde die ganze Seite neu.
+	expect(sah).toEqual([]);
+	antwort = json(200);
+	expect(await Promise.all([still(invalidate), still(invalidate)])).toEqual([true, true]);
 });
 
 describe('Die Seite erfährt es nicht:', () => {
@@ -119,6 +310,7 @@ test('was eine Seite nachreicht, hält den Rest nicht auf', async () => {
 	const wie_kit = async () => {
 		const leser = (await window.fetch(new URL(holt, location.href), {})).body!.getReader();
 		gelesen.push(new TextDecoder().decode((await leser.read()).value));
+		zeigen();
 		void leser.read().then((x) => gelesen.push(new TextDecoder().decode(x.value)));
 	};
 	const halt = new AbortController();
@@ -138,4 +330,14 @@ test('rührt andere Abrufe nicht an', async () => {
 	antwort = json(502);
 	await still(invalidate);
 	expect(sah).toEqual([[502, '{"type":"data"}']]);
+});
+
+test('keine Stelle lädt daran vorbei: Ohne Netz ersetzte SvelteKit die Seite, und ein Schlüssel, der nur einmal dasteht, wäre weg', () => {
+	const src = new URL('../src/', import.meta.url);
+	const dateien = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((d) => /\.(svelte|ts)$/.test(d));
+	const von_hand = dateien.filter((d) => /import \{[^}]*\b(invalidate|invalidateAll|refreshAll)\b[^}]*\} from '\$app\/navigation'/.test(readFileSync(new URL(d, src), 'utf8')));
+	expect(von_hand.length).toBeGreaterThan(0);
+	// Hier geht es geschützt, oder es führt nach einem 401 zur Anmeldung.
+	const duerfen = ['nachlesen.ts', 'nachladen.ts', 'aktualisieren.ts', 'netz.ts', 'live.svelte.ts'].map((d) => `lib/${d}`);
+	expect(von_hand.filter((d) => !duerfen.includes(d))).toEqual([]);
 });

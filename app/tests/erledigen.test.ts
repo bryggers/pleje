@@ -7,12 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Hinweis } from '../src/lib/hinweis.svelte';
 
 /** Was die Seite gerade zeigt; ein Seitenwechsel tauscht es aus. */
-const page = vi.hoisted(() => ({ data: {} as Record<string, unknown>, url: { href: 'https://pleje.example.org/faellig' } }));
+const page = vi.hoisted(() => ({ data: {} as Record<string, unknown>, url: new URL('https://pleje.example.org/faellig') }));
 const post = vi.hoisted(() => ({ hinweise: [] as Hinweis[] }));
 const kit = vi.hoisted(() => ({ geladen: 0, laden: (): unknown => undefined, /** Was eine Seite frisch vom Server zeigt, ohne dass jemand dort ist. */ dort: (_seite: string): unknown => ({ type: 'loaded', data: {} }) }));
-vi.mock('$app/state', () => ({ page }));
+vi.mock('$app/state', () => ({ page, navigating: { to: null } }));
 vi.mock('$app/forms', () => ({ deserialize: JSON.parse }));
-vi.mock('$app/navigation', () => ({ invalidate: async () => (kit.geladen++, kit.laden()), refreshAll: async () => undefined, preloadData: async (seite: string) => kit.dort(seite) }));
+vi.mock('$app/navigation', () => ({ invalidate: async () => (kit.geladen++, await kit.laden(), (page.data = { ...page.data })), refreshAll: async () => undefined, preloadData: async (seite: string) => kit.dort(seite) }));
 vi.mock('../src/lib/pfad', () => ({ pfad: (p: string) => p }));
 vi.mock('../src/lib/hinweis.svelte', () => ({ hinweis_zeigen: (h: Hinweis) => void post.hinweise.push(h) }));
 
@@ -42,7 +42,7 @@ beforeEach(async () => {
 	[aufrufe, antwortet, da] = [[], { nach: 300, mit: JA }, true];
 	post.hinweise.length = 0;
 	Object.assign(kit, { geladen: 0, laden: () => undefined, dort: (seite: string) => ({ type: 'loaded', data: seite === page.url.href ? page.data : {} }) });
-	page.url = { href: 'https://pleje.example.org/faellig' };
+	page.url = new URL('https://pleje.example.org/faellig');
 	vi.stubGlobal('location', { pathname: '/faellig', href: 'https://pleje.example.org/faellig', origin: 'https://pleje.example.org' });
 	vi.stubGlobal('window', { fetch: () => Promise.reject(new Error('Hier holt niemand etwas.')) });
 	page.data = { ueberfaellig: [faellig(sieb, '2026-12-20'), faellig(filter, '2026-12-21')], woche: [], bald: [] };
@@ -155,7 +155,7 @@ describe('Es kommt keine Antwort', () => {
 		void schnell_erledigen(sieb);
 		// Auf der Seite eines anderen Geräts steht auch eine Liste, nur ohne diese Aufgabe.
 		page.data = { aufgaben: [faellig(filter, '2026-12-21')] };
-		page.url = { href: 'https://pleje.example.org/geraete/3' };
+		page.url = new URL('https://pleje.example.org/geraete/3');
 		await vor(10_100);
 		expect(texte()).toEqual([UNKLAR, '„Sieb reinigen“ ist noch nicht eingetragen.']);
 		expect(fragen).toEqual(['https://pleje.example.org/faellig']);

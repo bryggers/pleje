@@ -3,6 +3,7 @@
  * auf Kosten der Seite (lib/still.ts).
  */
 import { invalidate, refreshAll } from '$app/navigation';
+import { page } from '$app/state';
 import { still } from './still';
 import { server_abwarten } from './wecken';
 
@@ -14,8 +15,28 @@ export function seite_gewechselt() {
 }
 
 /** Mit `true` bleibt ein offenes Einstellungsblatt offen. */
-export const laden = () => still(() => invalidate('app:pflege', true), hier.signal);
-export const alles_laden = () => still(() => refreshAll(), hier.signal);
+async function hier_laden(): Promise<boolean> {
+	const { href } = page.url;
+	const da = await still(() => invalidate('app:pflege', true), hier.signal);
+	// Ging inzwischen eine andere Seite auf, dort noch einmal: Vielleicht zeigt sie den Stand von vorhin, und die Zahlen im Rahmen sind noch die alten.
+	return page.url.href === href ? da : hier_laden();
+}
+/**
+ * Nach einer Änderung. Wachte Pleje dabei auf, gilt, was das Nachlesen danach ergibt: Eben Abgehaktes stünde sonst wieder da, bis es
+ * fertig ist. Kam das Frische aus einem anderen Grund nicht, holt es Pleje im Hintergrund nach.
+ */
+export async function laden(): Promise<boolean> {
+	const { signal } = hier;
+	if (await hier_laden()) return true;
+	if (signal.aborted) return laeuft ?? false;
+	void nachlesen();
+	return false;
+}
+/** Beim Herunterziehen. Wachte Pleje dabei auf, ebenso. */
+export async function alles_laden(): Promise<boolean> {
+	const { signal } = hier;
+	return (await still(() => refreshAll(), signal)) || (signal.aborted && nachlesen());
+}
 
 /** Ist der Server länger weg, so oft und in diesem Abstand noch einmal. Danach lädt Pleje beim nächsten Aufwachen ohnehin. */
 const VERSUCHE = 12;
@@ -33,18 +54,19 @@ let nochmal: ReturnType<typeof setTimeout> | undefined;
 export function nachlesen(mal = 1): Promise<boolean> {
 	clearTimeout(nochmal);
 	return (laeuft ??= (async () => {
-		if ((await server_abwarten()) && (await laden())) return true;
+		let signal: AbortSignal;
+		do {
+			({ signal } = hier);
+			if ((await server_abwarten()) && (await hier_laden())) return true;
+			// Wachte Pleje währenddessen auf, hing das in einer Leitung, die es nicht mehr gibt: von vorn.
+		} while (signal.aborted);
 		if (mal < VERSUCHE) nochmal = setTimeout(() => void nachlesen(mal + 1), PAUSE_MS);
 		return false;
 	})().finally(() => (laeuft = null)));
 }
 
-/**
- * Eben aufgewacht. Was davor begann, hängt vielleicht in einer Leitung, die es nicht mehr gibt, und
- * hielte das hier bis zu zwanzig Sekunden auf.
- */
-export async function aufgewacht(): Promise<boolean> {
-	const davor = laeuft;
+/** Eben aufgewacht. Was davor begann, hielte das hier sonst bis zu zwanzig Sekunden auf. */
+export function aufgewacht(): Promise<boolean> {
 	seite_gewechselt();
-	return (await davor) || nachlesen();
+	return nachlesen();
 }

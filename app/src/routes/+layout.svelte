@@ -33,6 +33,7 @@
 	import { zeile_halten, zeile_loslassen } from '#lib/zeile';
 	import { merken, verlassen } from '#lib/verlauf.svelte';
 	import { neue_fassung } from '#lib/neue_fassung';
+	import { foto_unterwegs } from '#lib/aktion';
 	import { blatt_zuerst, ueber_den_einstellungen } from '#lib/zurueck';
 	import { heute } from '#lib/faellig';
 	import { kapsel_gross, kapsel_rollen } from '#lib/kapsel';
@@ -95,7 +96,7 @@
 	const in_einstellungen = $derived(ort.startsWith('/einstellungen'));
 
 	beforeNavigate((weg) => {
-		if (!blatt_zuerst(weg)) neue_fassung(weg, antwortet);
+		if (!blatt_zuerst(weg) && !foto_unterwegs()) neue_fassung(weg, antwortet);
 	});
 	beforeNavigate((weg) => {
 		zeile_halten(weg);
@@ -135,7 +136,11 @@
 				hinweis_zeigen({ text: `Keine Verbindung – Stand: ${zeitpunkt(um)}.` });
 				void nachlesen();
 			},
-			geblieben: () => keine_verbindung()
+			geblieben: () => {
+				keine_verbindung();
+				// Was gerade nachlud, hat der Tipp abgebrochen.
+				void nachlesen();
+			}
 		});
 		return start_merken(begleiten());
 	});

@@ -1,14 +1,15 @@
 /** Nachladen in Pleje (lib/nachlesen.ts). Dass dabei nie die Seite verloren geht, prüft still.test.ts. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const kit = vi.hoisted(() => ({ gelungen: 0, was: [] as unknown[] }));
+const kit = vi.hoisted(() => ({ gelungen: 0, was: [] as unknown[], page: { state: {}, data: {} as object, url: new URL('https://pleje.example.org/geraete') } }));
 /** Wie SvelteKit: holt die Daten der Seite mit `window.fetch` und zeigt sie. Ohne Antwort wartet es. */
 const holen = async (was: unknown) => {
-	await window.fetch(new URL('/geraete/__data.json', location.href), {});
+	await window.fetch(new URL(`${kit.page.url.pathname}/__data.json`, kit.page.url), {});
 	kit.gelungen++;
 	kit.was.push(was);
+	kit.page.data = {};
 };
-vi.mock('$app/state', () => ({ navigating: { to: null }, page: { state: {}, data: {} } }));
+vi.mock('$app/state', () => ({ navigating: { to: null }, page: kit.page }));
 vi.mock('$app/navigation', () => ({ invalidate: (was: string, behalten: boolean) => holen([was, behalten]), refreshAll: () => holen('alles') }));
 vi.mock('../src/lib/wecken', () => ({ server_abwarten: async () => da }));
 
@@ -23,13 +24,19 @@ beforeEach(async () => {
 	vi.stubGlobal('window', { fetch: () => antwort() });
 	vi.stubGlobal('document', new EventTarget());
 	m = await import('../src/lib/nachlesen');
-	[da, antwort, kit.gelungen, kit.was] = [true, gut, 0, []];
+	[da, antwort, kit.gelungen, kit.was, kit.page.url] = [true, gut, 0, [], new URL('https://pleje.example.org/geraete')];
 });
 afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
 });
 const vor = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+/** Eine andere Seite ist da. */
+function wechseln() {
+	Object.assign(kit.page, { url: new URL('https://pleje.example.org/material'), data: {} });
+	m.seite_gewechselt();
+}
+const haengt = () => new Promise<Response>(() => {});
 
 describe('Laden', () => {
 	it('lässt ein offenes Einstellungsblatt offen; Herunterziehen holt alles', async () => {
@@ -37,16 +44,69 @@ describe('Laden', () => {
 		expect(kit.was).toEqual([['app:pflege', true], 'alles']);
 	});
 
-	it('nach einem Seitenwechsel wartet niemand mehr auf die Seite davor, auf die neue schon', async () => {
-		antwort = () => new Promise(() => {});
-		const fertig: boolean[] = [];
-		void m.laden().then((x) => fertig.push(x));
+	it('tippt jemand weiter, lädt es dort noch einmal: Der Rahmen kennt die neuen Zahlen noch nicht', async () => {
+		antwort = haengt;
+		const geladen = m.laden();
 		await vor(50);
-		m.seite_gewechselt();
-		await vor(1);
-		expect(fertig).toEqual([false]);
 		antwort = gut;
-		expect(await m.laden()).toBe(true);
+		wechseln();
+		expect([await geladen, kit.gelungen]).toEqual([true, 1]);
+	});
+
+	it('wer nach dem Abhaken kurz in einer anderen App war: Fertig ist es erst mit den neuen Daten, sonst stünde die Zeile wieder da', async () => {
+		antwort = haengt;
+		const geladen = m.laden();
+		await vor(50);
+		antwort = () => new Promise((ja) => setTimeout(() => void gut().then(ja), 3000));
+		void m.aufgewacht();
+		let fertig: boolean | undefined;
+		void geladen.then((x) => (fertig = x));
+		await vor(2900);
+		expect([fertig, kit.gelungen]).toEqual([undefined, 0]);
+		await vor(200);
+		expect([fertig, kit.gelungen]).toEqual([true, 1]);
+	});
+
+	it('kam nach dem Ja des Servers das Frische nicht, holt es Pleje nach: Sonst stünde weiter „noch 8 da“, und jemand füllte ein zweites Mal auf', async () => {
+		antwort = async () => new Response('', { status: 502 });
+		expect(await m.laden()).toBe(false);
+		await vor(10);
+		expect(kit.gelungen).toBe(0);
+		antwort = gut;
+		await vor(10_100);
+		expect(kit.gelungen).toBe(1);
+		await vor(200_000);
+		expect(kit.gelungen).toBe(1);
+	});
+
+	it('wer herunterzieht und dann weitertippt, liest nicht „Keine Verbindung“', async () => {
+		antwort = haengt;
+		const gezogen = m.alles_laden();
+		await vor(50);
+		wechseln();
+		expect([await gezogen, kit.gelungen]).toEqual([true, 0]);
+		// Ist wirklich keine da, schon.
+		antwort = async () => new Response('', { status: 502 });
+		expect(await m.alles_laden()).toBe(false);
+	});
+
+	it('wer beim Herunterziehen kurz in einer anderen App war, auch nicht, wenn das Netz danach da ist', async () => {
+		antwort = haengt;
+		const ziehen = async () => {
+			const gezogen = m.alles_laden();
+			await vor(50);
+			void m.aufgewacht();
+			return gezogen;
+		};
+		const erstes = ziehen();
+		await vor(60);
+		antwort = gut;
+		// Noch einmal weg und wieder da: Der Abruf von eben hängt auch.
+		void m.aufgewacht();
+		expect(await erstes).toBe(true);
+		da = false;
+		antwort = haengt;
+		expect(await ziehen()).toBe(false);
 	});
 });
 
@@ -74,6 +134,20 @@ describe('Nachlesen', () => {
 		// Und der alte versucht es nicht später noch einmal.
 		await vor(60_000);
 		expect(kit.gelungen).toBe(1);
+	});
+
+	it('zeigt die nächste Seite nur den Stand von vorhin, liest es dort weiter', async () => {
+		antwort = haengt;
+		void m.nachlesen();
+		await vor(50);
+		wechseln();
+		// So sagt es das Layout, sobald sie dasteht. Es wartet mit, statt sich mit dem alten Stand zufriedenzugeben.
+		const danach = m.nachlesen();
+		await vor(50);
+		expect(kit.gelungen).toBe(0);
+		antwort = gut;
+		await vor(25_000);
+		expect([await danach, kit.gelungen]).toEqual([true, 1]);
 	});
 
 	it('ohne etwas davor lädt es beim Aufwachen genau einmal', async () => {

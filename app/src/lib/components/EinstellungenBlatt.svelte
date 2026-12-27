@@ -30,8 +30,9 @@
 	/**
 	 * Bei jedem Öffnen frisch: Die App lebt tagelang, und Personen, Schlüssel und
 	 * Verbindungen ändern sich ohne sie. Bis es da ist, steht das vom letzten Mal.
+	 * `true`: Es ist da.
 	 */
-	async function laden(wieder: boolean, leise = false) {
+	async function laden(wieder: boolean, leise = false): Promise<boolean> {
 		clearTimeout(nochmal);
 		const neu = await einstellungen_laden(wieder).catch(() => null);
 		if (neu) daten = neu;
@@ -41,6 +42,7 @@
 			else nochmal = setTimeout(() => offen && void laden(true, true), NOCHMAL_MS);
 			if (!leise) keine_verbindung();
 		}
+		return !!neu;
 	}
 	const NOCHMAL_MS = 3000;
 	let nochmal: ReturnType<typeof setTimeout> | undefined;
@@ -48,7 +50,7 @@
 	/** Nach einer Änderung: erst die Seite darunter (Zahl, Banner), dann das Blatt. */
 	async function neu_laden() {
 		await seite_laden();
-		await laden(false);
+		return laden(false);
 	}
 
 	let huelle: HTMLDivElement | undefined = $state();

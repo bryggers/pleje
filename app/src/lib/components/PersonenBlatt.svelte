@@ -4,12 +4,14 @@
 	 * zum neuen Passwort (nur lokale Konten). Links stehen genau einmal da;
 	 * gespeichert ist nur ihr Hash. Regeln: lib/server/personen.ts.
 	 */
+	import { onDestroy } from 'svelte';
 	import Formblatt from './Formblatt.svelte';
 	import { aktion, kam_an } from '#lib/aktion';
 	import { kopieren } from '#lib/kopieren';
 	import { ansagen } from '#lib/ansage';
 	import { gelesen, nachfragen } from '#lib/tippen';
 	import { EIN_SATZ } from '#lib/vorlesen';
+	import { klaeren } from '#lib/wecken';
 	import type { EinstellungenDaten } from '#lib/einstellungen';
 
 	let {
@@ -24,11 +26,16 @@
 	let sicher = $state<string | null>(null);
 	let sendet = $state(false);
 
+	let hier = true;
+	onDestroy(() => (hier = false));
+	/** Solange nicht klar ist, ob es ankam, ruht der Knopf. Warum, steht auch da, wenn das Blatt inzwischen zu war. */
+	let unklar: string | null = null;
+
 	let war_offen = false;
 	$effect(() => {
 		if (offen && !war_offen) {
 			link = null;
-			fehler = null;
+			fehler = unklar;
 			sicher = null;
 		}
 		war_offen = offen;
@@ -42,14 +49,22 @@
 		sendet = true;
 		fehler = null;
 		const r = await aktion<T>(`/einstellungen?/${was}`, felder);
-		sendet = false;
 		sicher = null;
 		if (!r.ok) fehler = r.fehler;
 		else if (danach) {
 			danach(r.daten);
 			if (link) ansagen(`${link.titel}: Der Link steht oben.`);
 		}
-		if (kam_an(r)) await ongeaendert();
+		if (!kam_an(r)) {
+			// Vielleicht steht es trotzdem schon in der Liste. Bis die da ist, legt kein zweiter Tipp es noch einmal an.
+			unklar = fehler;
+			await klaeren(ongeaendert, () => hier);
+			unklar = null;
+			sendet = false;
+			return;
+		}
+		sendet = false;
+		await ongeaendert();
 	}
 
 	const einladen = () =>

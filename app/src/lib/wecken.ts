@@ -34,3 +34,13 @@ export function server_abwarten(): Promise<boolean> {
 		return false;
 	})().finally(() => (laeuft = null)));
 }
+
+/** Antwortet der Server, und das Frische kommt trotzdem nicht, dann erst nach dieser Pause noch einmal. */
+const KLAEREN_MS = 3000;
+/**
+ * Kam auf etwas keine Antwort, das neu anlegt: wartet, bis `laden` die Liste geholt hat, so lange es dauert und `noch` gilt.
+ * Vorher legte ein zweiter Tipp es vielleicht noch einmal an.
+ */
+export async function klaeren(laden: () => Promise<unknown>, noch: () => boolean): Promise<void> {
+	while (noch() && !((await server_abwarten()) && (await laden()))) await warten(KLAEREN_MS);
+}

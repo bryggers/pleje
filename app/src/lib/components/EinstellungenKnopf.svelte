@@ -6,7 +6,7 @@
 	 */
 	import { navigating, page } from '$app/state';
 	import { preloadData, pushState } from '$app/navigation';
-	import { als_blatt, blatt_schliessen } from '#lib/einstellungen';
+	import { als_blatt, blatt_schliessen, frische_adresse } from '#lib/einstellungen';
 	import Plakette from './Plakette.svelte';
 	import { pfad } from '#lib/pfad';
 
@@ -15,7 +15,7 @@
 
 	/** Schon beim Aufsetzen des Fingers laden, damit das Blatt sofort kommt. */
 	function vorladen() {
-		if (als_blatt()) void preloadData(pfad('/einstellungen')).catch(() => {});
+		if (als_blatt()) void preloadData(frische_adresse()).catch(() => {});
 	}
 
 	async function tippen(e: MouseEvent) {
