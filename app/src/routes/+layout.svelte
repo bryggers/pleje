@@ -25,6 +25,8 @@
 	import Klopft from '#lib/components/Klopft.svelte';
 	import Plakette from '#lib/components/Plakette.svelte';
 	import { nach_tipp_sehen } from '#lib/angetippt';
+	import { aufgesetzt, doppelklick, gehalten } from '#lib/doppelklick';
+	import { nicht_oeffnen } from '#lib/fallen';
 	import { fokus_bewahren } from '#lib/fokus';
 	import { nur_gemeintes } from '#lib/gemeint';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
@@ -35,7 +37,7 @@
 	import { merken, verlassen } from '#lib/verlauf.svelte';
 	import { neue_fassung } from '#lib/neue_fassung';
 	import { foto_unterwegs } from '#lib/aktion';
-	import { blatt_zuerst, ueber_den_einstellungen } from '#lib/zurueck';
+	import { blaetter_zu, blatt_zuerst, ueber_den_einstellungen } from '#lib/zurueck';
 	import { heute } from '#lib/faellig';
 	import { kapsel_gross, kapsel_rollen } from '#lib/kapsel';
 	import type { Symbolname } from '#lib/symbole';
@@ -237,12 +239,19 @@
 		void worker_anmelden().catch(() => undefined);
 	});
 
+	/** Dorthin, wovon eine Mitteilung handelt. Was gerade offen ist, geht vorher zu. */
+	async function hingehen(ziel: string) {
+		if (!(await blaetter_zu())) return;
+		await server_abwarten();
+		await goto(ziel, { invalidateAll: true });
+	}
+
 	// Verschluckt iOS den Tipp auf eine Mitteilung, bietet Pleje sie selbst an.
 	/** Nur ob, nicht wer: Lädt die Seite nach, soll das Nachsehen nicht von vorn beginnen. */
 	const angemeldet = $derived(Boolean(data.benutzer));
 	const in_ha = $derived(Boolean(page.data.basis));
 	$effect(() => {
-		if (angemeldet && !in_ha) return nach_tipp_sehen((ziel) => server_abwarten().then(() => goto(ziel, { invalidateAll: true })));
+		if (angemeldet && !in_ha) return nach_tipp_sehen(hingehen);
 	});
 
 	/*
@@ -255,8 +264,7 @@
 		const nachricht = (e: MessageEvent) => {
 			const d = e.data as { art?: string; pfad?: string } | null;
 			if (d?.art === 'oeffnen' && typeof d.pfad === 'string' && d.pfad.startsWith('/')) {
-				const ziel = pfad(d.pfad);
-				void server_abwarten().then(() => goto(ziel, { invalidateAll: true }));
+				void hingehen(pfad(d.pfad));
 			}
 		};
 		navigator.serviceWorker.addEventListener('message', nachricht);
@@ -271,7 +279,8 @@
 	 * Seitenleiste ein und aus.
 	 */
 	function taste(e: KeyboardEvent) {
-		if (e.altKey || e.shiftKey || e.defaultPrevented || ohne_leiste) return;
+		// „/“ liegt auf einer deutschen Tastatur auf ⇧7.
+		if (e.altKey || (e.shiftKey && e.key !== '/') || e.defaultPrevented || ohne_leiste) return;
 		if (document.querySelector('dialog[open]') || page.state.einstellungen) return;
 		if (e.metaKey && e.ctrlKey) {
 			if (e.key.toLowerCase() === 's' && breit()) {
@@ -347,9 +356,18 @@
 
 <svelte:window
 	onkeydown={taste}
-	onclickcapture={tipp_weiterreichen}
-	onpointerdowncapture={() => document.documentElement.classList.add('zeiger')}
+	onclickcapture={(e) => {
+		doppelklick(e);
+		if (!e.defaultPrevented) tipp_weiterreichen(e);
+	}}
+	ondragover={nicht_oeffnen}
+	ondrop={nicht_oeffnen}
+	onpointerdowncapture={(e) => {
+		aufgesetzt(e);
+		document.documentElement.classList.add('zeiger');
+	}}
 	onkeydowncapture={(e) => {
+		gehalten(e);
 		// Fokusrahmen nur für die Tastatur (app.css, `html.zeiger`, aus Styr).
 		if (e.key === 'Tab' || e.key.startsWith('Arrow')) document.documentElement.classList.remove('zeiger');
 	}}

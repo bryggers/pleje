@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** Neues Gerät oder bestehendes ändern, mit Raum und Symbol. */
 	import { goto } from '$app/navigation';
+	import { navigating, page } from '$app/state';
 	import { laden } from '#lib/nachlesen';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import Formblatt from './Formblatt.svelte';
@@ -9,6 +10,7 @@
 	import { ARTEN } from '#lib/arten';
 	import { pfad } from '#lib/pfad';
 	import { gelesen, nachfragen } from '#lib/tippen';
+	import { blaetter_zu } from '#lib/zurueck';
 
 	type Vorhanden = {
 		id: number;
@@ -60,11 +62,15 @@
 		war_offen = offen;
 	});
 
+	/** Liegt schon wieder eins offen? Das hier fährt nach dem Sichern noch hinaus und zählt nicht. */
+	const blatt_offen = () => [...document.querySelectorAll('dialog:modal')].some((d) => !d.querySelector(':scope > [inert]'));
+
 	async function sichern(e: SubmitEvent) {
 		e.preventDefault();
 		if (sendet) return;
 		sendet = true;
 		const wer = name;
+		const hier = page.url.pathname;
 		const r = await aktion<{ geraet_id: number }>(geraet ? `/geraete/${geraet.id}?/geraet` : '/geraete?/geraet', {
 			name,
 			art,
@@ -81,7 +87,11 @@
 		}
 		onschliessen();
 		await laden();
-		if (!geraet) await goto(pfad(`/geraete/${r.daten.geraet_id}?von=/geraete`));
+		if (geraet) return;
+		const hin = () => goto(pfad(`/geraete/${r.daten.geraet_id}?von=/geraete`));
+		// Bei langsamer Leitung ist man inzwischen vielleicht schon woanders oder beim nächsten Gerät. Von dort reißt einen niemand weg.
+		if (page.url.pathname === hier && !navigating.to && !blatt_offen()) await hin();
+		else hinweis_zeigen({ text: `„${wer}“ ist angelegt.`, ansehen: async () => void ((await blaetter_zu()) && (await hin())) });
 	}
 
 	async function entfernen() {
@@ -90,13 +100,15 @@
 			return;
 		}
 		if (!gelesen()) return;
+		const hier = page.url.pathname;
 		const r = await aktion(`/geraete/${geraet!.id}?/geraet_entfernen`, { id: String(geraet!.id) });
 		if (!r.ok) {
 			fehler = r.fehler;
 			return;
 		}
 		onschliessen();
-		await goto(pfad('/geraete'), { invalidateAll: true });
+		if (page.url.pathname === hier && !navigating.to) await goto(pfad('/geraete'), { invalidateAll: true });
+		else await laden();
 	}
 </script>
 

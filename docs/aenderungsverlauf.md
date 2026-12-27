@@ -2,6 +2,23 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-27: **Mit Maus und Tastatur durchgegangen.**
+  - „Später“ in Safari: Wer ein Datum tippte und dann doch „Abbrechen“ oder Escape drückte, verschob die Aufgabe
+    trotzdem. In Chrome kam man mit den Pfeiltasten nicht ins nächste Jahr. Beides geht jetzt.
+  - Stand ein Blatt offen und kam eine Mitteilung dazwischen, führte der Tipp darauf zum anderen Gerät, das Blatt
+    aber blieb, und „Sichern“ schrieb ins falsche. Jetzt geht es vorher zu und fragt, wenn etwas getippt ist.
+  - Ein Doppelklick gilt dem, was der erste Klick traf, und nicht dem, was danach an derselben Stelle liegt. Eine
+    gehaltene Taste drückt einmal. In „Heute noch offen“ hakte Enter sonst im Takt ab und wieder zurück.
+  - Escape bricht das Ziehen einer Zeile ab. Bisher war sie nach dem Loslassen trotzdem erledigt.
+  - Unter „Erledigt“ warf „Aufgabe bearbeiten“ eine getippte Notiz ohne Nachfrage weg. Nach dem Sichern der Anleitung
+    fragte Escape dafür, obwohl nichts mehr offen war.
+  - Kommt „Rückgängig“, während ein Blatt offen ist, lässt es sich auch dort drücken. Geht das Blatt erst danach auf,
+    wartet der Hinweis darunter.
+  - Bei langsamer Leitung reißt „Neues Gerät“ niemanden mehr von der Seite weg, auf der er inzwischen ist.
+  - Hängt die Leitung beim Anmelden, sagt Pleje das nach 15 Sekunden. Bisher stand der Knopf über eine Minute grau da.
+  - `/` springt auch auf einer deutschen Tastatur in die Suche, und nach dem Kreuz im Suchfeld schreibt man gleich weiter.
+  - Fällt eine Datei ins Fenster, öffnet der Browser sie nicht mehr anstelle von Pleje. Gedruckt wird nur der Inhalt,
+    ohne Seitenleiste.
 - 2026-12-27: **Anklopfen statt Schlüssel kopieren.** Unterscheiden sich die Adressen nur im Namen, findet
   Pleje Styr und Vink selbst. „Verbinden“ antippen, in der anderen App die Zahl vergleichen und erlauben,
   fertig. Umgekehrt klopfen Styr und Vink auch bei Pleje an ([Verbinden](verbindungen.md)). Beide brauchen

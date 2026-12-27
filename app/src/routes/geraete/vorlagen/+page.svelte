@@ -6,11 +6,13 @@
 	 */
 	import { deserialize } from '$app/forms';
 	import { goto } from '$app/navigation';
+	import { navigating, page } from '$app/state';
 	import ArtSymbol from '#lib/components/ArtSymbol.svelte';
 	import Seite from '#lib/components/Seite.svelte';
 	import Symbol from '#lib/components/Symbol.svelte';
 	import { spuerbar } from '#lib/haptik';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
+	import { laden } from '#lib/nachlesen';
 	import { pfad } from '#lib/pfad';
 	import { fest } from '#lib/umbruch';
 	import { VORLAGEN, vorlage_text } from '#lib/vorlagen';
@@ -29,13 +31,16 @@
 		fehler = null;
 		const form = new FormData();
 		for (const n of gewaehlt) form.append('geraet', n);
+		const hier = page.url.pathname;
 		const r = await fetch(pfad('/geraete/vorlagen?/anlegen'), { method: 'POST', body: form, headers: { 'x-sveltekit-action': 'true', accept: 'application/json' } })
 			.then(async (a) => deserialize(await a.text()))
 			.catch(() => null);
 		sendet = false;
 		if (r?.type === 'success') {
 			const zahl = Number(r.data?.zahl ?? 0);
-			await goto(pfad('/geraete'), { replaceState: true, invalidateAll: true });
+			// Wer nicht gewartet hat, bleibt, wo er ist.
+			if (page.url.pathname === hier && !navigating.to) await goto(pfad('/geraete'), { replaceState: true, invalidateAll: true });
+			else await laden();
 			hinweis_zeigen({ text: zahl === 1 ? 'Ein Gerät angelegt. Alles zählt ab heute.' : `${zahl}\u00a0Geräte angelegt. Alles zählt ab heute.` });
 		} else fehler = r?.type === 'failure' ? String(r.data?.fehler ?? 'Das ging nicht.') : 'Keine Verbindung zu Pleje.';
 	}
@@ -69,7 +74,7 @@
 		</section>
 	{/each}
 
-	<div class="leiste">
+	<div class="leiste" data-klebt-unten>
 		{#if fehler}<p class="fehler" role="alert">{fehler}</p>{/if}
 		<button type="button" class="hauptknopf" disabled={!gewaehlt.length || sendet} onclick={() => void anlegen()}>
 			{gewaehlt.length === 0 ? 'Geräte wählen' : gewaehlt.length === 1 ? 'Ein Gerät anlegen' : `${gewaehlt.length}\u00a0Geräte anlegen`}
@@ -154,6 +159,11 @@
 		.leiste {
 			bottom: var(--raum-4);
 		}
+	}
+
+	/* Was die Tastatur mit Tab ins Bild holt, liegt auch nicht unter diesem Knopf (app.css › html). */
+	:global(html:has([data-klebt-unten]):not(.blatt-offen, .einstellungen-offen)) {
+		scroll-padding-bottom: calc(var(--kapsel-unten, 0px) + var(--kapsel-hoehe, 0px) + var(--zeile) + 2 * var(--raum-4));
 	}
 
 	.hauptknopf {

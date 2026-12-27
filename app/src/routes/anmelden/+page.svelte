@@ -6,6 +6,7 @@
 	 */
 	import { enhance } from '$app/forms';
 	import { eingabe } from '#lib/eingabe';
+	import { befristen } from '#lib/frist';
 	import { am_netz, keine_verbindung } from '#lib/netz';
 	import Anmeldeseite from '#lib/components/Anmeldeseite.svelte';
 	import Feld from '#lib/components/Feld.svelte';
@@ -35,8 +36,9 @@
 			<form
 				method="POST"
 				use:eingabe
-				use:enhance={() => {
+				use:enhance={(e) => {
 					sendet = true;
+					befristen(e);
 					return async ({ result, update }) => {
 						sendet = false;
 						if (result.type === 'error' && am_netz(result.error)) return keine_verbindung();

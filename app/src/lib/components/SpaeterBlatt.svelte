@@ -7,7 +7,7 @@
 	import { auslassen, verschieben } from '#lib/erledigen';
 	import { datum_lesbar, heute, plus, type Faelligkeit } from '#lib/faellig';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
-	import { auslassbar } from '#lib/aufgabe_form';
+	import { auslassbar, NACH_HEUTE } from '#lib/aufgabe_form';
 	import { fest } from '#lib/umbruch';
 
 	let {
@@ -47,8 +47,6 @@
 		fehler = nein;
 		if (!nein) onschliessen();
 	}
-	/** Beim Tippen am Mac meldet das Feld jede Ziffer des Jahres, erst „0002“, dann „0020“. */
-	const jahr_fertig = (d: string) => d >= '1000';
 	/** iOS trägt beim Öffnen des Kalenders sofort heute ein und meldet jeden angetippten Tag. Dort zählt, was dasteht, wenn er zugeht. */
 	const kalender = () => matchMedia('(pointer: coarse)').matches;
 	function kalender_zu() {
@@ -58,6 +56,24 @@
 	}
 	const auf = (bis: string) => aufgabe && void tun(() => verschieben(aufgabe, bis, vorher));
 
+	let gedrueckt = false;
+	/**
+	 * Chromium meldet das Datum mit jeder Ziffer und jedem Pfeil, erst „0002“, dann „0020“: Bis es nach heute
+	 * liegt, ist noch jemand dabei. Safari meldet es mit Enter oder wenn das Feld den Fokus verliert. Nimmt ihm
+	 * den ein Klick, gilt erst, was der tut: „Abbrechen“ verschöbe sonst trotzdem.
+	 */
+	function getippt(e: Event) {
+		if (kalender() || datum < morgen) return;
+		const jetzt = () => offen && !sendet && auf(datum);
+		if (gedrueckt && document.activeElement !== e.currentTarget) window.addEventListener('pointerup', () => setTimeout(jetzt), { once: true });
+		else jetzt();
+	}
+
+	/** Wer es mit Enter abschickt, ist fertig und soll erfahren, warum nichts geschieht. */
+	function eingabetaste(e: KeyboardEvent) {
+		if (e.key === 'Enter' && datum && datum < morgen) fehler = NACH_HEUTE;
+	}
+
 	/** Nach einem Kalender nur bis zum Termin: Danach ist der Müll weg, und der nächste fiele still aus. */
 	const termin = $derived(aufgabe?.faellig.termin ?? null);
 	const morgen = $derived(plus(tag, 1, 'tage'));
@@ -66,6 +82,8 @@
 	);
 	const spaetestens = $derived([plus(tag, aufgabe?.wichtig ? 1 : 24, 'monate'), ...(termin ? [termin] : [])].sort()[0]);
 </script>
+
+<svelte:window onpointerdowncapture={() => (gedrueckt = true)} onpointerupcapture={() => (gedrueckt = false)} onpointercancelcapture={() => (gedrueckt = false)} />
 
 <Formblatt {offen} titel="Später" klein {onschliessen}>
 	{#snippet links()}
@@ -90,7 +108,9 @@
 							bind:value={datum}
 							min={morgen}
 							max={spaetestens}
-							onchange={() => !kalender() && jahr_fertig(datum) && auf(datum)}
+							oninput={() => (fehler = null)}
+							onchange={getippt}
+							onkeydown={eingabetaste}
 							onblur={kalender_zu}
 						/>
 					</label>

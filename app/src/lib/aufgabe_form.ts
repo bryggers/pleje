@@ -120,9 +120,10 @@ export function aufgabe_aus_form(form: FormData, heute: string, bisher: string |
 	return 'Bitte wählen, wann die Aufgabe dran ist.';
 }
 
+export const NACH_HEUTE = 'Bitte einen Tag nach heute wählen.';
 /** Wichtige Aufgaben höchstens um einen Monat verschieben, sonst wird aus „wichtig“ nichts. */
 export function verschieben_fehler(bis: string, heute: string, wichtig: boolean, termin: string | null = null): string | null {
-	if (!ist_tag(bis) || bis <= heute) return 'Bitte einen Tag nach heute wählen.';
+	if (!ist_tag(bis) || bis <= heute) return NACH_HEUTE;
 	if (termin && bis > termin) return 'Da ist der Termin schon vorbei. Fällt er aus, geht „Diesmal auslassen“.';
 	if (wichtig && bis > plus(heute, 1, 'monate')) return 'Wichtige Aufgaben höchstens um einen Monat verschieben.';
 	if (bis > plus(heute, 2, 'jahre')) return 'Höchstens zwei Jahre.';

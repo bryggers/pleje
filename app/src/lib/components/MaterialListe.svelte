@@ -15,7 +15,7 @@
 	import { auf_vorrat, bestand_text, menge_text, type GeraetWahl, type Posten } from '#lib/material';
 	import { datum_lesbar, heute } from '#lib/faellig';
 	import { auffrischen, rueckgaengig } from '#lib/rueckgaengig';
-	import { einzeln } from '#lib/tippen';
+	import { einzeln, GLEITET_MS } from '#lib/tippen';
 	import { fest } from '#lib/umbruch';
 
 	let {
@@ -36,7 +36,7 @@
 	let laufend = $state(0);
 	const sendet = $derived(laufend > 0);
 	/** Aus „Bestellt“ wird an derselben Stelle „Angekommen“. */
-	const knopf = einzeln();
+	const knopf = einzeln(GLEITET_MS);
 	const blatt = $derived(posten.find((p) => p.id === gewaehlt) ?? null);
 
 	function wofuer(p: Posten): string {

@@ -33,6 +33,7 @@
 	/** Beim Hinausfahren steht noch da, worum es ging. */
 	const gezeigt = bis_zuletzt(() => aufgabe);
 
+	let blatt: Formblatt | undefined = $state();
 	let anleitung_offen = $state(false);
 	let am = $state(heute());
 	/** Wer weit Zurückliegendes nachträgt, hat das Material längst verbraucht. Hat jemand den Schalter selbst gestellt, gilt das. */
@@ -85,7 +86,7 @@
 
 </script>
 
-<Formblatt fragt offen={!!aufgabe} titel="Erledigt" klein {onschliessen} onweg={gezeigt.leeren}>
+<Formblatt bind:this={blatt} fragt offen={!!aufgabe} titel="Erledigt" klein {onschliessen} onweg={gezeigt.leeren}>
 	{#snippet links(weg)}
 		<button type="button" class="kopfknopf" onclick={weg}>Abbrechen</button>
 	{/snippet}
@@ -158,7 +159,7 @@
 						<button type="button" class="blatt-knopfzeile" onclick={() => (anleitung_offen = true)}>Anleitung anlegen</button>
 					{/if}
 					{#if onbearbeiten}
-						<button type="button" class="blatt-knopfzeile" onclick={() => onbearbeiten(x.id)}>Aufgabe bearbeiten</button>
+						<button type="button" class="blatt-knopfzeile" onclick={() => blatt?.weg(() => onbearbeiten(x.id))}>Aufgabe bearbeiten</button>
 					{/if}
 				</div>
 			{/if}

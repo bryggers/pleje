@@ -37,7 +37,8 @@ export function begleiten(): typeof fetch {
 		// In die Angaben hinein statt in eine Kopie: An ihnen erkennt SvelteKit beim Entwickeln seine eigenen Abrufe.
 		// `no-store`: Sonst wartet in Chrome jede Frage an dieselbe Adresse, bis die davor Antwort hat. Hängt die in einer toten Leitung, hülfe auch Nachfragen nicht.
 		const mit = (signal: AbortSignal) => holen(was, Object.assign(wie ?? {}, { signal, cache: 'no-store' }));
-		const dieser = [...unsere].find((a) => a.pfad === url.pathname);
+		const passende = [...unsere].filter((a) => a.pfad === url.pathname);
+		const dieser = passende.find((a) => !a.signal.aborted) ?? passende[0];
 		if (!dieser) return seite_holen(url, mit);
 		unsere.delete(dieser);
 		return nachgeladen(url, behutsam_holen(mit, { ...dieser, seite: adresse(url) }));
@@ -90,6 +91,9 @@ export function still(neu: () => Promise<unknown>, abbruch?: AbortSignal): Promi
 	return (juengstes = dieses);
 }
 
+/** So lange fragt SvelteKit vielleicht noch, nachdem hier niemand mehr wartet. */
+const NACHZUEGLER_MS = 100;
+
 /** `true` heißt hier nur, dass eine Antwort kam. */
 async function einmal(neu: () => Promise<unknown>, abbruch?: AbortSignal): Promise<boolean> {
 	if (abbruch?.aborted) return false;
@@ -103,8 +107,13 @@ async function einmal(neu: () => Promise<unknown>, abbruch?: AbortSignal): Promi
 			sagen(frisch);
 		};
 		const aufgeben = () => {
+			const steht_noch_aus = unsere.has(meiner);
 			halt.abort();
 			ende(false);
+			if (!steht_noch_aus) return;
+			// SvelteKit fragt erst einen Augenblick nach dem Anstoß. Kennt der Abruf uns dann nicht mehr, ist er ungeschützt, und scheitert er, lädt SvelteKit die ganze Seite neu. Beim Start immer wieder von vorn.
+			unsere.add(meiner);
+			setTimeout(() => unsere.delete(meiner), NACHZUEGLER_MS);
 		};
 		const uhr = setTimeout(aufgeben, HOECHSTENS_MS);
 		abbruch?.addEventListener('abort', aufgeben, { once: true });

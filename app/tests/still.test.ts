@@ -81,6 +81,41 @@ test('liegt ein Blatt mit eigener Adresse darüber, gilt der Schutz der Seite da
 	expect(sah).toEqual([]);
 });
 
+test('bricht jemand ab, bevor SvelteKit fragt, bleibt auch dieser Abruf geschützt: Sonst lüde es bei einem 502 die ganze Seite neu, beim Start immer wieder', async () => {
+	const halt = new AbortController();
+	antwort = json(502);
+	const erstes = still(invalidate, halt.signal);
+	// Noch im selben Takt, wie beim Start nach `afterNavigate`.
+	halt.abort();
+	expect(await erstes).toBe(false);
+	await vor(50);
+	expect(sah).toEqual([]);
+	// Das nächste fragt für sich, und ein Abruf von SvelteKit selbst gehört danach wieder ihm.
+	antwort = json(200);
+	expect(await still(invalidate)).toBe(true);
+	await vor(200);
+	await invalidate();
+	expect(sah).toEqual([[200, '{"type":"data"}'], [200, '{"type":"data"}']]);
+});
+
+test('beginnt gleich danach das nächste, bekommt es die Antwort und nicht das abgebrochene', async () => {
+	const halt = new AbortController();
+	const erstes = still(invalidate, halt.signal);
+	halt.abort();
+	const zweites = still(invalidate);
+	expect([await erstes, await zweites]).toEqual([false, true]);
+});
+
+test('kam das abgebrochene nie zum Fragen, nimmt es dem nächsten nicht die Antwort weg', async () => {
+	const halt = new AbortController();
+	void still(() => new Promise(() => {}), halt.signal);
+	halt.abort();
+	let frisch: boolean | undefined;
+	void still(invalidate).then((ja) => (frisch = ja));
+	await vor(50);
+	expect(frisch).toBe(true);
+});
+
 describe('Verwirft SvelteKit das Ergebnis', () => {
 	const nach_100_ms = () => new Promise<Response>((ja) => setTimeout(() => void json(200)().then(ja), 100));
 	const nie = () => new Promise<Response>(() => {});

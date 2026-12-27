@@ -65,7 +65,7 @@ Kopf jeder Datei:
 | `lib/dialog.ts`, `lib/blattzug.ts` | wie Blätter kommen, gehen und sich unterwegs greifen lassen |
 | `lib/uebergang.ts`, `lib/ebenen.ts` | Schieben zwischen den Ebenen, die Leiste unten bleibt stehen |
 | `lib/gleiten.ts` | wie eine Zeile kommt und geht und der Rest aufrückt |
-| `lib/zurueck.ts`, `lib/verlauf.svelte.ts` | Zurückwischen schließt zuerst das Blatt, „‹ …“ findet die Liste wieder |
+| `lib/zurueck.ts`, `lib/verlauf.svelte.ts` | Zurückwischen schließt zuerst das Blatt, „‹ …“ findet die Liste wieder. Führt eine Mitteilung woandershin, gehen vorher alle Blätter zu |
 | `lib/haptik.ts`, `lib/eingabe.ts` | der spürbare Tipp, die Eingabetaste |
 | `lib/zeile.ts`, `lib/wo_war.ts` | die angetippte Zeile bleibt grau, jeder Bereich merkt sich zehn Minuten, wo man war |
 | `lib/nachschub.svelte.ts`, `ListenEnde.svelte` | eine lange Liste kommt beim Rollen nach. Wer zurückkommt, findet sie so lang vor, wie sie war, und Frisches holt sie in einem Zug |
@@ -77,10 +77,14 @@ Kopf jeder Datei:
 | `lib/umbruch.ts` | Zahl und Einheit bleiben in einer Zeile |
 | `lib/gemeint.ts` | ein Klick gilt nur dem, worauf der Finger kam, auch wenn beim Loslassen etwas anderes dort liegt |
 | `lib/tippen.ts`, `lib/stelle.ts` | der zweite Tipp eines Doppeltipps: „Wirklich löschen?“ gilt erst, wenn man es lesen konnte, und wo eben noch „Rückgängig“ stand, gilt eine halbe Sekunde lang nichts |
+| `lib/doppelklick.ts` | ein Doppelklick gilt dem, was der erste Klick traf, und eine gehaltene Taste drückt einmal |
+| `lib/fallen.ts`, `lib/frist.ts` | eine Datei, die ins Fenster fällt, ersetzt die App nicht. Ein Formular wartet höchstens 15 Sekunden auf Antwort |
 | `lib/neue_fassung.ts` | nach einem Update lädt der nächste Wechsel ganz neu |
 
 Was man dabei leicht wieder kaputtmacht:
 
+- **Ein Datumsfeld am Mac** meldet in Chromium jede Ziffer, erst das Jahr 2, dann 20. Safari meldet es erst mit Enter oder
+  wenn das Feld den Fokus verliert, also auch mit dem Klick auf „Abbrechen“.
 - **Haptik** gibt iOS seit 26.5 nur, wenn der Finger selbst ein Label trifft, zu dem ein `<input switch>` gehört. Aus Code
   ausgelöst bleibt es stumm. Der Schalter muss im Label liegen, sonst tut der Knopf mit VoiceOver nichts. Und das Label muss
   den Tipp überleben: Baut ihn jemand im selben Augenblick neu, ist nichts zu spüren.

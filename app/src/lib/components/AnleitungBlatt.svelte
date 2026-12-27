@@ -112,7 +112,7 @@
 	}
 </script>
 
-<Formblatt fragt {offen} ruht="unveraendert" titel="Anleitung" {onschliessen}>
+<Formblatt fragt={bearbeiten} {offen} ruht="unveraendert" titel="Anleitung" {onschliessen}>
 	{#snippet links(weg)}
 		{#if bearbeiten}<button type="button" class="kopfknopf" onclick={weg}>Abbrechen</button>{/if}
 	{/snippet}
@@ -192,7 +192,7 @@
 					</div>
 				{/if}
 				{#if bearbeiten && a.fotos.length < FOTOS_MAX}
-					<label class="blatt-zeile neu">
+					<label class="blatt-zeile neu" data-sofort>
 						<span>{sendet ? 'Sichert …' : 'Foto aufnehmen oder wählen'}</span>
 						<span class="wert">{a.fotos.length} von {FOTOS_MAX}</span>
 						<input class="nur-vorlesen" type="file" accept="image/*" onchange={foto_neu} disabled={sendet} />

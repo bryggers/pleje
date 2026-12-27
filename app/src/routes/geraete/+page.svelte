@@ -13,7 +13,7 @@
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
 	import GeraetBlatt from '#lib/components/GeraetBlatt.svelte';
 	import Gruppenkopf from '#lib/components/Gruppenkopf.svelte';
-	import { suchfeld } from '#lib/eingabe';
+	import { kreuz, suchfeld } from '#lib/eingabe';
 	import { pfad } from '#lib/pfad';
 	import { fest } from '#lib/umbruch';
 
@@ -67,7 +67,7 @@
 			use:suchfeld={() => (suche = '')}
 		/>
 		{#if suche}
-			<button type="button" class="leeren" aria-label="Suche leeren" onclick={() => (suche = '')}>
+			<button type="button" class="leeren" aria-label="Suche leeren" use:kreuz onclick={() => (suche = '')}>
 				<Symbol name="leeren" groesse="1.05em" />
 			</button>
 		{/if}
