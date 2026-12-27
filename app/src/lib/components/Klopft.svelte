@@ -10,7 +10,7 @@
 	import Klopfblatt from './Klopfblatt.svelte';
 	import { aktion } from '#lib/aktion';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
-	import { TEXTE } from '#lib/klopfen';
+	import { ERLAUBT, TEXTE } from '#lib/klopfen';
 	import { NAMEN } from '#lib/nachbar';
 	import { laden } from '#lib/nachlesen';
 	import { pfad } from '#lib/pfad';
@@ -66,6 +66,7 @@
 		// Ging es nicht, bleibt die Frage, solange der Server sie noch hat.
 		await laden();
 		sendet = false;
+		if (fertig) window.dispatchEvent(new Event(ERLAUBT));
 	}
 	function schliessen() {
 		if (sendet) return;

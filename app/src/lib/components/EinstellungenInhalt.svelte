@@ -21,7 +21,7 @@
 	import SchluesselBlatt from './SchluesselBlatt.svelte';
 	import PersonenBlatt from './PersonenBlatt.svelte';
 	import PasswortBlatt from './PasswortBlatt.svelte';
-	import type { Partner } from '#lib/klopfen';
+	import { ERLAUBT, type Partner } from '#lib/klopfen';
 	import { NAMEN } from '#lib/nachbar';
 	import type { Dienst } from '#lib/zugang';
 	import { abmelden, als_app_installiert, anmelden, arten_lesen, probe_senden, vom_konto_abmelden, zustand_lesen, zustand_vermutet } from '#lib/push';
@@ -110,6 +110,11 @@
 	onMount(async () => {
 		const r = await fetch(pfad('/einstellungen/klopfen')).catch(() => null);
 		if (r?.ok) gefunden = (await r.json()).gefunden;
+	});
+	onMount(() => {
+		const neu = () => void geaendert();
+		window.addEventListener(ERLAUBT, neu);
+		return () => window.removeEventListener(ERLAUBT, neu);
 	});
 	let klopft_an = $state<(typeof gefunden)[number] | null>(null);
 	let welche_offen = $state(false);
