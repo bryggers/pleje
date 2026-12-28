@@ -15,7 +15,7 @@ export type Ruf = { method: string; url: string; auth: string | null; body: any 
  * `styr.verbund` entscheidet, was Styr auf `POST /api/v1/verbund` antwortet;
  * ohne ist es eine alte Fassung (404).
  */
-export function welt(o: { states?: Record<string, string>; /** Termine je Kalender, wie Home Assistant sie schickt. */ kalender?: Record<string, object[]>; mehr?: object[]; verlauf?: string | null; styr?: { verbund?: (b: any) => [number, object]; vorrat?: object[]; instanz?: string; liste?: { id: string; name: string }[] }; vink?: { stoerung?: number }; nach_dienst?: (dienst: string, daten: any) => Promise<void> | void } = {}) {
+export function welt(o: { states?: Record<string, string>; /** Termine je Kalender, wie Home Assistant sie schickt. */ kalender?: Record<string, object[]>; mehr?: object[]; verlauf?: string | null; styr?: { verbund?: (b: any) => [number, object]; vorrat?: object[]; /** Womit Styr auf eine Buchung antwortet, wenn nicht mit 200. */ buchen?: number; instanz?: string; liste?: { id: string; name: string }[] }; vink?: { stoerung?: number }; nach_dienst?: (dienst: string, daten: any) => Promise<void> | void } = {}) {
 	const rufe: Ruf[] = [];
 	const j = (status: number, d: unknown) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } });
 	const states = { ...o.states };
@@ -56,7 +56,7 @@ export function welt(o: { states?: Record<string, string>; /** Termine je Kalend
 		if (url.origin === STYR) {
 			if (!styr_keys.has(auth?.slice(7) ?? '')) return j(401, { fehler: 'nein' });
 			if (url.pathname === '/api/v1/info') return j(200, { app: 'styr', version: '0.2.0', instanz_id: o.styr?.instanz ?? 'styr-1', haushalt_name: 'Test', link: STYR });
-			if (url.pathname === '/api/v1/vorrat/buchen') return j(200, { buchung_id: 'b-1' });
+			if (url.pathname === '/api/v1/vorrat/buchen') return o.styr?.buchen ? j(o.styr.buchen, { fehler: 'ging nicht' }) : j(200, { buchung_id: 'b-1' });
 			if (url.pathname === '/api/v1/vorrat') return j(200, { bestand: o.styr?.vorrat ?? [] });
 			if (url.pathname === '/api/v1/liste' && method === 'POST') {
 				const da = body.doppelt === false ? liste.find((p) => p.name.toLowerCase() === body.name.toLowerCase()) : undefined;

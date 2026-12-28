@@ -2,6 +2,10 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-28: **„Keine im Vorrat“ steht nur noch da, wenn Styr das sagt.** Antwortete Styr nach einem
+  Batteriewechsel gerade nicht, hieß es trotzdem „Laut Styr ist keine CR2032 im Vorrat“. Jetzt steht da, dass
+  Styr nicht antwortet und nichts abgebucht ist. Kam nur auf das Abbuchen keine Antwort, bittet Pleje, dort
+  nachzusehen.
 - 2026-12-28: **Dunkles Symbol für den Home-Bildschirm.** Wer das Symbol auch im hellen Stil dunkel haben möchte,
   öffnet in Safari `/dunkel/farbe.html` und fügt das Zeichen in der App-Farbe hinzu.
   Das bisherige Symbol bleibt unverändert.

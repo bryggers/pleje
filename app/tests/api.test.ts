@@ -244,6 +244,22 @@ describe('Batterien', () => {
 		expect((await rufen('DELETE', `/api/v1/batteriewechsel/${w.wechsel_id}`, { token })).status).toBe(200);
 		expect((await rufen('POST', '/api/v1/batterien/gewechselt', { token, body: { id: 'fremd' } })).status).toBe(404);
 	});
+	it('sagt nur „keine im Vorrat“, wenn Styr das auch gesagt hat', async () => {
+		const da = [{ id: 'v1', name: 'Batterien CR2032', menge: 4, einheit: 'Stück', steht_auf_der_liste: false }];
+		const hinweise = async (styr: { vorrat?: object[]; buchen?: number }, weg = false) => {
+			const { aus } = welt({ mehr: [notiz('6')], styr });
+			if (weg) aus.add(STYR);
+			const { wechsel_id, hinweise } = (await rufen('POST', '/api/v1/batterien/gewechselt', { token, body: { id: 'd1' } })).daten;
+			await rufen('DELETE', `/api/v1/batteriewechsel/${wechsel_id}`, { token });
+			return hinweise;
+		};
+		expect(await hinweise({ vorrat: da })).toEqual([]);
+		expect(await hinweise({ vorrat: [] })).toEqual(['Laut Styr ist keine CR2032 im Vorrat.']);
+		expect(await hinweise({ vorrat: da, buchen: 409 })).toEqual(['Laut Styr ist keine CR2032 im Vorrat.']);
+		// Keine Antwort: Vielleicht liegt eine da. Und kam schon die Buchung nicht zurück, ist sie vielleicht trotzdem geschehen.
+		expect(await hinweise({ vorrat: da }, true)).toEqual(['Styr antwortet nicht. Im Vorrat ist nichts abgebucht.']);
+		expect(await hinweise({ vorrat: da, buchen: 500 })).toEqual(['Styr hat das Abbuchen nicht bestätigt. Sieh dort im Vorrat nach.']);
+	});
 	it('ohne Styr 409, ohne Home Assistant „nicht bekannt“', async () => {
 		await db.delete(zugang);
 		welt();

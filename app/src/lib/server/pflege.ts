@@ -915,17 +915,24 @@ async function wechsel_eintragen(f: { id: string; am: string; benutzer_id: strin
  */
 async function zellen_ausbuchen(b: Batterie, am: string, hinweise: string[]): Promise<string | null> {
 	if (!b.zelltyp || !(await styr.bereit())) return null;
-	let buchung: string | null = null;
 	// Frisch nachsehen: Wer gerade eingeräumt hat, soll das auch abgebucht bekommen.
 	vergessen('styr:');
-	const v = (await zellvorrat([b.zelltyp])).je_typ.get(b.zelltyp);
-	try {
-		buchung = v?.vorrat_id ? await entnehmen(v.vorrat_id, b.anzahl ?? 1, `pleje-${b.id}-${am}-${Date.now().toString(36)}`) : null;
-	} catch (e) {
-		console.warn('Pleje: Styr-Buchung fehlgeschlagen:', grund(e));
+	const { ok, je_typ } = await zellvorrat([b.zelltyp]);
+	if (!ok) {
+		hinweise.push('Styr antwortet nicht. Im Vorrat ist nichts abgebucht.');
+		return null;
 	}
-	if (!buchung) hinweise.push(`Laut Styr ist keine ${b.zelltyp} im Vorrat.`);
-	return buchung;
+	const v = je_typ.get(b.zelltyp);
+	try {
+		const buchung = v?.vorrat_id ? await entnehmen(v.vorrat_id, b.anzahl ?? 1, `pleje-${b.id}-${am}-${Date.now().toString(36)}`) : null;
+		if (!buchung) hinweise.push(`Laut Styr ist keine ${b.zelltyp} im Vorrat.`);
+		return buchung;
+	} catch (e) {
+		// Ging nur die Antwort verloren, ist die Zelle dort vielleicht doch abgebucht.
+		console.warn('Pleje: Styr-Buchung fehlgeschlagen:', grund(e));
+		hinweise.push('Styr hat das Abbuchen nicht bestätigt. Sieh dort im Vorrat nach.');
+		return null;
+	}
 }
 
 /** Setzt alle fehlenden Zellen in Styr auf die Einkaufsliste; was schon draufsteht, bleibt. */
