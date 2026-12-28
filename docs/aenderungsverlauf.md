@@ -2,6 +2,8 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-28: **Symbole für Haustiere und Trinkbrunnen.** Bei einem Gerät stehen jetzt auch eine Katze und ein Napf mit
+  Tropfen zur Wahl. Für alles rund ums Tier blieb bisher nur der Schraubenschlüssel.
 - 2026-12-28: **0.4.0 · Installation mit Docker Compose.** Die Standarddatei sichert nachts die Datenbank
   und die Schlüssel. Einstellungen stehen in `.env`. Apps auf demselben Rechner finden sich
   auch über ihre Standardports. Die Dateien fürs Anklopfen kommen aus Pleje.
