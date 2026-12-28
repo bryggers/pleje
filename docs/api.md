@@ -35,7 +35,8 @@ Schlüssel**; Pleje speichert nur den SHA-256 und zeigt den Schlüssel einmal.
 `link` ist die Adresse für Browser oder `null` (nur über Home Assistant
 erreichbar). `ha_pfad` ist die Seite in Home Assistant, wenn Pleje dort als App
 läuft (`/app/<slug>`), sonst `null`. `bereich` ist, was der benutzte Schlüssel darf
-(`null` bei einer Sitzung). `funktionen` sagt, was eingerichtet ist, nicht ob es gerade
+(`null` bei einer Sitzung). Beim Schlüssel vom [Anklopfen](#anklopfen) steht dazu `klopft_bei`,
+die App, bei der es klopft, oder `null`, wenn bei keiner mehr. `funktionen` sagt, was eingerichtet ist, nicht ob es gerade
 antwortet.
 
 **`GET /api/v1/heute`**
@@ -198,7 +199,7 @@ von dort klopft. Mehr erfährt hier niemand.
 |---|---|
 | `app` | `styr` oder `vink` (in Styr und Vink entsprechend `pleje`) |
 | `url` | die eigene Adresse des Absenders. Sie muss die sein, die Pleje für diesen Nachbarn selbst ausrechnet, sonst **403** |
-| `schluessel` | der vom Klopfen. Pleje fragt damit beim Absender nach, und dessen `GET /api/v1/info` muss `"bereich": "klopfen"` sagen, sonst **422**. Ein anderer Schlüssel genügt nicht |
+| `schluessel` | der vom Klopfen. Pleje fragt damit beim Absender nach, und dessen `GET /api/v1/info` muss `"bereich": "klopfen"` und `"klopft_bei": "pleje"` sagen, sonst **422**. Ein anderer Schlüssel genügt nicht. Fehlt `klopft_bei`, ist es eine ältere Fassung, dann zählt der Bereich allein |
 | `zahl` | zweistellig, steht auf beiden Bildschirmen, damit man sie vergleicht |
 | `wer` | Benutzername dessen, der getippt hat, freiwillig. Heißt hier jemand so, geht die Mitteilung nur an diese Person, sonst an alle |
 

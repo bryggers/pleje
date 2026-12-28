@@ -2,6 +2,13 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-28: **Beim Anklopfen nachgebessert.**
+  - Klopfte eine App, während Pleje offen war, und man tippte auf die Mitteilung davon, ging die Frage zu, statt
+    stehen zu bleiben.
+  - Kam auf „Erlauben“ keine Antwort an, obwohl es geklappt hat, blieb das unklar. Jetzt fragt Pleje nach und sagt es.
+  - „Fertig“ wartet nicht mehr auf die Seite dahinter.
+  - Der Einmalschlüssel gilt nur noch bei der App, bei der es klopft, und nur, bis sie verbunden ist. Vorher ließ
+    sich damit auch bei einer anderen klingeln und danach noch einmal.
 - 2026-12-27: **Mit Maus und Tastatur durchgegangen.**
   - „Später“ in Safari: Wer ein Datum tippte und dann doch „Abbrechen“ oder Escape drückte, verschob die Aufgabe
     trotzdem. In Chrome kam man mit den Pfeiltasten nicht ins nächste Jahr. Beides geht jetzt.

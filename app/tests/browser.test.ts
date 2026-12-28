@@ -272,10 +272,11 @@ describe('Nach einer Aktion', () => {
 
 	it('unterscheidet „kam nicht durch“ von „nein“, und sagt, wenn die Anmeldung vorbei ist', async () => {
 		const { aktion, kam_an } = await import('../src/lib/aktion');
-		antworten('weg', nein, { status: 401, text: { fehler: 'Nicht angemeldet.' } });
-		const [a, b, c] = [await aktion('/x', {}), await aktion('/x', {}), await aktion('/x', {})];
-		expect([a, b, c].map(kam_an)).toEqual([false, true, true]);
-		expect([a, b, c].map((r) => !r.ok && r.fehler)).toEqual(['Keine Verbindung zu Pleje.', 'Das war schon weg.', 'Nicht angemeldet.']);
+		// Zuletzt ein Proxy davor, der auch mit JSON antwortet: Ob es ankam, weiß er nicht. Und Pleje selbst mit einem Fehler.
+		antworten('weg', nein, { status: 401, text: { fehler: 'Nicht angemeldet.' } }, { status: 504, text: { type: 'about:blank', title: 'Gateway Timeout' } }, { status: 500, text: { type: 'error', error: {} } });
+		const [a, b, c, d, f] = [await aktion('/x', {}), await aktion('/x', {}), await aktion('/x', {}), await aktion('/x', {}), await aktion('/x', {})];
+		expect([a, b, c, d, f].map(kam_an)).toEqual([false, true, true, false, true]);
+		expect([a, b, c, d, f].map((r) => !r.ok && r.fehler)).toEqual(['Keine Verbindung zu Pleje.', 'Das war schon weg.', 'Nicht angemeldet.', 'Keine Verbindung zu Pleje.', 'Das ging nicht.']);
 	});
 
 	it('lässt „Rückgängig“ stehen, wenn die Verbindung abriss, und nimmt dann nur den Rest zurück', async () => {

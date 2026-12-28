@@ -336,7 +336,7 @@ lassen, und wer irgendeinen Schlüssel des Nachbarn hat, auch nicht.
   Frage erst beim nächsten Öffnen. Sind alle verbunden, gibt es sie nicht mehr.
 
 `lib/nachbar.ts`, `lib/server/klopfen.ts`, `lib/server/kurz.ts` und ihre Tests sind in
-Pleje, Styr und Vink gleich. Was hier anders ist, steht in `lib/server/klopfen_hier.ts`.
+Kvit, Pleje, Styr und Vink gleich. Was hier anders ist, steht in `lib/server/klopfen_hier.ts`.
 
 ## Hinter Home Assistant Ingress (`lib/server/ingress.ts`)
 

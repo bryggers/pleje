@@ -49,7 +49,8 @@ export async function aktion<T = Record<string, unknown>>(ziel: string, felder: 
 		const r = deserialize(await antwort.text());
 		if (r.type === 'success') return { ok: true, daten: (r.data ?? {}) as T };
 		if (r.type === 'failure') return { ok: false, fehler: String(r.data?.fehler ?? 'Das ging nicht.') };
-		// Ohne Sitzung antwortet hooks.server.ts selbst, mit einem Satz statt einem Ergebnis.
+		// Ohne Sitzung antwortet hooks.server.ts selbst, mit einem Satz statt einem Ergebnis. Sonst ist es ein Proxy davor, und der weiß nicht, ob es ankam.
+		if (r.type !== 'error' && antwort.status >= 500) throw new Error(`Status ${antwort.status}`);
 		return { ok: false, fehler: antwort.status === 401 ? 'Nicht angemeldet.' : 'Das ging nicht.' };
 	} catch {
 		void nachlesen();
