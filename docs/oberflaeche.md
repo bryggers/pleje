@@ -118,6 +118,12 @@ Was man dabei leicht wieder kaputtmacht:
 - **Nach dem Warten** nichts mehr aus den Daten der Seite lesen: Sie gehören dann vielleicht schon zu einer anderen.
 - **Startbilder** im Kopf der Seite ohne `device-height` ([WebKit 326500](https://bugs.webkit.org/show_bug.cgi?id=326500)).
 
+## Titel
+
+In den Bereichen steht der große Titel auf der Höhe des Profilbilds, auf Unterseiten unter „‹ …“
+(`Seite.svelte`). Links oben steht in den Bereichen deshalb kein Knopf. Passt der Titel nicht neben die
+Knöpfe, steht er darunter.
+
 ## Wörter
 
 - **„Löschen“**, wenn es danach weg ist (Gerät, Aufgabe, Material, Foto), **„entfernen“**,
