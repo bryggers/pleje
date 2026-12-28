@@ -15,8 +15,11 @@ eintragen. Trennen wirkt ebenfalls auf beiden Seiten.
 
 ## Am einfachsten: anklopfen
 
-Unterscheiden sich die Adressen nur im Namen, etwa `pleje.example.net` und
-`vink.example.net`, finden sich die Apps selbst:
+Ein Beispiel für Pleje und Vink. Auf einem Rechner genügt ein gemeinsamer Hostname
+oder eine IP mit den Standardports (Styr 3000, Pleje 3100, Vink 3300, Kvit 3400).
+Auch getrennte Namen wie `pleje.example.net` und `vink.example.net` gehen.
+Beide Adressen müssen aus den Containern erreichbar sein. Prüfe vor dem Verbinden
+die angezeigte Adresse und vergleiche die Zahl auf beiden Seiten. Dann finden sich die Apps selbst:
 
 1. In Pleje auf dein Profilbild. Unter **Gefunden** steht, wer antwortet.
    **Verbinden** antippen, Pleje zeigt eine Zahl.

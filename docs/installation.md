@@ -10,6 +10,8 @@ Drei Wege. Alle bringen ihre Datenbank mit.
 
 ## Docker Compose
 
+Ab Compose 2.24. Alle Einstellungen gehören in die `.env` neben der Compose-Datei. Schütze sie mit `chmod 600 .env`.
+
 ```sh
 mkdir pleje && cd pleje
 curl -LO https://raw.githubusercontent.com/bryggers/pleje/main/docker/docker-compose.yml
@@ -77,7 +79,7 @@ OIDC_CLIENT_SECRET=…
 OIDC_NAME=Mein SSO
 ```
 
-Diese Werte kommen in der Compose-Datei unter `environment`. Mit OIDC ist die
+Diese Werte kommen in die `.env` neben der Compose-Datei. Mit OIDC ist die
 Anmeldung mit Passwort aus, `LOKALE_KONTEN=an` lässt beides zu. Wer sich
 anmelden darf, ohne eingeladen zu sein, regeln `OIDC_GRUPPEN`, `OIDC_EMAILS`
 oder `OIDC_ANMELDUNG=alle`.
@@ -96,7 +98,33 @@ docker compose pull && docker compose up -d
 
 Die Datenbank passt Pleje beim Start selbst an.
 
-## Sicherung
+## Nächtliche Sicherung
+
+Mit der Standarddatei läuft ein dritter Dienst. Er sichert zwischen 3 und 4 Uhr
+die mitgelieferte Datenbank und das Volume `geheim`. Er prüft den Dump und
+löscht erst nach einer erfolgreichen Sicherung Stände ab 30 Tagen.
+Pro Tag gibt es einen Stand. Vorzeitig sichern geht mit
+`docker compose run --rm sicherung jetzt`. Die Meldungen stehen in
+`docker compose logs sicherung`.
+
+Kopiere `sicherungen/`, die Compose-Datei und deine `.env` regelmäßig
+verschlüsselt auf einen anderen Rechner. Die Dateien enthalten Schlüssel.
+Für eine externe Datenbank brauchst du eine eigene Sicherung.
+
+Auf einem leeren Rechner vor dem ersten Start die Dateien zurückkopieren.
+Das Datum aus `sicherungen/pleje-JJJJ-MM-TT` einsetzen.
+
+```sh
+docker compose run --rm sicherung zurueck 2026-12-28
+docker compose up -d
+```
+
+Der erste Befehl startet die Datenbank, prüft die Prüfsummen und spielt den
+Stand in einer Transaktion ein. Die Datenbank behält ihr neues Passwort.
+Die Schlüssel für Mitteilungen kommen aus der Sicherung. Bei vorhandenen
+Tabellen bricht der Befehl ab.
+
+## Alternative mit eigener Sicherung
 
 ```sh
 docker compose exec db pg_dump -U pleje pleje | gzip > pleje-$(date +%F).sql.gz

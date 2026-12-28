@@ -2,6 +2,9 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-28: **Installation mit Docker Compose.** Die Standarddatei sichert nachts die Datenbank
+  und die Schlüssel. Einstellungen stehen in `.env`. Apps auf demselben Rechner finden sich
+  auch über ihre Standardports. Die Dateien fürs Anklopfen kommen aus Pleje.
 - 2026-12-28: **„Keine im Vorrat“ steht nur noch da, wenn Styr das sagt.** Antwortete Styr nach einem
   Batteriewechsel gerade nicht, hieß es trotzdem „Laut Styr ist keine CR2032 im Vorrat“. Jetzt steht da, dass
   Styr nicht antwortet und nichts abgebucht ist. Kam nur auf das Abbuchen keine Antwort, bittet Pleje, dort
