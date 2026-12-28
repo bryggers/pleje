@@ -61,7 +61,7 @@ Auf dem iPhone dann in Safari **Teilen › Zum Home-Bildschirm**, Pleje von dort
 öffnen und unter **Einstellungen** die Mitteilungen einschalten.
 
 **Ein dauerhaft dunkles Symbol** gibt es auf Wunsch. Öffne in Safari die Adresse von Pleje
-mit `/dunkel/akzent.html` am Ende. Wähle „Akzent“ oder „Ganz in Farbe“ und tippe dann auf
+mit `/dunkel/farbe.html` am Ende. Prüfe das farbige Symbol und tippe auf
 **Teilen › Zum Home-Bildschirm**. Dieser Eintrag bleibt auch im hellen Stil dunkel.
 Dein bisheriger Eintrag bleibt erhalten. Prüfe Anmeldung und Mitteilungen im neuen Eintrag.
 
