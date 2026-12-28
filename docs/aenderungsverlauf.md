@@ -2,7 +2,7 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
-- 2026-12-28: **Installation mit Docker Compose.** Die Standarddatei sichert nachts die Datenbank
+- 2026-12-28: **0.4.0 · Installation mit Docker Compose.** Die Standarddatei sichert nachts die Datenbank
   und die Schlüssel. Einstellungen stehen in `.env`. Apps auf demselben Rechner finden sich
   auch über ihre Standardports. Die Dateien fürs Anklopfen kommen aus Pleje.
 - 2026-12-28: **„Keine im Vorrat“ steht nur noch da, wenn Styr das sagt.** Antwortete Styr nach einem
