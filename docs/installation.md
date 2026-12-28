@@ -98,7 +98,7 @@ docker compose pull && docker compose up -d
 
 Die Datenbank passt Pleje beim Start selbst an.
 
-## Nächtliche Sicherung
+## Sicherung
 
 Mit der Standarddatei läuft ein dritter Dienst. Er sichert zwischen 3 und 4 Uhr
 die mitgelieferte Datenbank und das Volume `geheim`. Er prüft den Dump und

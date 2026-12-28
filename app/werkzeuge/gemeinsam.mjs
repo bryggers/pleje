@@ -37,8 +37,9 @@ const skript = readFileSync(resolve(hier, 'werkzeuge/sicherung.sh'), 'utf8').tri
 for (const ziel of [hier, ...args.map((ordner) => resolve(ordner, 'app'))]) {
 	const pfad = resolve(ziel, '../docker/docker-compose.yml');
 	const alt = readFileSync(pfad, 'utf8');
-	const neu = alt.replace(/(\n  nachtprogramm:\n    content: \|\n)[\s\S]*$/, (_, kopf) => kopf + skript + '\n');
-	if (!neu.includes('\n  nachtprogramm:\n')) throw Error('Sicherung fehlt: ' + pfad);
+	const block = /(\n  nachtprogramm:\n    content: \|\n)(?:      .*\n|\n)*/;
+	const neu = alt.replace(block, (_, kopf) => kopf + skript + '\n');
+	if (!block.test(alt)) throw Error('Sicherung fehlt: ' + pfad);
 	if (!pruefen) writeFileSync(pfad, neu);
 	if (readFileSync(pfad, 'utf8') !== neu) throw Error('Sicherung weicht ab: ' + pfad);
 }
