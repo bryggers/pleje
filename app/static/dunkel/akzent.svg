@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<!-- Auf dem Home-Bildschirm ist der Tropfen ein Drittel größer. Die Spitze bleibt am Ausguss. -->
+<g transform="translate(50 52) scale(0.76) translate(-50.3 -57)">
+	<path d="M33 61 L12 38" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"/>
+	<path transform="translate(12 46) scale(1.33) translate(-12 -46)" d="M12 46 C15.2 50.2 16.6 52.6 16.6 54.8 A4.6 4.6 0 0 1 7.4 54.8 C7.4 52.6 8.8 50.2 12 46Z" fill="#C49AD6"/>
+	<polygon points="36,54 72,54 63,38 45,38" fill="#fff"/>
+	<rect x="48" y="27" width="12" height="13" rx="2.5" fill="#fff"/>
+	<rect x="29" y="52" width="50" height="35" rx="8" fill="#fff"/>
+	<path d="M79 59 h3 a8 8 0 0 1 8 8 v5 a8 8 0 0 1 -8 8 h-3" stroke="#fff" stroke-width="6.5" fill="none"/>
+</g>
+</svg>

@@ -60,6 +60,11 @@ hintereinander, zusätzlich `XFF_DEPTH=2`.
 Auf dem iPhone dann in Safari **Teilen › Zum Home-Bildschirm**, Pleje von dort
 öffnen und unter **Einstellungen** die Mitteilungen einschalten.
 
+**Ein dauerhaft dunkles Symbol** gibt es auf Wunsch. Öffne in Safari die Adresse von Pleje
+mit `/dunkel/akzent.html` am Ende. Wähle „Akzent“ oder „Ganz in Farbe“ und tippe dann auf
+**Teilen › Zum Home-Bildschirm**. Dieser Eintrag bleibt auch im hellen Stil dunkel.
+Dein bisheriger Eintrag bleibt erhalten. Prüfe Anmeldung und Mitteilungen im neuen Eintrag.
+
 ## Anmeldung über OpenID Connect
 
 Geht mit jedem Anbieter (Authentik, Keycloak, Pocket ID). Rückruf-Adresse
