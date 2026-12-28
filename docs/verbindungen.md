@@ -32,8 +32,9 @@ Die Adresse steht dabei. Verbinde und erlaube nur, was du kennst: Unter einer
 geteilten Domain, etwa `pleje.duckdns.org`, kann `vink.duckdns.org` jemand anderem
 gehören.
 
-Fehlt **Gefunden**, läuft Pleje unter einer IP-Adresse, die Namen passen nicht
-zusammen, oder der Server erreicht die andere App nicht. Auch `pleje-mueller.duckdns.org`
+Fehlt **Gefunden**, prüfe die Ports und die Namen. Aus einem Container
+verweist `localhost` auf ihn selbst. Verwende eine Adresse, die beide Apps
+erreichen können. Auch `pleje-mueller.duckdns.org`
 genügt nicht, weil sich `vink-mueller` jeder holen könnte. Dann geht es wie unten mit
 einem Schlüssel.
 
