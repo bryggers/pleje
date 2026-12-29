@@ -19,8 +19,8 @@ Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
     Seite, die sagt, was fehlt.
   - Wer nach einem Umzug noch über die alte Adresse kommt, erfährt beim ersten Ändern, welche gilt.
   - Über http steht bei den Mitteilungen, dass sie https brauchen. Der Weg zum Home-Bildschirm hilft dann nicht.
-  - Trennte man ein zweites Vink oder Styr, das Pleje nie angenommen hatte, endete auch die Verbindung zum ersten. Dafür
-    muss auch die andere App neuer sein als Styr 0.3.0 oder Vink 0.6.1.
+  - Trennte man ein zweites Vink oder Styr, das Pleje nie angenommen hatte, endete auch die Verbindung zum ersten. Ganz
+    behoben ist das erst, wenn auch die andere App neuer ist als Styr 0.3.0 oder Vink 0.6.1.
   - Trägt man ein anderes Styr oder Vink ein, gilt der Schlüssel des bisherigen nicht mehr.
   - Die Einstellungen fragen die andere App, ob sie Pleje noch kennt und erreicht. Bisher stand dort „verbunden“, auch
     wenn drüben jemand getrennt hatte oder Pleje umgezogen war. Nach einem Umzug meldet sich Pleje dort selbst neu an.
