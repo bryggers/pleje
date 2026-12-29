@@ -422,6 +422,11 @@ export const batterieStand = pgTable('batterie_stand', {
 	name: text('name').notNull(),
 	zelltyp: text('zelltyp'),
 	anzahl: smallint('anzahl'),
+	/** Woher: leer = Battery Notes, `sensor` = Prozent von einem Sensor, `meldung` = der sagt nur leer (0) oder gut (100). */
+	quelle: text('quelle'),
+	/** Ihre Entity in Battery Notes und die, aus der es liest. Schweigt das Gerät, steht dort nur noch die erste, auch seine Kennung nicht. */
+	entity: text('entity'),
+	liestAus: text('liest_aus'),
 	/** Letzter gemeldeter Stand in Prozent und wann. */
 	stand: smallint('stand').notNull(),
 	am: timestamp('am', { withTimezone: true }).notNull(),

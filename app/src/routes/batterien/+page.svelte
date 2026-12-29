@@ -2,7 +2,9 @@
 	/**
 	 * Batterien (Plan, „Batterien“): oben der Einkaufszettel, dann was ohne
 	 * Lebenszeichen ist, was leer oder bald leer ist, dann der Rest. Die
-	 * Werte kommen aus Battery Notes in HA (Phase 2), hier noch Probedaten.
+	 * Stände kommen aus Battery Notes, ohne das aus den Sensoren von Home
+	 * Assistant. Dann fehlt meist der Zelltyp, und was keine Batterie zum
+	 * Wechseln ist, lässt sich mit demselben Wisch ausblenden.
 	 *
 	 * Wischen „Gewechselt“ trägt den Wechsel heute ein, mit Rückgängig;
 	 * mit Styr bucht das die Zellen aus dem Vorrat. Der Zettel vergleicht
@@ -10,6 +12,7 @@
 	 * (nie von selbst, damit die Liste nicht vollläuft).
 	 */
 	import { slide } from 'svelte/transition';
+	import Leer from '#lib/components/Leer.svelte';
 	import Seite from '#lib/components/Seite.svelte';
 	import Wischzeile from '#lib/components/Wischzeile.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
@@ -37,10 +40,16 @@
 	const still = $derived(data.liste.filter((b) => b.still));
 	const knapp = $derived(data.liste.filter((b) => !b.still && (b.leer || b.bald)));
 	const rest = $derived(data.liste.filter((b) => !b.still && !b.leer && !b.bald));
+	/** Kennt Home Assistant keinen einzigen Zelltyp, gibt es keinen Zettel, und er bliebe immer leer. */
+	const mit_zettel = $derived(data.liste.some((b) => b.zelltyp));
+	const knapp_ohne_typ = $derived(data.liste.filter((b) => (b.leer || b.bald) && !b.zelltyp).length);
 
 	/** Hat ein Gerät zwei Batterien, nennt Home Assistant für beide dieselbe Kennung. */
 	const schluessel = (b: B) => b.entity ?? b.id;
-	const zellen = (b: B) => (b.zelltyp ? (b.anzahl && b.anzahl > 1 ? `${b.zelltyp}\u00a0× ${b.anzahl}` : b.zelltyp) : 'Zelle unbekannt');
+	const zellen = (b: B) => (b.zelltyp ? (b.anzahl && b.anzahl > 1 ? `${b.zelltyp}\u00a0× ${b.anzahl}` : b.zelltyp) : b.sensor ? null : 'Zelle unbekannt');
+	/** „Bewegungsmelder Flur“ sagt schon, wo er ist, auch wenn der Raum „Flur EG“ heißt. */
+	const raum = (b: B) => (b.bereich && !b.name.toLocaleLowerCase('de').includes(b.bereich.toLocaleLowerCase('de').split(' ')[0]) ? b.bereich : null);
+	const seit = (tage: number | null) => (!tage ? 'heute' : tage === 1 ? 'gestern' : `${tage}\u00a0Tagen`);
 	const monate = (tage: number | null) =>
 		tage === null ? null : tage < 45 ? `gewechselt vor\u00a0${tage}\u00a0Tagen` : `gewechselt vor\u00a0${Math.round(tage / 30.44)}\u00a0Monaten`;
 
@@ -59,6 +68,23 @@
 			);
 			await auffrischen(r);
 		});
+
+	const ausblenden = (b: B) =>
+		auftrag([{ ...b }], sache, async ([b]) => {
+			const r = await aktion('/batterien?/ausblenden', { id: b.id });
+			hinweis_zeigen(r.ok ? { text: `${b.name} ausgeblendet.`, rueckgaengig: rueckgaengig({ ziel: '/batterien?/einblenden', felder: { id: b.id } }) } : { text: `${b.name}: ${r.fehler}` });
+			await auffrischen(r);
+		});
+
+	let zeigt = $state(false);
+	async function alle_zeigen() {
+		if (zeigt) return;
+		zeigt = true;
+		const r = await aktion('/batterien?/einblenden', {});
+		if (!r.ok) hinweis_zeigen({ text: r.fehler });
+		await auffrischen(r);
+		zeigt = false;
+	}
 
 	let sendet = $state<string | null>(null);
 	async function auf_liste(z: { typ: string; fehlt: number }) {
@@ -79,16 +105,16 @@
 
 {#snippet zeile(b: B)}
 	{@const laeuft = auftragsstand(sache(b)) !== undefined}
+	{@const neben = [zellen(b), raum(b), b.nie_gesehen ? 'hat noch nichts gemeldet' : b.still ? `seit ${seit(b.still_seit_tagen)} still` : monate(b.alter_tage)].filter(Boolean).join('\u00a0· ')}
 	<Wischzeile
+		rechts_davor={b.sensor ? { beschriftung: 'Ausblenden', vorlesen: `${b.name} ausblenden`, farbe: 'var(--stumm)', ausfuehren: () => ausblenden(b) } : null}
 		rechts={{ beschriftung: 'Gewechselt', vorlesen: `Batterie gewechselt: ${b.name}`, farbe: 'var(--signal-gut-flaeche)', ausfuehren: () => gewechselt(b) }}
 	>
 		<!-- Mit `tabindex`: Ist die Zeile darüber abgehakt, bekommt diese den Fokus (lib/fokus.ts). -->
 		<div class="zeile" class:laeuft aria-busy={laeuft ? 'true' : undefined} tabindex="-1" {...EIN_SATZ}>
 			<div class="inhalt">
 				<div class="haupt">{b.name}</div>
-				<div class="neben">
-					{[zellen(b), b.still ? `seit ${b.still_seit_tagen === 1 ? 'gestern' : `${b.still_seit_tagen}\u00a0Tagen`} still` : monate(b.alter_tage)].filter(Boolean).join('\u00a0· ')}
-				</div>
+				{#if neben}<div class="neben">{neben}</div>{/if}
 			</div>
 			<span class="rechts">
 				{#if b.stand !== null}
@@ -96,6 +122,8 @@
 						<span class="balken" aria-hidden="true"><span style:width="{Math.max(4, b.stand)}%"></span></span>
 						{b.stand}&nbsp;%
 					</span>
+				{:else if b.meldet && !b.still}
+					<span class="stand" class:leer={b.leer}>{b.meldet}</span>
 				{:else}
 					<span class="stand">–</span>
 				{/if}
@@ -105,16 +133,25 @@
 	</Wischzeile>
 {/snippet}
 
+{#snippet wieder_zeigen()}
+	<button class="kapselknopf" type="button" aria-disabled={zeigt} onclick={() => void alle_zeigen()}>Wieder zeigen</button>
+{/snippet}
+
 <Seite titel="Batterien">
 	{#snippet rechts()}<EinstellungenKnopf />{/snippet}
 
-	{#if !data.ok}
+	{#if !data.ok || (data.unklar && !data.liste.length)}
 		<p class="band">Home Assistant liefert gerade keine Batteriestände.</p>
+	{:else if !data.liste.length}
+		<Leer symbol="batterien" titel="Keine Batterien" text={data.ausgeblendet ? 'Alle sind ausgeblendet.' : 'In Home Assistant meldet kein Gerät, wie voll seine Batterie ist.'}>
+			{#if data.ausgeblendet}{@render wieder_zeigen()}{/if}
+		</Leer>
 	{:else}
+		{#if mit_zettel}
 		<section class="gruppe" aria-label="Einkaufszettel">
 			<h2 class="kopf">Besorgen</h2>
 			{#if !data.zettel.length}
-				<div class="zettel"><span class="nichts">Nichts, alle Batterien sind noch gut.</span></div>
+				<div class="zettel"><span class="nichts">{knapp_ohne_typ ? 'Was leer ist, steht unten. Welche Zelle hineingehört, ist dort nicht bekannt.' : 'Nichts, alle Batterien sind noch gut.'}</span></div>
 			{:else if !data.styr}
 				<div class="zettel">
 					{#each data.zettel as z (z.typ)}
@@ -152,8 +189,10 @@
 				{:else}
 					Ohne Styr: kein Abgleich mit dem Vorrat.
 				{/if}
+				{#if data.zettel.length && knapp_ohne_typ}{knapp_ohne_typ === 1 ? 'Bei einer weiteren ist die Zelle' : `Bei ${knapp_ohne_typ}\u00a0weiteren ist die Zelle`} unbekannt.{/if}
 			</p>
 		</section>
+		{/if}
 
 		{#if still.length}
 			<section class="gruppe" aria-label="Ohne Lebenszeichen" transition:slide={gleiten()}>
@@ -185,6 +224,21 @@
 				{/if}
 			</section>
 		{/if}
+
+		{#if data.ausgeblendet}
+			<section class="gruppe" aria-label="Ausgeblendet">
+				<ul class="liste">
+					<li><div class="zeile"><span class="haupt">{data.ausgeblendet}&nbsp;ausgeblendet</span>{@render wieder_zeigen()}</div></li>
+				</ul>
+			</section>
+		{/if}
+
+		{#if !mit_zettel}
+			<p class="fussnote">
+				Die Stände kommen von den Geräten selbst. Welche Zelle hineingehört, weiß die Integration Battery Notes. Läuft sie in Home Assistant, steht hier
+				auch, was zu besorgen ist.
+			</p>
+		{/if}
 	{/if}
 </Seite>
 
@@ -207,6 +261,12 @@
 	}
 
 	.nichts {
+		color: var(--text-zweit);
+	}
+
+	.fussnote {
+		padding: 0 var(--raum-4);
+		font-size: var(--fussnote);
 		color: var(--text-zweit);
 	}
 

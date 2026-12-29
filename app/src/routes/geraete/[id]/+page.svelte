@@ -81,7 +81,7 @@
 		<ArtSymbol schluessel={data.geraet.art} groesse={56} />
 		<div>
 			<h1>{data.geraet.name}</h1>
-			<p class="unter">{[...new Set([art(data.geraet.art).name, data.raum].filter(Boolean))].join('\u00a0· ')}</p>
+			<p class="unter">{[...new Set([art(data.geraet.art).name, data.raum].filter((x) => x && x !== data.geraet.name))].join('\u00a0· ')}</p>
 		</div>
 	</header>
 
@@ -217,15 +217,6 @@
 	button.laeuft :global(.kringel) {
 		position: absolute;
 		right: var(--raum-4);
-	}
-
-	.textknopf {
-		min-height: var(--treffflaeche);
-		border: none;
-		background: none;
-		color: var(--akzent);
-		font: inherit;
-		cursor: pointer;
 	}
 
 	.kopfbereich {

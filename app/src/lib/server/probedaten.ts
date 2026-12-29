@@ -5,6 +5,7 @@
  */
 import type { Batterie } from './quelle';
 import { heute, plus, type Termin } from '#lib/faellig';
+import type { HaEntity, HaGeraet } from '#lib/ha_geraete';
 
 /** Zählerstände je Entity. */
 export const PROBE_ZAEHLER: Record<string, number> = {
@@ -17,7 +18,13 @@ export const PROBE_ZAEHLER: Record<string, number> = {
 	'sensor.drucker_gelb': 50,
 	'sensor.spuelmaschine_zyklen': 212,
 	'sensor.waschmaschine_zyklen': 341,
-	'sensor.energy_production_today': 4
+	'sensor.energy_production_today': 4,
+	// Dieselben Werte wie in probe_geraete().
+	'sensor.saugroboter_hauptbuerste': 187,
+	'sensor.saugroboter_seitenbuerste': 6,
+	'sensor.saugroboter_filter': 97,
+	'sensor.geschirrspueler_salz': 1,
+	'sensor.luftreiniger_filter': 42
 };
 
 /** Läufe seit dem letzten Erledigen, je Entity. */
@@ -59,4 +66,33 @@ export const PROBE_BATTERIEN: Batterie[] = [
 	batterie('schlafen-fenster', 'Schlafzimmer Fensterkontakt', 'Schlafzimmer', 54, 'CR1632', 200),
 	batterie('keller-wasser', 'Keller Wassermelder', 'Keller', 93, 'CR2032', 30),
 	batterie('garten-sensor', 'Garten Bodenfeuchte', 'Draußen', 40, 'AA', null, { anzahl: 2, still_seit: still(2) })
+];
+
+const entity = (entity: string, name: string, stand: string, mehr: Partial<HaEntity> = {}): HaEntity => ({ entity, eintrag: '', quelle: 'mqtt', schluessel: null, name, stand, einheit: null, klasse: null, versteckt: false, seit: '', ...mehr });
+const ha_geraet = (id: string, name: string, raum: string | null, entities: HaEntity[]): HaGeraet => ({ id: `probe-${id}`, ids: [`probe-${id}`], name, benannt: true, hersteller: null, modell: null, raum, unter: false, entities });
+const steckdose = (id: string, name: string, raum: string | null) => ha_geraet(id, name, raum, [entity(`switch.${id}`, name, 'on', { klasse: 'outlet' }), entity(`sensor.${id}_leistung`, `${name} Leistung`, '2', { einheit: 'W', klasse: 'power' })]);
+
+/** Was Home Assistant an Geräten kennt, für `/geraete/home-assistant`. */
+export const probe_geraete = (): HaGeraet[] => [
+	ha_geraet('saugroboter', 'Saugroboter', 'Wohnzimmer', [
+		entity('vacuum.saugroboter', 'Saugroboter', 'docked', { quelle: 'roborock' }),
+		entity('sensor.saugroboter_hauptbuerste', 'Saugroboter Restzeit für Hauptbürste', '187', { quelle: 'roborock', schluessel: 'main_brush_time_left', einheit: 'h', klasse: 'duration' }),
+		entity('sensor.saugroboter_seitenbuerste', 'Saugroboter Restzeit für Seitenbürste', '6', { quelle: 'roborock', schluessel: 'side_brush_time_left', einheit: 'h', klasse: 'duration' }),
+		entity('sensor.saugroboter_filter', 'Saugroboter Verbleibende Filterzeit', '97', { quelle: 'roborock', schluessel: 'filter_time_left', einheit: 'h', klasse: 'duration' })
+	]),
+	steckdose('waschmaschine', 'Waschmaschine', 'Waschküche'),
+	steckdose('trockner', 'Steckdose Trockner', 'Waschküche'),
+	ha_geraet('spuelmaschine', 'Geschirrspüler', 'Küche', [
+		entity('sensor.geschirrspueler_status', 'Geschirrspüler Betriebszustand', 'ready', { quelle: 'home_connect', schluessel: 'operation_state', klasse: 'enum' }),
+		entity('sensor.geschirrspueler_salz', 'Geschirrspüler Salz fast leer', 'present', { quelle: 'home_connect', schluessel: 'salt_nearly_empty', klasse: 'enum' })
+	]),
+	ha_geraet('luftreiniger', 'Luftreiniger', 'Schlafzimmer', [
+		entity('fan.luftreiniger', 'Luftreiniger', 'on', { quelle: 'vesync' }),
+		entity('sensor.luftreiniger_filter', 'Luftreiniger Restlebensdauer des Filters', '42', { quelle: 'vesync', schluessel: 'filter_life', einheit: '%' })
+	]),
+	ha_geraet('drucker', 'Drucker', 'Büro', ['schwarz', 'cyan', 'magenta', 'gelb'].map((f, i) => entity(`sensor.drucker_${f}`, `Drucker ${f}-Tinte`, String([60, 22, 50, 50][i]), { quelle: 'ipp', einheit: '%' }))),
+	...['Flur', 'Küche', 'Schlafzimmer', 'Kinderzimmer'].map((r) => ha_geraet(`rauch-${r}`, `Rauchmelder ${r}`, r, [entity(`binary_sensor.rauch_${r}`, `Rauchmelder ${r}`, 'off', { klasse: 'smoke' })])),
+	...['Wohnzimmer', 'Küche', 'Büro'].map((r) => ha_geraet(`rollladen-${r}`, `Rollladen ${r}`, r, [entity(`cover.rollladen_${r}`, `Rollladen ${r}`, 'open', { klasse: 'shutter' })])),
+	ha_geraet('lampe', 'Stehlampe', 'Wohnzimmer', [entity('light.stehlampe', 'Stehlampe', 'off')]),
+	ha_geraet('router', 'Router', null, [entity('sensor.router_empfangen', 'Router Empfangen', '12', { einheit: 'GB' })])
 ];

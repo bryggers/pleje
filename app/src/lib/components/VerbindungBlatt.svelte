@@ -40,6 +40,8 @@
 	let adresse = $state('');
 	let schluessel = $state('');
 	let fehler = $state<string | null>(null);
+	/** Eben verbunden: Dann zeigt das Blatt, was dort zu finden ist, statt zuzugehen. */
+	let ha_verbunden = $state(false);
 	let sendet = $state(false);
 	let sicher = $state(false);
 
@@ -52,6 +54,7 @@
 	let war_offen = false;
 	$effect(() => {
 		if (offen && !war_offen) {
+			ha_verbunden = false;
 			adresse = url ?? vorschlag ?? '';
 			schluessel = '';
 			fehler = null;
@@ -67,7 +70,10 @@
 		const r = await aktion<{ gegenseitig?: boolean; grund?: string | null }>(`/einstellungen?/${dienst}_${was}`, felder);
 		if (r.ok) {
 			await ongeaendert();
-			onschliessen();
+			if (dienst === 'ha' && was === 'verbinden') {
+				schluessel = '';
+				ha_verbunden = true;
+			} else onschliessen();
 			if (r.daten.gegenseitig) hinweis_zeigen({ text: `Verbunden. ${d.name} kennt Pleje jetzt auch.` });
 			else if (r.daten.grund) hinweis_zeigen({ text: `Verbunden, nur in eine Richtung: ${r.daten.grund}` });
 		} else fehler = r.fehler;
@@ -93,19 +99,23 @@
 	}
 </script>
 
-<Formblatt fragt {offen} ruht={!adresse.trim()} titel={d.name} {onschliessen}>
+<!-- Verbunden ist gesichert: Von da an gibt es nichts mehr zu verwerfen. -->
+<Formblatt fragt={!ha_verbunden} {offen} ruht={!adresse.trim()} titel={d.name} {onschliessen}>
 	{#snippet links(weg)}
-		{#if !fest}<button type="button" class="kopfknopf" onclick={weg}>Abbrechen</button>{/if}
+		{#if !fest && !ha_verbunden}<button type="button" class="kopfknopf" onclick={weg}>Abbrechen</button>{/if}
 	{/snippet}
 	{#snippet rechts()}
-		{#if fest}
+		{#if fest || ha_verbunden}
 			<button type="button" class="kopfknopf fett" onclick={onschliessen}>Fertig</button>
 		{:else}
 			<button type="submit" form="verbindung-{dienst}" class="kopfknopf fett" aria-disabled={sendet}>{sendet ? 'Prüft …' : 'Verbinden'}</button>
 		{/if}
 	{/snippet}
 
-	{#if fest}
+	{#if ha_verbunden}
+		<p class="blatt-fussnote">Home Assistant ist verbunden.</p>
+		{#if offen}<HaOptionen />{/if}
+	{:else if fest}
 		<p class="blatt-fussnote">Pleje läuft als App in Home Assistant und ist von selbst verbunden. Hier gibt es nichts einzutragen.</p>
 		{#if offen}<HaOptionen />{/if}
 	{:else}
@@ -175,8 +185,7 @@
 		</div>
 		<p class="blatt-fussnote">
 			{#if dienst === 'ha'}
-				Am besten als eigener Benutzer für Pleje ohne Administratorrechte: Ein Token darf alles, was sein Benutzer darf. Für Batterien
-				braucht Home Assistant die Integration Battery Notes.
+				Am besten als eigener Benutzer für Pleje ohne Administratorrechte: Ein Token darf alles, was sein Benutzer darf.
 			{:else if dienst === 'vink'}
 				{gegenseitig ? 'Vink kennt Pleje auch: Am Alarm stehen Zelltyp und Vorrat, und Erledigtes lässt sich dort abhaken.' : 'Einmal genügt: Pleje meldet sich dabei auch bei Vink an.'}
 				Ein Schlüssel, der nur melden darf, geht auch, dann bleibt es bei der einen Richtung.

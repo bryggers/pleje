@@ -149,6 +149,8 @@ export const SYMBOLE = {
 	// eigene Zeichnung
 	'art-maeher': { strich: { d: 'M3 34C3 21 14 13 29 13C44 13 53 23 53 34ZM9.5 39a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0zM33 39a7 7 0 1 0 14 0a7 7 0 1 0 -14 0zM3 54L7 46L11 54L15 46L19 54L23 46L27 54L31 48L35 54L39 48L43 54L47 46L51 54ZM33 19h7a2 2 0 0 1 2 2v1a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-1a2 2 0 0 1 2 -2z', gerade: true } },
 	// eigene Zeichnung
+	'art-saugroboter': { strich: { d: 'M3.5 28a24.5 24.5 0 1 0 49 0a24.5 24.5 0 1 0 -49 0zM10.42 19.8A19.4 19.4 0 0 1 45.58 19.8A1.7 1.7 0 0 1 42.5 21.24A16 16 0 0 0 13.5 21.24A1.7 1.7 0 0 1 10.42 19.8ZM19 28a9 9 0 1 0 18 0a9 9 0 1 0 -18 0zM24 28a4 4 0 1 0 8 0a4 4 0 1 0 -8 0z', gerade: true } },
+	// eigene Zeichnung
 	'art-rauchmelder': { strich: { d: 'M9 9h38a5 5 0 0 1 5 5v2a5 5 0 0 1 -5 5h-38a5 5 0 0 1 -5 -5v-2a5 5 0 0 1 5 -5zM10 24H46C46 40 38 47 28 47S10 40 10 24ZM24 34a4 4 0 1 0 8 0a4 4 0 1 0 -8 0z', gerade: true } },
 	// eigene Zeichnung
 	'art-wasserhahn': { strich: { d: 'M20 4h16a3 3 0 0 1 3 3v0a3 3 0 0 1 -3 3h-16a3 3 0 0 1 -3 -3v0a3 3 0 0 1 3 -3zM26 11h4a1 1 0 0 1 1 1v7a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1zM4 21H37C47 21 52 27 52 38H41C41 34 39 32 35 32H4ZM46.5 41C50 46 51 48 51 50.5a4.5 4.5 0 0 1 -9 0C42 48 43 46 46.5 41Z', gerade: true } },

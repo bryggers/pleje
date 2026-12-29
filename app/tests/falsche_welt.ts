@@ -1,5 +1,6 @@
-/** Home Assistant, Styr und Vink als Attrappen hinter `fetch`, für die Tests. */
+/** Home Assistant, Styr und Vink als Attrappen hinter `fetch`, für die Tests. Geräte und Räume nennt Home Assistant nur über Websocket. */
 import { vi } from 'vitest';
+import type { Register } from '#lib/ha_zusammen';
 
 export const HA = 'http://ha.test:8123';
 export const STYR = 'http://styr.test:3000';
@@ -15,7 +16,7 @@ export type Ruf = { method: string; url: string; auth: string | null; body: any 
  * `styr.verbund` entscheidet, was Styr auf `POST /api/v1/verbund` antwortet;
  * ohne ist es eine alte Fassung (404).
  */
-export function welt(o: { states?: Record<string, string>; /** Termine je Kalender, wie Home Assistant sie schickt. */ kalender?: Record<string, object[]>; mehr?: object[]; verlauf?: string | null; styr?: { verbund?: (b: any) => [number, object]; vorrat?: object[]; /** Womit Styr auf eine Buchung antwortet, wenn nicht mit 200. */ buchen?: number; instanz?: string; liste?: { id: string; name: string }[] }; vink?: { stoerung?: number }; nach_dienst?: (dienst: string, daten: any) => Promise<void> | void } = {}) {
+export function welt(o: { states?: Record<string, string>; /** Termine je Kalender, wie Home Assistant sie schickt. */ kalender?: Record<string, object[]>; mehr?: object[]; /** Was in den Listen der Geräte, Entities und Räume steht. */ register?: Partial<Register>; verlauf?: string | null; styr?: { verbund?: (b: any) => [number, object]; vorrat?: object[]; /** Womit Styr auf eine Buchung antwortet, wenn nicht mit 200. */ buchen?: number; instanz?: string; liste?: { id: string; name: string }[] }; vink?: { stoerung?: number }; nach_dienst?: (dienst: string, daten: any) => Promise<void> | void } = {}) {
 	const rufe: Ruf[] = [];
 	const j = (status: number, d: unknown) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } });
 	const states = { ...o.states };
@@ -92,5 +93,43 @@ export function welt(o: { states?: Record<string, string>; /** Termine je Kalend
 		}
 		throw new TypeError('fetch failed');
 	});
-	return { rufe, states, kalender, aus, ha, liste };
+	const register: Register = { geraete: [], entities: [], raeume: [], ...o.register };
+	/** Was Pleje über Websocket gefragt hat. `stumm`: Die Verbindung steht, aber es kommt nichts. `ablehnen`: So heißt der Fehler. `unsinn`: Das schickt die Gegenseite statt einer Begrüßung. */
+	const ws = { fragen: [] as string[], verbindungen: 0, stumm: false, ablehnen: null as string | null, unsinn: null as string | null };
+	const antworten: Record<string, (() => unknown) | undefined> = {
+		'config/device_registry/list': () => register.geraete,
+		'config/entity_registry/list_for_display': () => ({ entity_categories: { '0': 'config', '1': 'diagnostic' }, entities: register.entities }),
+		'config/area_registry/list': () => register.raeume
+	};
+	vi.stubGlobal('WebSocket', class {
+		onmessage: ((e: { data: string }) => void) | null = null;
+		onerror: (() => void) | null = null;
+		onclose: (() => void) | null = null;
+		constructor(ziel: string) {
+			const url = new URL(ziel);
+			ws.verbindungen++;
+			const da = url.href === `${HA.replace('http', 'ws')}/api/websocket` && !aus.has(HA);
+			setTimeout(() => {
+				if (ws.unsinn !== null) return this.onmessage?.({ data: ws.unsinn });
+				if (da) this.#sagen({ type: 'auth_required', ha_version: '2026.12.2' });
+				else this.onerror?.();
+			});
+		}
+		#sagen(m: object) {
+			if (!ws.stumm) this.onmessage?.({ data: JSON.stringify(m) });
+		}
+		send(text: string) {
+			const m = JSON.parse(text);
+			setTimeout(() => {
+				if (m.type === 'auth') return this.#sagen(m.access_token === TOKEN ? { type: 'auth_ok' } : { type: 'auth_invalid', message: 'nein' });
+				ws.fragen.push(m.type);
+				const f = antworten[m.type];
+				this.#sagen(f && !ws.ablehnen ? { id: m.id, type: 'result', success: true, result: f() } : { id: m.id, type: 'result', success: false, error: { code: ws.ablehnen ?? 'unknown_command' } });
+			});
+		}
+		close() {
+			setTimeout(() => this.onclose?.());
+		}
+	});
+	return { rufe, states, kalender, aus, ha, liste, register, ws };
 }

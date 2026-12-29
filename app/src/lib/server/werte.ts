@@ -3,8 +3,9 @@
  * Zähler, Restlaufzeiten, Prozente. Gesucht wird über Name und Entity-ID.
  */
 import { PROBEDATEN } from '$app/env/private';
-import { ha, ha_kalender, ha_zustaende, type HaZustand } from './ha';
+import { als_zahl, ha, ha_kalender, ha_zustaende, type HaZustand } from './ha';
 import { PROBE_KALENDER, PROBE_ZAEHLER } from './probedaten';
+import { MELDUNG } from '#lib/faellig';
 
 export type Wert = { entity: string; name: string; stand: number; einheit: string | null };
 
@@ -15,8 +16,16 @@ const text = (w: unknown) => (typeof w === 'string' && w ? w : null);
 /** Rein, getestet: passende Werte, die besten zuerst. */
 export function werte_filtern(alle: Iterable<HaZustand>, suche: string, hoechstens = 20): Wert[] {
 	const worte = klein(suche).split(/[\s_.]+/).filter(Boolean);
+	const genau = suche.trim();
 	const treffer: { w: Wert; rang: number }[] = [];
 	for (const z of alle) {
+		// Genau diese steht schon an einer Aufgabe: Dann zählt auch, was selbst keine Zahl ist, eine Meldung oder ein Datum.
+		if (z.entity_id === genau) {
+			const stand = als_zahl(z);
+			const datum = z.attributes.device_class === 'timestamp' || z.attributes.device_class === 'date';
+			const zahl = z.state !== '' && !Number.isNaN(Number(z.state));
+			if (stand !== null) return [{ entity: z.entity_id, name: text(z.attributes.friendly_name) ?? z.entity_id, stand, einheit: datum ? 'Tage' : zahl ? text(z.attributes.unit_of_measurement) : MELDUNG }];
+		}
 		if (!BEREICHE.test(z.entity_id) || z.state === '' || Number.isNaN(Number(z.state))) continue;
 		const name = text(z.attributes.friendly_name) ?? z.entity_id;
 		const [n, id] = [klein(name), z.entity_id.toLowerCase()];

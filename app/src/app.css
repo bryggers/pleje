@@ -822,6 +822,16 @@ button.zeile:active,
 	cursor: default;
 }
 
+/* Ein Wort rechts in der Leiste oben („Bearbeiten“, „Alle abwählen“). */
+.textknopf {
+	min-height: var(--treffflaeche);
+	border: none;
+	background: none;
+	color: var(--akzent);
+	font: inherit;
+	cursor: pointer;
+}
+
 /* Knopf in einer Liste, mittig (Abmelden, Probe). */
 .zeile.knopf {
 	justify-content: center;

@@ -47,13 +47,14 @@ Bei uns läuft sie seit Dezember 2026. Ein fertiges Produkt ist sie nicht, und d
 
 ## Und sonst
 
-- Für den Anfang gibt es Vorlagen für 38 Geräte, vom Kaffeevollautomaten bis zur Hecke.
+- Ist Home Assistant verbunden, schlägt Pleje die Geräte vor, an denen ab und zu etwas zu tun ist. Sagt der Saugroboter selbst, dass seine Bürste noch 187 Stunden hält, gilt das.
+- Für alles andere gibt es Vorlagen für 45 Geräte, vom Kaffeevollautomaten bis zur Hecke.
 - „Müll rausbringen“ steht am Tag vor der Abholung da, und darunter, welche Tonne es ist. Die Termine kommen aus einem Kalender in Home Assistant. Verschiebt sich einer, verschiebt sich die Aufgabe mit.
 - Springt der Zähler der Kaffeemaschine zurück, hat jemand entkalkt. Pleje trägt das dann selbst ein.
 - Den Außenwasserhahn zieht Pleje vor den ersten Frost. Zum Ölen der Gartenmöbel nennt es den nächsten trockenen Tag.
 - Nach jedem Spülgang zieht Pleje einen Tab ab. Dazu unter **Material › Verbrauch** „mit jedem Lauf“ wählen und den [Zähler aus Home Assistant](docs/verbindungen.md#was-pleje-daraus-macht) angeben.
 - Den Bestand siehst du auch direkt beim Gerät. Mit „Erinnern ab“ legst du für jedes Material fest, wie viel noch da sein soll, wenn Pleje ans Nachkaufen erinnert.
-- Bei Batterien steht, welche Zelle hineingehört, wie voll sie ist und welches Gerät sich nicht mehr meldet.
+- Bei Batterien steht, wie voll sie sind und welches Gerät sich nicht mehr meldet.
 - Ein QR-Aufkleber am Gerät führt direkt zu seinen Aufgaben.
 - Der Verlauf weiß, wann zuletzt jemand dran war und was es gekostet hat.
 
@@ -62,7 +63,8 @@ Bei uns läuft sie seit Dezember 2026. Ein fertiges Produkt ist sie nicht, und d
 | Vorhanden | Dann geht |
 |---|---|
 | nur Docker | Aufgaben nach Datum, Material, Verlauf und Mitteilungen am Samstag und am Abend |
-| [Home Assistant](https://github.com/bryggers/pleje-homeassistant) | dazu Zählerstände, Kalender, Wetter und mit [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) die Batterien. Die Aufgaben stehen auch dort, als To-do-Liste und im Kalender |
+| [Home Assistant](https://github.com/bryggers/pleje-homeassistant) | dazu Geräte, Batterien, Zählerstände, Kalender und Wetter. Die Aufgaben stehen auch dort, als To-do-Liste und im Kalender |
+| [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) in Home Assistant | welche Zelle in ein Gerät gehört, wann sie zuletzt gewechselt wurde und was zu besorgen ist. Ohne steht da, wie voll sie ist, und die Zelle nur, wenn das Gerät sie selbst nennt |
 | [Styr](https://github.com/sty-re/styr) | zeigt, wie viele Batterien noch da sind. Fehlende Batterien und Material mit „Erinnern ab“ kommen per Tipp auf die Einkaufsliste |
 | [Vink](https://github.com/bryggers/vink) | wichtiges Überfälliges als Alarm aufs Handy, abhaken geht gleich dort |
 

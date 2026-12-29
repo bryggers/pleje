@@ -12,7 +12,7 @@ import { gemerkt, json_holen } from './abruf';
 import { kopf, verbindung } from './zugang';
 import { aufzaehlen } from '#lib/aufzaehlen';
 import { ha_deuten } from '#lib/zugang';
-import { heute, ist_tag, tagesende, uhr, type Termin } from '#lib/faellig';
+import { heute, ist_tag, tage_bis, tagesende, uhr, type Termin } from '#lib/faellig';
 
 export const ha = verbindung({
 	dienst: 'ha',
@@ -32,13 +32,17 @@ export type HaZustand = {
 	last_changed: string;
 };
 
+/** Sagt jemandem, warum gerade nichts kommt. Nur beim Hochfahren weiß Pleje den Grund, und dann lohnt sich das Warten. */
+class StartetGerade extends Error {}
+export const ha_schweigt = (e: unknown) => (e instanceof StartetGerade ? 'Home Assistant startet gerade.' : 'Home Assistant antwortet gerade nicht.');
+
 /** Alle Zustände, nach Entity-ID. */
 export function ha_zustaende(): Promise<Map<string, HaZustand>> {
 	return gemerkt('ha:states', async () => {
 		const z = await ha.noetig();
 		// Beim Hochfahren antwortet Home Assistant schon, aber die Hälfte der Entities fehlt noch. Dann lieber wie „nicht erreichbar“.
 		const { state } = await json_holen<{ state?: string }>(`${z.url}/api/config`, { headers: kopf(z) });
-		if (state !== undefined && state !== 'RUNNING') throw new Error('Home Assistant startet gerade.');
+		if (state !== undefined && state !== 'RUNNING') throw new StartetGerade('Home Assistant startet gerade.');
 		const liste = await json_holen<HaZustand[]>(`${z.url}/api/states`, { headers: kopf(z) });
 		return new Map(liste.map((z) => [z.entity_id, z]));
 	});
@@ -119,9 +123,22 @@ export async function ha_kalender(): Promise<{ entity: string; name: string }[]>
 /** Nur erlaubte Zeichen in Entity-IDs. */
 export const entity_gueltig = (e: string) => /^[a-z_]+\.[a-z0-9_]+$/.test(e);
 
+/** Was Home Connect zu einem Ereignis wie „Salz fast leer“ meldet. `confirmed`: am Gerät weggedrückt, das Salz fehlt trotzdem. */
+const WORTE: Record<string, number> = { on: 1, off: 0, present: 1, confirmed: 1 };
+
+/** Ein Zustand als Zahl, `null`, wenn keine darin steckt. Rein, getestet. */
+export function als_zahl(z: Pick<HaZustand, 'state' | 'attributes'>, jetzt = Date.now()): number | null {
+	const w = z.state;
+	if (w in WORTE) return WORTE[w];
+	// „Nächster Filterwechsel“: die Tage bis dahin.
+	if (z.attributes.device_class === 'timestamp' || z.attributes.device_class === 'date') return tage_bis(w, new Date(jetzt));
+	return w === '' || Number.isNaN(Number(w)) ? null : Number(w);
+}
+
 /**
- * Zustände als Zahl: Zahlen bleiben Zahlen, on/off wird 1/0, alles andere
- * (unavailable, unknown) null. Was es in HA nicht gibt, fehlt.
+ * Zustände als Zahl: Zahlen bleiben Zahlen, on/off wird 1/0, ein Datum die
+ * Tage bis dahin, alles andere (unavailable, unknown) null. Was es in HA
+ * nicht gibt, fehlt.
  */
 export async function ha_zahlen(entities: string[]): Promise<Map<string, number | null>> {
 	const m = new Map<string, number | null>();
@@ -129,10 +146,8 @@ export async function ha_zahlen(entities: string[]): Promise<Map<string, number 
 	if (!gesucht.length) return m;
 	const alle = await ha_zustaende();
 	for (const e of gesucht) {
-		const w = alle.get(e)?.state;
-		if (w === undefined) continue;
-		const zahl = w === 'on' ? 1 : w === 'off' ? 0 : Number(w);
-		m.set(e, w === '' || Number.isNaN(zahl) ? null : zahl);
+		const z = alle.get(e);
+		if (z) m.set(e, als_zahl(z));
 	}
 	return m;
 }
@@ -161,6 +176,10 @@ export type HaBatterie = {
 	anzahl: number | null;
 	ersetzt: string | null;
 	seit: string;
+	/** Die Entity, aus der Battery Notes liest. */
+	quelle: string | null;
+	/** Davon steht nur noch der Name da: Battery Notes ist nicht geladen oder findet das Gerät nicht mehr. */
+	verwaist?: boolean;
 };
 
 const text = (w: unknown) => (typeof w === 'string' && w ? w : null);
@@ -180,7 +199,9 @@ export async function ha_batterien(): Promise<HaBatterie[]> {
 				typ: text(a.battery_type),
 				anzahl: Number(a.battery_quantity) || null,
 				ersetzt: text(a.battery_last_replaced),
-				seit: z.last_changed
+				seit: z.last_changed,
+				quelle: text(a.source_entity_id),
+				verwaist: a.restored === true
 			};
 		});
 }

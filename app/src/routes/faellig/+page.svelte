@@ -20,6 +20,7 @@
 	import MaterialListe from '#lib/components/MaterialListe.svelte';
 	import AufgabeZeile from '#lib/components/AufgabeZeile.svelte';
 	import EinstellungenKnopf from '#lib/components/EinstellungenKnopf.svelte';
+	import { die_ersten, mit_rest } from '#lib/aufzaehlen';
 	import { aufgabe_stand, schnell_erledigen } from '#lib/erledigen';
 	import { noch_offen } from '#lib/faellig';
 	import { gleiten } from '#lib/gleiten';
@@ -76,6 +77,8 @@
 		return teile.join(', ') + '.';
 	}
 
+	const gefunden = $derived(data.anfang?.gefunden);
+
 	const zettel = $derived(data.batterien.zettel.map((z) => (z.n > 1 ? `${z.typ}\u00a0× ${z.n}` : z.typ)).join(', '));
 </script>
 
@@ -93,6 +96,20 @@
 		</div>
 		<section class="gruppe" aria-label="Erste Schritte">
 			<ul class="liste" style:--trenner-links="57px">
+				{#if data.anfang.ha}
+					<li>
+						<a class="zeile" href={pfad('/geraete/home-assistant')}>
+							<ArtSymbol schluessel="funk" />
+							<div class="inhalt">
+								<div class="haupt">Aus Home Assistant übernehmen</div>
+								<div class="neben">
+									{#if gefunden?.zahl}{mit_rest(gefunden.namen, gefunden.weitere)}{:else if gefunden}Pleje erkennt dort keins, das Pflege braucht{:else}Geräte mit den Aufgaben dazu{/if}
+								</div>
+							</div>
+							<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
+						</a>
+					</li>
+				{/if}
 				<li>
 					<a class="zeile" href={pfad('/geraete/vorlagen')}>
 						<ArtSymbol schluessel="spuelmaschine" />
@@ -119,7 +136,7 @@
 							<ArtSymbol schluessel="funk" />
 							<div class="inhalt">
 								<div class="haupt">Home Assistant verbinden</div>
-								<div class="neben">für Batterien, Zählerstände und Wetter, freiwillig</div>
+								<div class="neben">für Geräte, Batterien und Zählerstände, freiwillig</div>
 							</div>
 							<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
 						</a>
@@ -167,7 +184,7 @@
 		</section>
 	{/if}
 
-	{#if data.batterien.ok}
+	{#if data.batterien.ok && data.batterien.zahl.alle > 0}
 		<section class="gruppe">
 			<Gruppenkopf
 				titel="Batterien"
@@ -178,7 +195,7 @@
 					<a class="zeile" href={pfad('/batterien')}>
 						<ArtSymbol schluessel="batterie" />
 						<div class="inhalt">
-							<div class="haupt">{zettel ? `Besorgen: ${zettel}` : 'Kein Ersatz nötig'}</div>
+							<div class="haupt">{zettel ? `Besorgen: ${zettel}` : data.batterien.ohne_typ.length ? `Wechseln: ${die_ersten(data.batterien.ohne_typ)}` : 'Kein Ersatz nötig'}</div>
 							<div class="neben">
 								{#if data.batterien.still.length}{data.batterien.still[0]}{data.batterien.still.length > 1 ? ` und ${data.batterien.still.length - 1}\u00a0weitere` : ''} ohne Lebenszeichen{:else}{data.batterien.zahl.alle}&nbsp;Geräte mit Batterie{/if}
 							</div>

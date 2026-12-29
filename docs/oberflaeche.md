@@ -10,7 +10,7 @@ mit Seitenleiste. Rahmen, Blätter und Wischzeile kommen aus
 |---|---|
 | **Fällig** | drei Ansichten (`FaelligAnsicht`): **Fällig** mit Überfällig, Diese Woche, Demnächst (30 Tage; Tägliches und Wöchentliches bis zum Tag selbst), darunter „Bestellen“ (nur, wenn etwas fehlt oder unterwegs ist) und die Kachel Batterien mit dem Einkaufszettel; nichts fällig: „Alles gepflegt“ mit gezeichnetem Haken. **Jahr**: die nächsten zwölf Monate. **Verlauf** (`/faellig/verlauf`): nach Monat, Kosten des Jahres (im Januar auch die des alten) und je Monat; ältere Monate kommen beim Rollen nach, auch beim Gerät. Batteriewechsel stehen mit drin, Tägliches je Monat in einer Zeile („23-mal“), auch beim Gerät |
 | **Geräte** | nach Raum, mit Suche (`/` springt hinein); je Gerät die nächste Aufgabe und eine Zahl, wenn etwas fällig ist. Auf der Geräteseite Pflege, das Material dafür (dieselben Zeilen wie im Tab „Material“, ohne den Namen des Geräts), Angaben und Verlauf |
-| **Batterien** | Besorgen (Zettel), Ohne Lebenszeichen, Leer oder bald, Alle anderen; Balken mit Prozent |
+| **Batterien** | Besorgen (Zettel, nur wenn Pleje Zelltypen kennt), Ohne Lebenszeichen, Leer oder bald, Alle anderen; Balken mit Prozent, oder „leer“ und „gut“, wenn das Gerät nicht mehr sagt |
 | **Material** | „Bestellen“ (Knopf „Bestellt“, dann „Angekommen“; was man auf Vorrat hält, erst „Auf die Liste“ in Styr, dann „Auffüllen“), darunter alles andere mit Bestand; ein Tipp öffnet Bestand, Nachschub und Verbrauch; ＋ legt neues an, auf Wunsch gleich mit Zähler oder an einer Aufgabe ohne Material |
 
 Einstellungen am Profilbild: Konto, Mitteilungen, Verbindungen, Schlüssel,
@@ -25,9 +25,14 @@ sonst in einem Fenster innerhalb von Pleje, ohne die Anmeldung aus Safari. Direk
 andere App vom Home-Bildschirm führt in iOS kein Link. Handbücher und Bezugsquellen
 bleiben gewöhnliche Links, damit iOS die App des Ladens öffnen kann.
 
-**Anfang:** Ohne Geräte zeigt „Fällig“ statt „Alles gepflegt“, womit man beginnt:
-Vorlagen, eigenes Gerät, Home Assistant. Vorlagen (`/geraete/vorlagen`) sind
-eine Liste zum Antippen mit einem Knopf, der die Zahl nennt.
+**Anfang:** Ohne Geräte zeigt „Fällig“ statt „Alles gepflegt“, womit man beginnt. Ist Home Assistant
+verbunden, steht das zuerst, mit den Namen der ersten Geräte, dann Vorlagen und eigenes Gerät. Vorlagen
+(`/geraete/vorlagen`) sind eine Liste zum Antippen mit einem Knopf, der die Zahl nennt.
+
+**Aus Home Assistant** (`/geraete/home-assistant`) sieht aus wie die Vorlagen, nur ist hier schon alles
+ausgewählt: Was dort steht, gibt es im Haus wirklich. Unter dem Namen stehen die ersten drei Aufgaben, die eiligste
+zuerst, und der Rest als Zahl; sind es genau vier, stehen alle da. Die Suche geht über alle Geräte, auch über die, an
+denen Pleje nichts findet. Nach „Verbinden“ steht im selben Blatt, was gefunden wurde, und ein Tipp führt hin.
 
 **Aufgabe anlegen** (`AufgabeBlatt`): „Dran“ ist ein Auswahlmenü, kein
 Segment, weil es sechs Rhythmen gibt. Bei Wochen kommt der Wochentag dazu, „egal“
@@ -51,7 +56,8 @@ weggewischt sieht für die App gleich aus ([architektur.md](architektur.md), „
   geantwortet hat, ist die Zeile blass, und dauert es, dreht sich darin ein Kringel.
 - Auf der Geräteseite eine Aufgabe tippen: Blatt „Erledigt“ mit Datum
   (darf zurückliegen, nie in der Zukunft), Kosten und Notiz.
-- Batterie nach links wischen: Wechsel heute eingetragen, mit Rückgängig.
+- Batterie nach links wischen: Wechsel heute eingetragen, mit Rückgängig. Was nicht aus Battery Notes kommt, lässt sich dort
+  auch ausblenden; unten auf der Seite steht dann, wie viele es sind, und „Wieder zeigen“.
   Die Zeile gleitet in ihre neue Gruppe, bei reduzierter Bewegung springt sie.
 
 ## Wie es sich anfühlt

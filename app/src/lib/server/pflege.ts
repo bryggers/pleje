@@ -10,9 +10,9 @@ import { fotos_je_aufgabe } from './anleitung';
 import type { Anleitung } from '#lib/anleitung';
 import { aufgabe, batteriewechsel, benutzer, erledigt, geraet, raum, sprungVerworfen } from './db/schema';
 import type { Aufgabe, Geraet, Raum } from './db/schema';
-import { faelligkeit, heute, ist_gedeckt, KALENDER_VORLAUF, noch_offen, offene_termine, plus, tag_des_auslassens, tage_zwischen, termin_als_zahl, termin_text, uhr, vergleichen, zahl_als_termin, type Bezug, type Faelligkeit, type Gedeckt, type Termin, type Wettertag } from '#lib/faellig';
+import { faelligkeit, heute, ist_gedeckt, KALENDER_VORLAUF, MELDUNG, noch_offen, offene_termine, plus, tag_des_auslassens, tage_zwischen, termin_als_zahl, termin_text, uhr, vergleichen, zahl_als_termin, type Bezug, type Faelligkeit, type Gedeckt, type Termin, type Wettertag } from '#lib/faellig';
 import { kalender_fehlt, type Kalender } from './kalender_stand';
-import { aus_heiterem_himmel, batterien, kalender_termine, laeufe_seit, pv_heute, wetter_tage, zaehlerstaende, zaehlerstand_am, type Batterie } from './quelle';
+import { aus_heiterem_himmel, batterien, kalender_termine, kennungen, laeufe_seit, pv_heute, wetter_tage, zaehlerstaende, zaehlerstand_am, WERT_GILT_TAGE, type Batterie } from './quelle';
 import { HA_SCHREIBEN } from '$app/env/private';
 import { einstellung_lesen } from './einstellung';
 import { EingabeFehler } from './fehler';
@@ -110,11 +110,16 @@ export async function aufgaben_mit_stand(): Promise<AufgabeMitStand[]> {
 	const mit_zaehler = zeilen.map((z) => z.a).filter((a) => a.art === 'zaehler' && a.entity);
 	const mit_laeufen = zeilen.map((z) => z.a).filter((a) => a.art === 'laeufe' && a.entity);
 	const [zaehler, laeufe] = await Promise.all([
-		zaehlerstaende(mit_zaehler.map((a) => ({ entity: a.entity!, richtung: a.richtung, gemerkt: stand_gilt_noch(a, mit_stand.get(a.id)) ? a : undefined }))),
+		zaehlerstaende(mit_zaehler.map((a) => ({ entity: a.entity!, richtung: a.richtung, einheit: a.einheit, gemerkt: stand_gilt_noch(a, mit_stand.get(a.id)) ? a : undefined }))),
 		laeufe_seit(mit_laeufen.map((a) => ({ entity: a.entity!, seit: seit(a), stand: mit_stand.has(a.id) ? mit_stand.get(a.id)!.stand : a.zaehlerBasis, basis: a.zaehlerBasis, gemerkt: a })))
 	]);
 	// Je Aufgabe, nicht je Zähler: Zwei Aufgaben an derselben Maschine zählen ab verschiedenen Ständen.
-	const messungen = new Map([...mit_zaehler.map((a, i) => [a.id, zaehler[i].wert] as const), ...mit_laeufen.map((a, i) => [a.id, laeufe[i]] as const)]);
+	// Abgehakt, und seitdem schweigt die Maschine: Das Salz ist nachgefüllt, auch wenn sie es noch nicht gemeldet hat. So lange, wie sonst ein gemerkter Wert gilt.
+	const versorgt = (a: Aufgabe, i: number) => {
+		const l = mit_stand.get(a.id);
+		return a.einheit === MELDUNG && !zaehler[i].vollstaendig && !zaehler[i].fehlt && !stand_gilt_noch(a, l) && tage_zwischen(heute(l!.eingetragen), heute()) < WERT_GILT_TAGE;
+	};
+	const messungen = new Map([...mit_zaehler.map((a, i) => [a.id, zaehler[i].wert ?? (versorgt(a, i) ? 0 : null)] as const), ...mit_laeufen.map((a, i) => [a.id, laeufe[i]] as const)]);
 
 	// Kauf-Aufgaben ohne eigenes Material nehmen das ihrer Bezugsaufgabe.
 	const nach_id = new Map(zeilen.map((z) => [z.a.id, z.a]));
@@ -353,7 +358,7 @@ export async function geraet_lesen(id: number) {
 async function stand_beim_erledigen(a: Aufgabe, am: string): Promise<number | null> {
 	if (!a.entity || a.entity.startsWith('vm:')) return null;
 	if (a.art === 'zaehler') {
-		const [z] = await zaehlerstaende([{ entity: a.entity, richtung: a.richtung, gemerkt: a }]);
+		const [z] = await zaehlerstaende([{ entity: a.entity, richtung: a.richtung, einheit: a.einheit, gemerkt: a }]);
 		return z.vollstaendig ? (z.wert ?? a.letzterWert) : a.letzterWert;
 	}
 	if (a.art !== 'laeufe') return null;
@@ -758,9 +763,11 @@ const verworfene_wechsel = async () =>
 	new Map(
 		(await db.select({ id: batteriewechsel.haGeraetId, am: sql<string>`max(${batteriewechsel.am})::text` }).from(batteriewechsel).where(eq(batteriewechsel.verworfen, true)).groupBy(batteriewechsel.haGeraetId)).map((z) => [z.id, z.am])
 	);
+/** Der jüngste Tag, unter welcher Kennung er auch steht. */
+const juengster = (b: Pick<Batterie, 'id' | 'auch'>, tage: Map<string, string>) => kennungen(b).flatMap((id) => tage.get(id) ?? []).sort().at(-1);
 
 export async function batterien_mit_stand() {
-	const { ok, liste } = await batterien();
+	const { ok, liste, ausgeblendet, unklar } = await batterien();
 	// Der eigene Wechsel geht vor, solange Battery Notes ihn noch nicht kennt (Phase 2 schreibt ihn hin).
 	const eigene = await db
 		.selectDistinctOn([batteriewechsel.haGeraetId], { id: batteriewechsel.haGeraetId, am: batteriewechsel.am, quelle: batteriewechsel.quelle, eingetragen: batteriewechsel.angelegtAm })
@@ -773,30 +780,37 @@ export async function batterien_mit_stand() {
 	const h = heute();
 	const jetzt = Date.now();
 	const mit: BatterieMitStand[] = liste.map((b) => {
-		const e = eigen.get(b.id);
-		const aus_ha = b.gewechselt_am && b.gewechselt_am > (verworfen.get(b.id) ?? '') ? b.gewechselt_am : null;
+		const e = kennungen(b).flatMap((id) => eigen.get(id) ?? []).sort((x, y) => (x.am < y.am ? 1 : -1))[0];
+		const aus_ha = b.gewechselt_am && b.gewechselt_am > (juengster(b, verworfen) ?? '') ? b.gewechselt_am : null;
 		const gewechselt = [aus_ha, e?.am].filter(Boolean).sort().at(-1) ?? null;
 		const frisch = gewechselt !== null && noch_die_alte(b, { am: gewechselt, eingetragen: e?.am === gewechselt && e.quelle === 'hand' ? e.eingetragen : null }, h);
 		// Knapp gemeldet und dann verstummt: Die Batterie ist wohl ganz leer. Bis jemand sie wechselt.
-		const z = b.stand === null ? b.zuletzt : null;
+		const z = b.stand === null && !b.meldet ? b.zuletzt : null;
 		const war_knapp = z && z.stand <= BALD_AB && (gewechselt === null || gewechselt < heute(new Date(z.am))) ? z.stand : null;
 		const stand = frisch ? 100 : (b.stand ?? war_knapp);
 		const still_ms = b.still_seit ? jetzt - new Date(b.still_seit).getTime() : null;
-		const still = still_ms !== null;
+		// Was noch nie etwas gemeldet hat, ist nicht verstummt.
+		const still = still_ms !== null && !b.nie_gesehen;
+		// Nur an oder aus: Nach einem Wechsel gilt sie als gut, bis das Gerät sich seitdem gemeldet hat, wie bei `noch_die_alte()`.
+		const her = gewechselt === null ? Infinity : tage_zwischen(gewechselt, h);
+		const alt = her <= UNSICHERER_STAND_TAGE || (her <= ALTER_STAND_TAGE && (b.stand_seit === null || heute(new Date(b.stand_seit)) <= gewechselt!));
+		const meldet = !b.an_aus ? null : b.meldet === 'leer' && alt ? 'gut' : (b.meldet ?? (war_knapp !== null && !frisch ? 'leer' : null));
 		return {
 			...b,
-			stand,
+			stand: b.an_aus ? null : stand,
+			meldet,
 			gewechselt_am: gewechselt,
 			still,
 			still_seit_tagen: still && still_ms !== null ? Math.floor(still_ms / 86400e3) : null,
 			alter_tage: gewechselt ? tage_zwischen(gewechselt, h) : null,
 			vorrat: null,
 			auf_der_liste: false,
-			leer: stand !== null && stand <= LEER_AB,
-			bald: stand !== null && stand > LEER_AB && stand <= BALD_AB
+			leer: b.an_aus ? meldet === 'leer' : stand !== null && stand <= LEER_AB,
+			bald: !b.an_aus && stand !== null && stand > LEER_AB && stand <= BALD_AB
 		};
 	});
-	mit.sort((a, b) => (a.stand ?? 101) - (b.stand ?? 101) || a.name.localeCompare(b.name, 'de'));
+	const rang = (b: BatterieMitStand) => b.stand ?? (b.meldet === 'leer' ? 0 : 101);
+	mit.sort((a, b) => rang(a) - rang(b) || a.name.localeCompare(b.name, 'de'));
 
 	// Einkaufszettel: Zellen für alles, was leer oder bald leer ist.
 	const bedarf = new Map<string, number>();
@@ -824,6 +838,8 @@ export async function batterien_mit_stand() {
 	return {
 		ok,
 		liste: mit,
+		ausgeblendet,
+		unklar: unklar ?? false,
 		zettel,
 		styr: vorrat.ok,
 		lager,
@@ -853,7 +869,8 @@ export const batterie_gewechselt = (f: { id: string; am: string; benutzer_id: st
 
 async function wechsel_eintragen(f: { id: string; am: string; benutzer_id: string | null; ueber?: string | null }) {
 	const { liste } = await batterien();
-	const b = liste.find((x) => x.id === f.id);
+	// Die Seite stand vielleicht schon offen, als sie noch unter einer anderen Kennung lief.
+	const b = liste.find((x) => x.id === f.id) ?? liste.find((x) => kennungen(x).includes(f.id));
 	if (!b) {
 		console.warn(`Pleje: Batteriewechsel für unbekanntes Gerät ${f.id}`);
 		return null;
@@ -864,7 +881,7 @@ async function wechsel_eintragen(f: { id: string; am: string; benutzer_id: strin
 		.from(batteriewechsel)
 		.where(
 			and(
-				eq(batteriewechsel.haGeraetId, b.id),
+				inArray(batteriewechsel.haGeraetId, kennungen(b)),
 				eq(batteriewechsel.verworfen, false),
 				or(eq(batteriewechsel.am, f.am), and(eq(batteriewechsel.quelle, 'ha'), between(batteriewechsel.am, plus(f.am, -GLEICHER_WECHSEL_TAGE, 'tage'), plus(f.am, GLEICHER_WECHSEL_TAGE, 'tage'))))
 			)
@@ -876,7 +893,8 @@ async function wechsel_eintragen(f: { id: string; am: string; benutzer_id: strin
 	const hinweise: string[] = [];
 
 	let in_ha = false;
-	if ((await batterien_melden()) && (await ha.bereit()) && !b.id.startsWith('probe-')) {
+	// Was Battery Notes nicht führt, lässt sich dort auch nicht eintragen.
+	if (!b.sensor && (await batterien_melden()) && (await ha.bereit()) && !b.id.startsWith('probe-')) {
 		try {
 			await ha_dienst('battery_notes', 'set_battery_replaced', { ...batterie_ziel(b.id), datetime_replaced: `${f.am}T12:00:00` });
 			in_ha = true;
@@ -977,8 +995,8 @@ export function zu_uebernehmen(liste: Batterie[], bekannt: Map<string, string>, 
 	return liste.filter((b) => {
 		const am = b.gewechselt_am;
 		if (!am || am > h || tage_zwischen(am, h) > UEBERNAHME_TAGE) return false;
-		const vorher = bekannt.get(b.id);
-		return (!vorher || tage_zwischen(vorher, am) > GLEICHER_WECHSEL_TAGE) && am > (verworfen.get(b.id) ?? '');
+		const vorher = juengster(b, bekannt);
+		return (!vorher || tage_zwischen(vorher, am) > GLEICHER_WECHSEL_TAGE) && am > (juengster(b, verworfen) ?? '');
 	});
 }
 
@@ -1009,7 +1027,7 @@ async function wechsel_uebernehmen(): Promise<number> {
 	let neu = 0;
 	for (const b of zu_uebernehmen(liste, bekannt, heute(), verworfen)) {
 		const am = b.gewechselt_am!;
-		const vorher = bekannt.get(b.id);
+		const vorher = juengster(b, bekannt);
 		// Styr antwortet gerade nicht: in fünf Minuten wieder, sonst fehlte die Buchung für immer. Das Datum bleibt in Battery Notes
 		// stehen. Ist Styr auch am Tag danach noch weg, kommt der Wechsel ohne Buchung.
 		if (b.zelltyp && tage_zwischen(am, heute()) <= 1 && (await styr.bereit()) && !(await zellvorrat([b.zelltyp])).ok) continue;

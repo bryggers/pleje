@@ -5,6 +5,7 @@
 	 */
 	import { untrack } from 'svelte';
 	import { ansagen } from '#lib/ansage';
+	import { MELDUNG } from '#lib/faellig';
 	import { pfad } from '#lib/pfad';
 	import { EIN_SATZ } from '#lib/vorlesen';
 
@@ -24,7 +25,7 @@
 	let feld: HTMLInputElement | undefined = $state();
 
 	const zahl = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
-	const stand = (w: Wert) => `${zahl.format(w.stand)}${w.einheit ? `\u00a0${w.einheit}` : ''}`;
+	const stand = (w: Wert) => (w.einheit === MELDUNG ? (w.stand ? 'jetzt' : 'in Ordnung') : `${zahl.format(w.stand)}${w.einheit ? `\u00a0${w.einheit}` : ''}`);
 
 	async function holen(q: string): Promise<Wert[] | null> {
 		const r = await fetch(pfad(`/geraete/werte?suche=${encodeURIComponent(q)}`)).catch(() => null);

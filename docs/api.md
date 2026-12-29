@@ -98,8 +98,9 @@ Eine Aufgabe:
 ## Batterien
 
 - **`GET /api/v1/batterien`** →
-  `{ "bekannt": true, "styr": true, "zahlen": { "alle", "leer", "bald", "still" }, "batterien": [ { "id": "…", "name", "stand": 7, "zelltyp": "CR2032", "anzahl": 1, "gewechselt_am", "leer", "bald", "still", "still_seit_tagen", "vorrat": 4, "auf_der_liste": false } ], "zettel": [ { "typ": "CR2032", "menge": 2, "vorrat": 1, "fehlt": 1, "auf_der_liste": false } ] }`.
-  `vorrat` zählt die Zellen dieses Typs in Styr und ist `null` ohne Styr.
+  `{ "bekannt": true, "styr": true, "zahlen": { "alle", "leer", "bald", "still" }, "batterien": [ { "id": "…", "name", "stand": 7, "meldet": null, "zelltyp": "CR2032", "anzahl": 1, "gewechselt_am", "leer", "bald", "still", "still_seit_tagen", "vorrat": 4, "auf_der_liste": false } ], "zettel": [ { "typ": "CR2032", "menge": 2, "vorrat": 1, "fehlt": 1, "auf_der_liste": false } ] }`.
+  `vorrat` zählt die Zellen dieses Typs in Styr und ist `null` ohne Styr. `meldet` ist `leer` oder `gut`, wenn das Gerät keinen
+  Stand in Prozent nennt, dann ist `stand` leer. Ohne Battery Notes fehlt meist auch der `zelltyp`.
 - **`POST /api/v1/batterien/gewechselt`** mit `{ "id", "am"? }` → `{ "wechsel_id": 3, "name", "hinweise": [] }`
 - **`DELETE /api/v1/batteriewechsel/{id}`** → `{ "id": 3, "zurueckgenommen": true }`
 - **`POST /api/v1/batterien/auf-die-liste`** setzt fehlende Zellen in Styr auf die Einkaufsliste → `{ "eingetragen": [ { "typ", "menge" } ] }`; **409** ohne Styr.

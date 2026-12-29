@@ -18,6 +18,7 @@ export const ARTEN: Record<string, Art> = {
 	werkzeug: { name: 'Mechanik', symbol: 'art-werkzeug', farbe: '#7a6650' },
 	garten: { name: 'Garten', symbol: 'art-garten', farbe: '#4f7f2f' },
 	maeher: { name: 'Mähroboter', symbol: 'art-maeher', farbe: '#4f7f2f' },
+	saugroboter: { name: 'Saugroboter', symbol: 'art-saugroboter', farbe: '#4a7fa8' },
 	aussen: { name: 'Außen', symbol: 'art-regen', farbe: '#5f7391' },
 	strom: { name: 'Strom', symbol: 'art-strom', farbe: '#a87b00' },
 	server: { name: 'Server', symbol: 'art-server', farbe: '#48484a' },

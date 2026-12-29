@@ -20,12 +20,12 @@ für Vink.
 | Tabelle | Was |
 |---|---|
 | `benutzer`, `benutzer_bild`, `sitzung`, `einladung`, `passwort_link` | Konten wie in Styr: Passwort (Argon2), OIDC (`oidc_sub`) oder Home Assistant (`ha_benutzer_id`). Von Sitzungen, Einladungen und Links liegt nur der Hash da |
-| `raum`, `geraet` | Räume mit Reihenfolge; Geräte mit Art (Farbe und Symbol, `lib/arten.ts`), Kauf, Garantie, Handbuch, Notiz |
+| `raum`, `geraet` | Räume mit Reihenfolge; Geräte mit Art (Farbe und Symbol, `lib/arten.ts`), Kauf, Garantie, Handbuch, Notiz. `ha_geraet_id`: woher es übernommen ist |
 | `aufgabe` | je Gerät: Titel, Art der Fälligkeit und ihre Felder, `wichtig`, `aktiv`, Anleitung, Material |
 | `aufgabe_foto` | Fotos zur Anleitung, höchstens drei, vom Gerät auf JPEG verkleinert. In der Datenbank, damit sie in der Sicherung stecken |
 | `erledigt`, `sprung_verworfen` | je Aufgabe: Tag, Notiz, Kosten in Cent, Quelle, wer, Zählerstand; und welche erkannten Sprünge jemand zurückgenommen hat |
 | `material`, `bestellung` | Verbrauchsmaterial mit Bestand (leer = nicht gezählt), auf Wunsch mit dem Zähler eines Geräts; was unterwegs ist oder schon ankam |
-| `batteriewechsel`, `batterie_stand` | eigene Wechsel je Gerät aus Home Assistant; was jedes zuletzt gemeldet hat |
+| `batteriewechsel`, `batterie_stand` | eigene Wechsel je Gerät aus Home Assistant; was jedes zuletzt gemeldet hat und woher das kam |
 | `zugang` | Adresse und Schlüssel von Home Assistant, Styr, Vink, und wer verbunden hat. Eine Zeile je Dienst |
 | `api_schluessel` | Schlüssel für `/api/v1/`, nur als Hash. `fuer` = vom Verbund ausgestellt; `angelegt_von`, `ueber_id` = Herkunft |
 | `einstellung`, `haushalt` | einzelne Einstellungen; Kennung der Instanz |
@@ -143,7 +143,9 @@ Schweigt ein Zähler (Home Assistant startet neu, die Maschine ist aus), gilt
 dieser letzte Wert bis zu zwei Wochen weiter. Sonst wäre Fälliges zwischendurch
 nicht fällig und ein Alarm fälschlich behoben. Hat inzwischen jemand abgehakt,
 zählt er erst wieder, wenn sich der Zähler seitdem bewegt hat. Eine Entity, die
-es nicht mehr gibt, steht sofort auf „kein Wert“, auch wenn sie eine von mehreren ist. Solange Home Assistant hochfährt
+es nicht mehr gibt, steht sofort auf „kein Wert“, auch wenn sie eine von mehreren ist. Ein Datum aus Home Assistant
+(„Nächster Filterwechsel“) rückt auch dann näher, wenn das Gerät schweigt. Eine Meldung wie „Salz fast leer“ gilt nach dem
+Abhaken als erledigt, bis das Gerät sie wieder schickt. Solange Home Assistant hochfährt
 (`state` in `/api/config`), zählt es wie nicht erreichbar.
 
 Mit `VM_URL` geht beides auch rückwirkend ([monitoring.md](monitoring.md)).
@@ -195,8 +197,59 @@ steht die Aufgabe auf „unbekannt“; keine Seite scheitert daran.
 Pleje liest die ganze Zustandsliste (`/api/states`), nicht `/api/template`: Das
 verlangt in Home Assistant einen Administrator, und Pleje soll ohne auskommen.
 
-**Batterien** kommen aus Battery Notes (`sensor.*_battery_plus`). Leer ab 10 %,
-bald ab 25 %. Der Einkaufszettel zählt die Zellen von allem, was leer oder bald
+### Geräte übernehmen
+
+Geräte, Entities und Räume nennt Home Assistant nur über Websocket (`lib/server/ha_register.ts`). Lesen darf sie
+jeder Benutzer. Pleje fragt einmal, legt auf und frischt die Listen nach fünf Minuten im Hintergrund auf. Antwortet
+Home Assistant darauf nicht, gelten die letzten einen Tag weiter: Keine Seite wartet darauf, nur die zum Übernehmen fragt
+immer frisch. Ist Pleje eben erst gestartet, gibt es noch keine Listen, dann wartet eine Seite bis zu drei Sekunden.
+`lib/ha_zusammen.ts` macht daraus Geräte: Dasselbe steht je Integration einmal im Register, zusammen
+gehört, was eine Kennung oder Adresse teilt.
+
+`lib/ha_geraete.ts` fragt zweierlei, ohne Datenbank und Netz:
+
+- **Was ist es?** Zuerst zählt, was eine Entity beweist (`vacuum.`, ein Tor als `cover`), dann die Integration, dann
+  der Name. An einer Steckdose gilt der Name nur, wenn sonst nichts darin steht: „Steckdose Waschmaschine“ ja,
+  „Licht Dunstabzug“ nein. Teile eines anderen Geräts (ein Raum der Heizung, die Wallbox am Auto) und alles, was nur
+  nach dem Gerät daneben heißt („Wassermelder Spülmaschine“), stehen allein in der Suche. Die Aufgaben kommen aus der
+  Vorlage.
+- **Was sagt es selbst?** Aus Schlüssel und Name einer Entity wird eine Aufgabe nach diesem Wert (`TEILE`), die gleiche aus
+  der Vorlage entfällt. Ob ein Wert herunterzählt oder hinauf, entscheiden Wörter wie „left“ und „used“. Ist es nicht
+  klar, gibt es keine Aufgabe. Ein Sensor, der nur an oder aus kennt, bekommt die Einheit `Meldung`, dann steht statt
+  einer Zahl „jetzt“ oder „in Ordnung“ da.
+
+Lieber eins zu wenig als Unsinn: Alles ist ausgewählt, also muss jeder Vorschlag stimmen. Angelegt wird in einer
+Transaktion mit gesperrter Tabelle (`ha_uebernehmen.ts`), damit zweimal Tippen nichts doppelt anlegt. „Rückgängig“
+löscht das Angelegte ganz, außer es ist schon etwas daran abgehakt.
+`geraet.ha_geraet_id` merkt sich die `device_id`, bei mehreren zusammen `art:rauch`. Daran erkennt Pleje, was schon da
+ist. Von Hand Angelegtes erkennt es am Namen, ebenso alles, dessen Kennung Home Assistant nicht mehr kennt: Neu
+aufgesetzt, vergibt es neue. Heißt die Waschmaschine in Pleje anders, steht sie als „Vielleicht schon da“ in der Liste und
+ist nicht ausgewählt.
+
+### Batterien
+
+Sie kommen aus Battery Notes (`sensor.*_battery_plus`) und aus den Batteriesensoren der Geräte
+(`lib/ha_batterien.ts`). Was Battery Notes führt, geht vor. Was sich auflädt, bleibt weg: Das sagen die Integration und
+was das Gerät sonst noch kann. Wer Battery Notes hatte, bevor Pleje dazukam, hat dort ausgesucht, was zählt, und
+sieht nur das, bis jemand es umstellt. Hat Pleje ohne angefangen, kommt Battery Notes später nur dazu. Was zuerst da
+war, merkt sich Pleje beim ersten Blick (`batterien_alle`), damit ein kurz abgeschaltetes Battery Notes nicht den
+ganzen Haushalt umstellt. Ist es gerade dann nicht geladen, wartet Pleje damit. Solange es fehlt, gelten die Sensoren,
+und die Zelle, die es zuletzt genannt hat. `batterien_weg` sind die ausgeblendeten.
+
+Woher eine Batterie kommt, steht in `batterie_stand.quelle`. Nennt Home Assistant seine Geräte nicht, gilt damit weiter,
+was sie zuletzt gemeldet haben, wie lange das auch dauert, und keine steht als verstummt da. Was noch nie etwas gemeldet
+hat, seit Pleje es kennt, zählt nicht als „ohne Lebenszeichen“: Sonst käme jeden Samstag eine Mitteilung wegen der
+Weihnachtsdeko in der Kiste.
+
+Verstummt ein Gerät, lässt Home Assistant bei Battery Notes alles bis auf den Namen weg, auch die `device_id`. Welches es
+ist, sagt dann die Geräteliste, sonst `batterie_stand.entity`, zuletzt der Name, wenn nur eins so heißt (`mit_kennung()` in
+`quelle.ts`). Weiß es niemand, steht sie unter `entity:<Entity>`. Ein Wechsel oder dass sie ausgeblendet ist, kann deshalb an
+mehreren Kennungen hängen, gesucht wird unter allen (`kennungen()`). Tests müssen das nachstellen: Mit `device_id` an einer
+stummen Entity fällt der Fehler nicht auf.
+Findet Battery Notes ein Gerät nicht mehr oder ist es nicht geladen, steht `restored` daran. Zählt nur Battery Notes,
+steht so eins als verstummt da. Mit allen Sensoren sagen die, was es gibt.
+
+Leer ab 10 %, bald ab 25 %. Der Einkaufszettel zählt die Zellen von allem, was leer oder bald
 leer ist, abzüglich Vorrat in Styr. Zuordnung über den Namen: eine Zeile in
 Stück, deren Name den Zelltyp als ganzes Wort enthält, AA und AAA bleiben
 getrennt. Meldet ein Gerät nach dem Wechsel noch den alten Stand, gilt die

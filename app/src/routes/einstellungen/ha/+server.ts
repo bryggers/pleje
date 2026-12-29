@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { ha_schweigt } from '#lib/server/ha';
 import { ha_optionen } from '#lib/server/ha_optionen';
 import { grund } from '#lib/server/log';
 
@@ -9,6 +10,6 @@ export const GET: RequestHandler = async () => {
 		return json(await ha_optionen());
 	} catch (e) {
 		console.warn('Pleje: Optionen für Home Assistant nicht lesbar:', grund(e));
-		return json({ fehler: 'Home Assistant antwortet gerade nicht.' }, { status: 502 });
+		return json({ fehler: ha_schweigt(e) }, { status: 502 });
 	}
 };

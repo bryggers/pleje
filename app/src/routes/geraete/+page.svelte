@@ -76,7 +76,7 @@
 	{#if suche && treffer === 0}
 		<Leer symbol="suche" titel="Keine Treffer" text="Kein Gerät passt zu „{suche}“." />
 	{:else if alle === 0}
-		<Leer symbol="geraete" titel="Noch keine Geräte" text="Oben mit ＋ anlegen oder aus den Vorlagen wählen." />
+		<Leer symbol="geraete" titel="Noch keine Geräte" text={data.ha ? 'Aus Home Assistant oder den Vorlagen übernehmen, oder oben mit ＋ anlegen.' : 'Oben mit ＋ anlegen oder aus den Vorlagen wählen.'} />
 	{/if}
 
 	<!-- Nach Stelle, nicht nach Name: Legen zwei zugleich „Keller“ an, gibt es ihn doppelt, und die Seite bräche ab. -->
@@ -108,6 +108,14 @@
 	{#if !suche}
 		<section class="gruppe">
 			<ul class="liste">
+				{#if data.ha}
+					<li>
+						<a class="zeile" href={pfad('/geraete/home-assistant')}>
+							<span class="haupt">Aus Home Assistant übernehmen</span>
+							<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
+						</a>
+					</li>
+				{/if}
 				<li>
 					<a class="zeile" href={pfad('/geraete/vorlagen')}>
 						<span class="haupt">Aus Vorlagen wählen</span>

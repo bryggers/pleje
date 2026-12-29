@@ -112,6 +112,8 @@ export const batterie_json = (b: BatterieMitStand) => ({
 	id: b.id,
 	name: b.name,
 	stand: b.stand,
+	/** `leer` oder `gut`, wenn das Gerät keinen Stand in Prozent nennt. */
+	meldet: b.meldet ?? null,
 	zelltyp: b.zelltyp,
 	anzahl: b.anzahl,
 	gewechselt_am: b.gewechselt_am,

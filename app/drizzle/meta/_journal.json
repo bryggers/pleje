@@ -162,6 +162,13 @@
       "when": 1798065500102,
       "tag": "0022_batterie_hoch",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798529871049,
+      "tag": "0023_batterie_quelle",
+      "breakpoints": true
     }
   ]
 }

@@ -5,7 +5,7 @@ freiwillig: Aufgaben nach Datum laufen immer.
 
 | Verbindung | Pleje bekommt | Die andere Seite bekommt |
 |---|---|---|
-| Home Assistant | Zählerstände, Kalender, Batterien, Wetter, PV-Prognose | Aufgabenliste, Kalender, Sensoren, Ereignisse, Aktionen |
+| Home Assistant | Geräte, Batterien, Zählerstände, Kalender, Wetter, PV-Prognose | Aufgabenliste, Kalender, Sensoren, Ereignisse, Aktionen |
 | Styr | Vorrat an Batterien, was auf der Einkaufsliste steht | per Knopf fehlende Batterien und Tabs auf der Einkaufsliste, eine Kachel „zu pflegen“ auf der Startseite |
 | Vink | gewechselte Batterien und Erledigtes, am Alarm eingetragen | Alarme für wichtige überfällige Aufgaben und Batterien ohne Ersatz, dazu Zelltyp und Vorrat am Alarm |
 
@@ -88,6 +88,28 @@ Token einsetzen, **Verbinden**.
 
 ### Was Pleje daraus macht
 
+Nach dem Verbinden steht im selben Blatt, was Pleje gefunden hat: Geräte zum
+Übernehmen und Batterien. Ein Tipp führt hin. Später findest du beides unter
+**Profilbild › Verbindungen › Home Assistant**, die Geräte auch unter
+**Geräte › Aus Home Assistant übernehmen**.
+
+- **Geräte:** Pleje schlägt vor, woran ab und zu etwas zu tun ist, mit dem Raum aus Home
+  Assistant und den Aufgaben dazu. Alles ist ausgewählt, ein Tipp nimmt es heraus. Angelegt wird erst mit
+  **Übernehmen**.
+  - Nennt ein Gerät selbst, wie es steht, kommt die Aufgabe danach dran: „Hauptbürste noch 187 Stunden“,
+    „Patrone noch 8 %“, „Salz fast leer“. Sonst gelten übliche Abstände, dieselben wie bei den Vorlagen, und sie
+    zählen ab dem Übernehmen.
+  - Rauchmelder und Rollläden stehen als ein Gerät da, denn man geht einmal herum. In der Notiz steht, welche es sind.
+  - Heißt ein Kalender nach der Müllabfuhr, kommt „Müll rausbringen“ am Tag davor dazu.
+  - Lampen, Steckdosen und Sensoren lässt Pleje weg. Eine Steckdose, die nur „Waschmaschine“ heißt, hält es für die
+    Waschmaschine. Über die Suche findest du jedes andere Gerät und übernimmst es ohne Aufgaben.
+  - Steht bei einem Gerät **Vielleicht schon da**, gibt es in Pleje schon eins von dieser Art unter anderem Namen. Es ist dann
+    nicht ausgewählt.
+  - Doch nicht gewollt? **Rückgängig** im Hinweis nimmt alles wieder weg, was eben entstand.
+  - Steht bei „Geräte“ dauernd „Home Assistant nennt sie gerade nicht“, fehlt meist Websocket: Nur darüber nennt Home
+    Assistant seine Geräte und Räume. Ein Reverse-Proxy davor muss es durchlassen.
+  - Danach gehört das Gerät Pleje: Umbenennen, Verschieben und Löschen ändert in Home Assistant nichts, und ein neuer Name
+    dort ändert hier nichts.
 - **Kalender:** Eine Aufgabe „nach einem Kalender“ ist so viele Tage vor jedem Termin dran, wie du
   einstellst. So steht „Müll rausbringen“ am Tag vor der Abholung da, auch wenn die sich verschiebt.
 - **Zähler und Stände:** Beim Anlegen einer Aufgabe „nach Läufen oder Stunden“
@@ -102,10 +124,14 @@ Token einsetzen, **Verbinden**.
 - **Material je Aufgabe:** Zählt die Maschine herunter, etwa „noch 40 Getränke bis
   zum Entkalken“, erkennt Pleje am Sprung zurück, dass jemand entkalkt hat, und
   zieht den Tab selbst ab. Dafür bei **Verbrauch** die Aufgabe „Entkalken“ wählen.
-- **Batterien** kommen aus der Integration
-  [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes). Ohne sie
-  ist der Tab leer. Mit **Batteriewechsel zurückmelden** setzt Pleje dort auch
-  das Datum.
+- **Batterien** liest Pleje von den Geräten, die in Home Assistant einen Stand melden, in Prozent oder nur „leer“ und „gut“.
+  Was sich auflädt (Handy, Saugroboter, Auto, Hausspeicher), lässt es weg. Steht doch etwas Falsches da: nach links
+  wischen, **Ausblenden**.
+  - Welche Zelle hineingehört und wann sie zuletzt gewechselt wurde, weiß die Integration
+    [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes). Läuft sie, gehen ihre Angaben vor, und Pleje zeigt
+    auch, was zu besorgen ist. Mit **Batteriewechsel zurückmelden** setzt Pleje dort das Datum.
+  - Lief Battery Notes schon, als Pleje dazukam, zeigt Pleje nur die Geräte, die dort stehen. Mit **Auch Geräte ohne
+    Battery Notes** im Blatt der Verbindung kommen die übrigen dazu.
 - **Wetter:** Pleje nimmt die erste Wetter-Entität. Eine andere wählst du im
   selben Blatt, ebenso die PV-Prognose (kWh für heute).
 

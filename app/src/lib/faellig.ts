@@ -162,6 +162,12 @@ export function ist_tag(w: unknown): w is string {
 	return !Number.isNaN(d.getTime()) && iso(d) === w;
 }
 
+/** Tage bis zu einem Datum oder Zeitpunkt aus Home Assistant, nach dem Kalender: heute 0, morgen 1. `null`: Es ist keiner. */
+export function tage_bis(wann: string, jetzt = new Date()): number | null {
+	const d = ist_tag(wann) ? wann : /^\d{4}-\d{2}-\d{2}T/.test(wann) && !Number.isNaN(Date.parse(wann)) ? heute(new Date(wann)) : null;
+	return d === null ? null : tage_zwischen(heute(jetzt), d);
+}
+
 /** Tage von a nach b (b − a). */
 export function tage_zwischen(a: string, b: string): number {
 	return Math.round((tag(b).getTime() - tag(a).getTime()) / TAG_MS);
@@ -318,8 +324,23 @@ function zahl(n: number): string {
  *   Entity fehlt).
  */
 /** Einzahl der Einheiten, die Zähler zeigen („noch 1 Getränk“). */
-const EINZAHL: Record<string, string> = { Läufe: 'Lauf', Getränke: 'Getränk', Updates: 'Update', Tassen: 'Tasse', Waschladungen: 'Waschladung', Stunden: 'Stunde', Seiten: 'Seite' };
+const EINZAHL: Record<string, string> = { Tage: 'Tag', Läufe: 'Lauf', Getränke: 'Getränk', Updates: 'Update', Tassen: 'Tasse', Waschladungen: 'Waschladung', Stunden: 'Stunde', Seiten: 'Seite' };
 export const einheit_text = (n: number, einheit: string) => (n === 1 ? (EINZAHL[einheit] ?? einheit) : einheit);
+
+/** Hier sagt eine Nachkommastelle niemandem etwas, anders als bei 1,4 bar. */
+const GANZE = ['%', 's', 'min', 'h', 'Stunden', 'Tage'];
+
+/** „34 Getränke“, „42 %“. Restzeiten nennt manches Gerät in Sekunden: „187 Stunden“ statt „673.214 s“. */
+export function wert_text(n: number, einheit: string | null | undefined, /** Noch nicht erreicht: Darauf wird nicht aufgerundet, 79,6 von 80 sind noch nicht 80. */ schwelle = Infinity): string {
+	if (einheit === 's' && n >= 120) return wert_text(n / 60, 'min', schwelle / 60);
+	if (einheit === 'min' && n >= 120) return wert_text(n / 60, 'Stunden', schwelle / 60);
+	const ganz = n >= 1 && GANZE.includes(einheit ?? '');
+	const w = !ganz ? n : Math.round(n) >= schwelle ? Math.floor(n) : Math.round(n);
+	return `${zahl(w)}${einheit ? `\u00a0${einheit_text(w, einheit)}` : ''}`;
+}
+
+/** „Einheit“ eines Sensors, der nur Bescheid sagt, an oder aus: „Salz fast leer“. Eine Zahl stünde da sinnlos. */
+export const MELDUNG = 'Meldung';
 
 /** Rhythmus einer Aufgabe nach einem Wert aus Home Assistant. An der Schnittstelle heißt er anders (server/api_v1.ts). */
 export const NACH_NUTZUNG = 'nach Nutzung';
@@ -460,11 +481,10 @@ function nach_regel(
 		const danach = 'Danach wieder nach Nutzung.';
 		if (messung === null || a.schwelle == null) return { ...unbekannt(rhythmus), danach };
 		const ab = a.richtung !== 'auf';
-		const gezeigt = ab ? Math.max(messung - a.schwelle, 0) : messung;
-		const e = a.einheit ? `\u00a0${einheit_text(gezeigt, a.einheit)}` : '';
+		const wert = ab ? wert_text(Math.max(messung - a.schwelle, 0), a.einheit) : wert_text(messung, a.einheit, messung < a.schwelle ? a.schwelle : undefined);
 		const erreicht = ab ? messung <= a.schwelle : messung >= a.schwelle;
 		const vorab = a.vorwarnung != null && (ab ? messung <= a.vorwarnung : messung >= a.vorwarnung);
-		const rechts = ab ? `noch ${zahl(Math.max(messung - a.schwelle, 0))}${e}` : `${zahl(messung)}${e}`;
+		const rechts = a.einheit === MELDUNG ? (erreicht ? 'jetzt' : 'in Ordnung') : ab ? `noch ${wert}` : wert;
 		// Gerade von Hand erledigt, HA meldet aber noch den alten Stand (die
 		// Kaffeemaschine zählt erst nach dem nächsten Bezug neu): zwei Tage
 		// lang gilt das Erledigen.

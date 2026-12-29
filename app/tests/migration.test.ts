@@ -33,6 +33,18 @@ it('0019: Material mit Zähler steht danach bei dem Gerät, bei dem es vorher au
 	]);
 });
 
+it('0023: Wer Battery Notes hatte, sieht weiter nur dessen Batterien, und der Saugroboter bekommt seine Art', async () => {
+	for (const zuletzt of ['1 day', '200 days', null]) {
+		const pg = new PGlite();
+		for (const e of entries.filter((e) => e.idx < 23)) await einspielen(pg, e.tag);
+		if (zuletzt) await pg.exec(`insert into batterie_stand (ha_geraet_id, name, stand, am, gesehen_am) values ('tuer', 'Haustür', 40, now(), now() - interval '${zuletzt}')`);
+		await pg.exec(`insert into geraet (name, art) values ('Saugroboter', 'sonstiges'), ('Leiter', 'sonstiges'), ('Lüftung', 'luft')`);
+		await einspielen(pg, entries[23].tag);
+		expect((await pg.query(`select wert from einstellung where schluessel = 'batterien_alle'`)).rows, `zuletzt ${zuletzt}`).toEqual(zuletzt === '1 day' ? [{ wert: 'aus' }] : []);
+		expect((await pg.query<{ art: string }>(`select art from geraet order by id`)).rows.map((g) => g.art)).toEqual(['saugroboter', 'sonstiges', 'luft']);
+	}
+});
+
 /** Drizzle überspringt eine Migration, die älter ist als die letzte eingespielte. */
 it('Zeitstempel steigen, und jede Datei steht im Verzeichnis', () => {
 	for (let i = 1; i < entries.length; i++) expect(entries[i].when, entries[i].tag).toBeGreaterThan(entries[i - 1].when);

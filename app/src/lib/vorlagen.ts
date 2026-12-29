@@ -28,6 +28,7 @@ export const VORLAGEN: { gruppe: string; geraete: Vorlage[] }[] = [
 			{ name: 'Kühlschrank', art: 'kalt', raum: 'Küche', aufgaben: [{ titel: 'Auswischen und Ablauf prüfen', alle: [3, 'monate'] }] },
 			{ name: 'Gefrierschrank', art: 'kalt', raum: 'Küche', aufgaben: [{ titel: 'Abtauen', monate: [1] }] },
 			{ name: 'Backofen', art: 'backofen', raum: 'Küche', aufgaben: [{ titel: 'Reinigen', alle: [3, 'monate'] }] },
+			{ name: 'Dampfgarer', art: 'dampfgarer', raum: 'Küche', aufgaben: [{ titel: 'Entkalken', alle: [3, 'monate'] }] },
 			{ name: 'Wasserkocher', art: 'kueche', raum: 'Küche', aufgaben: [{ titel: 'Entkalken', alle: [2, 'monate'] }] }
 		]
 	},
@@ -45,7 +46,7 @@ export const VORLAGEN: { gruppe: string; geraete: Vorlage[] }[] = [
 			{ name: 'Waschmaschine', art: 'waschmaschine', raum: 'Hauswirtschaft', aufgaben: [{ titel: 'Trommel bei 60 Grad reinigen', alle: [1, 'monate'] }, { titel: 'Flusensieb und Einspülkammer reinigen', alle: [3, 'monate'] }] },
 			{ name: 'Trockner', art: 'trockner', raum: 'Hauswirtschaft', aufgaben: [{ titel: 'Flusenfilter gründlich reinigen', alle: [1, 'monate'] }, { titel: 'Wärmetauscher reinigen', alle: [3, 'monate'] }] },
 			{ name: 'Staubsauger', art: 'sonstiges', raum: 'Hauswirtschaft', aufgaben: [{ titel: 'Filter reinigen', alle: [3, 'monate'] }] },
-			{ name: 'Saugroboter', art: 'sonstiges', raum: 'Hauswirtschaft', aufgaben: [{ titel: 'Bürsten und Sensoren reinigen', alle: [2, 'wochen'] }, { titel: 'Filter tauschen', alle: [3, 'monate'] }] }
+			{ name: 'Saugroboter', art: 'saugroboter', raum: 'Hauswirtschaft', aufgaben: [{ titel: 'Bürsten und Sensoren reinigen', alle: [2, 'wochen'] }, { titel: 'Filter tauschen', alle: [3, 'monate'] }] }
 		]
 	},
 	{
@@ -72,8 +73,12 @@ export const VORLAGEN: { gruppe: string; geraete: Vorlage[] }[] = [
 			{ name: 'Wärmepumpe', art: 'warm', raum: 'Technik', aufgaben: [{ titel: 'Warten lassen', alle: [1, 'jahre'], wichtig: true }, { titel: 'Außengerät von Laub befreien', monate: [11] }] },
 			{ name: 'Lüftungsanlage', art: 'luft', raum: 'Technik', aufgaben: [{ titel: 'Filter tauschen', alle: [6, 'monate'] }] },
 			{ name: 'Klimaanlage', art: 'kalt', raum: 'Technik', aufgaben: [{ titel: 'Filter reinigen', monate: [5, 8] }] },
+			{ name: 'Luftreiniger', art: 'luft', raum: 'Wohnzimmer', aufgaben: [{ titel: 'Vorfilter absaugen', alle: [1, 'monate'] }, { titel: 'Filter tauschen', alle: [1, 'jahre'] }] },
+			{ name: 'Luftbefeuchter', art: 'luft', raum: 'Wohnzimmer', aufgaben: [{ titel: 'Reinigen und entkalken', alle: [2, 'wochen'] }] },
+			{ name: 'Entfeuchter', art: 'luft', raum: 'Keller', aufgaben: [{ titel: 'Filter reinigen', alle: [1, 'monate'] }] },
 			{ name: 'Hauswasserfilter', art: 'wasser', raum: 'Technik', aufgaben: [{ titel: 'Rückspülen', alle: [6, 'monate'] }] },
 			{ name: 'Enthärtungsanlage', art: 'wasser', raum: 'Technik', aufgaben: [{ titel: 'Salz nachfüllen', alle: [3, 'monate'] }, { titel: 'Warten lassen', alle: [1, 'jahre'] }] },
+			{ name: 'USV', art: 'strom', raum: 'Technik', aufgaben: [{ titel: 'Selbsttest', alle: [6, 'monate'] }, { titel: 'Akku tauschen', alle: [4, 'jahre'], notiz: 'Unter „Zuletzt gemacht“ eintragen, seit wann der jetzige drin ist.' }] },
 			{ name: 'Computer und Server', art: 'server', raum: 'Technik', aufgaben: [{ titel: 'Updates einspielen', alle: [1, 'monate'] }, { titel: 'Sicherung probeweise zurückspielen', alle: [6, 'monate'], wichtig: true }] },
 			{ name: 'Solaranlage', art: 'solar', raum: 'Draußen', aufgaben: [{ titel: 'Module und Halterungen ansehen', monate: [4] }] }
 		]
@@ -95,6 +100,13 @@ export const VORLAGEN: { gruppe: string; geraete: Vorlage[] }[] = [
 			{ name: 'Rollläden', art: 'rolladen', raum: 'Überall', aufgaben: [{ titel: 'Schienen reinigen', monate: [4] }] },
 			{ name: 'Garagentor', art: 'garagentor', raum: 'Garage', aufgaben: [{ titel: 'Schmieren und Sicherheitsabschaltung prüfen', alle: [1, 'jahre'] }] },
 			{ name: 'Gartenmöbel', art: 'garten', raum: 'Draußen', aufgaben: [{ titel: 'Ölen', monate: [4], wetter: 'trocken' }] }
+		]
+	},
+	{
+		gruppe: 'Haustiere',
+		geraete: [
+			{ name: 'Katzentoilette', art: 'haustier', raum: 'Bad', aufgaben: [{ titel: 'Auswaschen, Streu wechseln', alle: [1, 'monate'] }] },
+			{ name: 'Trinkbrunnen', art: 'trinkbrunnen', raum: 'Küche', aufgaben: [{ titel: 'Reinigen', alle: [1, 'wochen'] }, { titel: 'Filter tauschen', alle: [1, 'monate'] }] }
 		]
 	},
 	{

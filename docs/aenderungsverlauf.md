@@ -2,6 +2,21 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-29: **Aus Home Assistant kommen jetzt auch die Geräte.** Bisher ließ sich Home Assistant verbinden, und dann
+  stand nichts da: Geräte musste man von Hand anlegen, und Batterien gab es nur mit der Integration Battery Notes.
+  - **Geräte übernehmen:** Nach dem Verbinden schlägt Pleje vor, woran ab und zu etwas zu tun ist, mit Raum und Aufgaben. Ein Tipp nimmt
+    eins heraus, ein Knopf legt den Rest an. Nennt ein Gerät selbst, wie es steht („Hauptbürste noch 187 Stunden“, „Salz fast
+    leer“), kommt die Aufgabe danach dran, sonst nach üblichen Abständen. „Rückgängig“ nimmt alles wieder weg. Später geht es
+    unter **Geräte › Aus Home Assistant übernehmen**.
+  - **Batterien ohne Battery Notes:** Pleje liest, was die Geräte selbst melden, auch wenn sie nur „leer“ und „gut“
+    kennen. Was sich auflädt, bleibt weg, der Rest lässt sich ausblenden. Battery Notes geht weiter vor. Wer es schon hatte, sieht
+    dieselben Batterien wie bisher und kann die übrigen im Blatt der Verbindung dazunehmen.
+  - **Leer und dann verstummt:** Schwieg ein Gerät aus Battery Notes, nachdem es „leer“ gemeldet hatte, stand es eine Stunde
+    doppelt da und danach ohne Stand, und die Zelle fehlte unter „Besorgen“. Jetzt bleibt es leer, bis jemand wechselt.
+  - Neue Vorlagen: Dampfgarer, Luftreiniger, Luftbefeuchter, Entfeuchter, USV, Katzentoilette und Trinkbrunnen. Saugroboter
+    haben ein eigenes Symbol, auch die, die schon da sind.
+  - Restzeiten in Sekunden oder Minuten stehen als Stunden da, und ein Datum aus Home Assistant zählt als Tage bis dahin.
+  - Fährt Home Assistant gerade hoch, steht das auch da, statt „antwortet nicht“.
 - 2026-12-28: **Der Titel steht auf der Höhe des Profilbilds.** „Fällig“, „Geräte“, „Batterien“ und „Material“
   standen bisher eine Zeile tiefer, jetzt passt mehr auf den Schirm. Auf iPad und Mac steht der Titel neben „Pleje“ in
   der Seitenleiste auf einer Linie. Reicht der Platz bei sehr großer Schrift nicht, rückt er wieder darunter.

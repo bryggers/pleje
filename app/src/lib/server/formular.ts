@@ -54,3 +54,9 @@ export function adresse_feld(form: FormData, name: string, max = 500): string | 
 }
 
 export const falsch = (fehler: string) => fail(400, { fehler });
+
+/** Mehrere Werte in einem Feld, je Zeile einer. Der Browser schickt jeden Umbruch als `\r\n`. */
+export const zeilen_feld = (form: FormData, name: string): string[] =>
+	String(form.get(name) ?? '')
+		.split(/\r?\n/)
+		.filter(Boolean);

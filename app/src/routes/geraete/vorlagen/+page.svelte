@@ -4,12 +4,12 @@
 	 * anlegen. Ein Kreis mit Haken wie in Listen von iOS, die Fläche der
 	 * ganzen Zeile ist der Knopf.
 	 */
-	import { deserialize } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import ArtSymbol from '#lib/components/ArtSymbol.svelte';
 	import Seite from '#lib/components/Seite.svelte';
 	import Symbol from '#lib/components/Symbol.svelte';
+	import { aktion } from '#lib/aktion';
 	import { spuerbar } from '#lib/haptik';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { laden } from '#lib/nachlesen';
@@ -29,20 +29,15 @@
 		if (sendet || !gewaehlt.length) return;
 		sendet = true;
 		fehler = null;
-		const form = new FormData();
-		for (const n of gewaehlt) form.append('geraet', n);
 		const hier = page.url.pathname;
-		const r = await fetch(pfad('/geraete/vorlagen?/anlegen'), { method: 'POST', body: form, headers: { 'x-sveltekit-action': 'true', accept: 'application/json' } })
-			.then(async (a) => deserialize(await a.text()))
-			.catch(() => null);
+		const r = await aktion<{ zahl: number }>('/geraete/vorlagen?/anlegen', { geraete: gewaehlt.join('\n') });
 		sendet = false;
-		if (r?.type === 'success') {
-			const zahl = Number(r.data?.zahl ?? 0);
-			// Wer nicht gewartet hat, bleibt, wo er ist.
-			if (page.url.pathname === hier && !navigating.to) await goto(pfad('/geraete'), { replaceState: true, invalidateAll: true });
-			else await laden();
-			hinweis_zeigen({ text: zahl === 1 ? 'Ein Gerät angelegt. Alles zählt ab heute.' : `${zahl}\u00a0Geräte angelegt. Alles zählt ab heute.` });
-		} else fehler = r?.type === 'failure' ? String(r.data?.fehler ?? 'Das ging nicht.') : 'Keine Verbindung zu Pleje.';
+		if (!r.ok) return void (fehler = r.fehler);
+		const { zahl } = r.daten;
+		// Wer nicht gewartet hat, bleibt, wo er ist.
+		if (page.url.pathname === hier && !navigating.to) await goto(pfad('/geraete'), { replaceState: true, invalidateAll: true });
+		else await laden();
+		hinweis_zeigen({ text: zahl === 1 ? 'Ein Gerät angelegt. Alles zählt ab heute.' : `${zahl}\u00a0Geräte angelegt. Alles zählt ab heute.` });
 	}
 </script>
 
@@ -76,7 +71,7 @@
 
 	<div class="leiste" data-klebt-unten>
 		{#if fehler}<p class="fehler" role="alert">{fehler}</p>{/if}
-		<button type="button" class="hauptknopf" disabled={!gewaehlt.length || sendet} onclick={() => void anlegen()}>
+		<button type="button" class="hauptknopf" disabled={!gewaehlt.length} aria-disabled={sendet} onclick={() => void anlegen()}>
 			{gewaehlt.length === 0 ? 'Geräte wählen' : gewaehlt.length === 1 ? 'Ein Gerät anlegen' : `${gewaehlt.length}\u00a0Geräte anlegen`}
 		</button>
 	</div>

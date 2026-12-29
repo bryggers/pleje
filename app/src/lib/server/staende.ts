@@ -17,9 +17,10 @@ import { aufgabe, erledigt, geraet } from './db/schema';
 import { erkennbar, sprung_tage, spruenge_eintragen } from './erkennen';
 import { kurz_auf_null, zaehlerstaende } from './quelle';
 import { vm_bereit } from './vm';
+import { MELDUNG } from '#lib/faellig';
 
-/** Weniger ist nur geschwankt, wie beim Sprung (erkennen.ts). */
-const BEWEGT = 5;
+/** Weniger ist nur geschwankt, wie beim Sprung (erkennen.ts). Eine Meldung kennt nur 0 und 1. */
+const bewegt = (einheit: string | null) => (einheit === MELDUNG ? 1 : 5);
 
 export async function staende_nachziehen(jetzt = new Date()): Promise<number> {
 	if (PROBEDATEN) return 0;
@@ -44,7 +45,7 @@ export async function staende_nachziehen(jetzt = new Date()): Promise<number> {
 		}
 		// Seit dem Abhaken hat er sich bewegt. Das merken: Ist es wieder so weit, steht er wieder genau dort (pflege.ts › stand_gilt_noch).
 		if (a.art === 'zaehler' && wert !== a.letzterWert) {
-			await db.update(erledigt).set({ zaehlerStand: null }).where(and(eq(erledigt.aufgabeId, a.id), a.richtung === 'auf' ? gte(erledigt.zaehlerStand, wert + BEWEGT) : lte(erledigt.zaehlerStand, wert - BEWEGT)));
+			await db.update(erledigt).set({ zaehlerStand: null }).where(and(eq(erledigt.aufgabeId, a.id), a.richtung === 'auf' ? gte(erledigt.zaehlerStand, wert + bewegt(a.einheit)) : lte(erledigt.zaehlerStand, wert - bewegt(a.einheit))));
 		}
 		await db
 			.update(aufgabe)

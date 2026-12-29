@@ -175,6 +175,10 @@ describe('Vorlagen', () => {
 });
 
 describe('Was Pleje aus Home Assistant benutzt', () => {
+	it('sagt, was dort liegt; der eigene Kalender zählt nicht mit', async () => {
+		await verbinden({ 'counter.waschgaenge': '12', 'calendar.pleje': 'off', 'calendar.muell': 'on' });
+		expect(await ha_optionen()).toMatchObject({ geraete: { zahl: 1, namen: ['Mülltonnen'], da: 0 }, batterien: { alle: 0, knapp: 0 }, battery_notes: false });
+	});
 	it('Wetter automatisch oder gewählt, Unpassendes geht nicht', async () => {
 		await verbinden({ 'weather.garten': 'sunny', 'weather.home': 'sunny', 'sensor.tuer_battery_plus': '40' });
 		expect(await ha_optionen()).toMatchObject({ wetter: '', wetter_standard: 'weather.home', battery_notes: true, batterien_melden: false, pv_standard: false });
