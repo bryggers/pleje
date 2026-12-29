@@ -178,7 +178,7 @@ Was ein Schlüssel hier darf:
 
 - **`GET /api/v1/verbund`** → `{ "home_assistant": { "stand", "url", "gegenseitig", "fest" }, "styr": {…, "instanz_id" }, "vink": {…, "instanz_id", "melden": true } }`; `stand` ist `verbunden`, `aus` oder `fehler`. `instanz_id` sagt, welche Installation dort gerade antwortet. Daran und an `stand` sehen Styr und Vink, ob Pleje sie noch kennt und erreicht. `fest` ist auch bei einem Ausfall wahr, wenn der Supervisor die Verbindung verwaltet.
 - **`DELETE /api/v1/verbund/{app}`** trennt. Mit der Kopfzeile `x-instanz` nennt die App ihre Kennung: Ist Pleje mit einer anderen Installation verbunden, bleibt diese Verbindung stehen. Pleje trennt erst bei sich und sagt dann der anderen App Bescheid, außer der Aufruf kam mit deren eigenem Schlüssel. Ist der inzwischen abgelöst, galt das Trennen der Verbindung davor und ändert nichts.
-- `instanz_id` und `fest` in `GET /api/v1/verbund` und die Kopfzeile `x-instanz` kennt Pleje erst nach 0.4.0.
+- `instanz_id` und `fest` in `GET /api/v1/verbund` und die Kopfzeile `x-instanz` kennt Pleje ab 0.5.0.
 
 ## Anklopfen
 

@@ -2,6 +2,11 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-29: **0.5.0 · Geräte aus Home Assistant.** Alles seit 0.4.0 als Fassung, als Abbild und als App für Home
+  Assistant: Pleje schlägt vor, welche Geräte Pflege brauchen, zeigt Batterien auch ohne Battery Notes und sagt beim
+  Einrichten und Verbinden, woran es liegt. Die Datenbank passt sich beim ersten Start an. Zurück auf 0.4.0 geht, nur
+  fehlen dort die Batterien ohne Battery Notes, Aufgaben nach einer Meldung zeigen „0 Meldung“ und manche nach zwei
+  Wochen „kein Wert“, und der Saugroboter braucht beim Bearbeiten ein neues Symbol.
 - 2026-12-29: **Leer anfangen und verbinden: Fehler behoben.**
   - Öffnete man Pleje unter einer anderen Adresse als der aus `ORIGIN`, stand beim Anlegen des ersten Kontos nur
     „Forbidden“. Jetzt steht da, welche Zeile in die `.env` gehört, bei der App in Home Assistant die Option.
@@ -10,13 +15,16 @@ Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
   - In der Seitenleiste landete, wer vor dem Ende des Ladens auf „Anmelden“ tippte, auf einer leeren Seite. Steht Home
     Assistant hinter einem Proxy, der den Namen aus der Adresszeile nicht oder ohne Port weiterreicht, ließ sich dort
     nichts sichern.
-  - Nur OIDC und keine Adresse eingetragen: Statt gleich zum Anbieter geht es erst auf die Seite, die sagt, was fehlt.
+  - Als App in Home Assistant, nur OIDC und keine Adresse eingetragen: Statt gleich zum Anbieter geht es erst auf die
+    Seite, die sagt, was fehlt.
   - Wer nach einem Umzug noch über die alte Adresse kommt, erfährt beim ersten Ändern, welche gilt.
   - Über http steht bei den Mitteilungen, dass sie https brauchen. Der Weg zum Home-Bildschirm hilft dann nicht.
-  - Trennte man ein zweites Vink oder Styr, das Pleje nie angenommen hatte, endete auch die Verbindung zum ersten.
+  - Trennte man ein zweites Vink oder Styr, das Pleje nie angenommen hatte, endete auch die Verbindung zum ersten. Dafür
+    muss auch die andere App neuer sein als Styr 0.3.0 oder Vink 0.6.1.
   - Trägt man ein anderes Styr oder Vink ein, gilt der Schlüssel des bisherigen nicht mehr.
   - Die Einstellungen fragen die andere App, ob sie Pleje noch kennt und erreicht. Bisher stand dort „verbunden“, auch
     wenn drüben jemand getrennt hatte oder Pleje umgezogen war. Nach einem Umzug meldet sich Pleje dort selbst neu an.
+    Vink antwortet darauf erst nach 0.6.1.
   - Bestätigt die andere App das Trennen nicht, etwa weil sie aus ist, sagt Pleje, dass man dort auch trennen muss.
   - Vermittelt Home Assistant und klappt es nicht, bleibt der eigene Schlüssel, und Home Assistant nennt den Grund.
   - Styr nur über `STYR_URL` verbunden: Home Assistant konnte dasselbe Styr nicht unter einer anderen Adresse verbinden.
@@ -37,7 +45,7 @@ Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
   - **Leer und dann verstummt:** Schwieg ein Gerät aus Battery Notes, nachdem es „leer“ gemeldet hatte, stand es eine Stunde
     doppelt da und danach ohne Stand, und die Zelle fehlte unter „Besorgen“. Jetzt bleibt es leer, bis jemand wechselt.
   - Neue Vorlagen: Dampfgarer, Luftreiniger, Luftbefeuchter, Entfeuchter, USV, Katzentoilette und Trinkbrunnen. Saugroboter
-    haben ein eigenes Symbol, auch die, die schon da sind.
+    haben ein eigenes Symbol, auch der aus der Vorlage, solange er noch so heißt.
   - Restzeiten in Sekunden oder Minuten stehen als Stunden da, und ein Datum aus Home Assistant zählt als Tage bis dahin.
   - Fährt Home Assistant gerade hoch, steht das auch da, statt „antwortet nicht“.
 - 2026-12-29: **Rückweg beim Verbinden prüfen.** Pleje zeigt die gegenseitige Verbindung erst an, wenn Styr oder Vink sie ausdrücklich bestätigt. Fehlt die Bestätigung, steht dort „einseitig“. Bei unveränderter Serveradresse kannst du die Verbindung ohne erneute Schlüsseleingabe reparieren. Beim Anlegen von Schlüsseln unterscheidet Pleje zwischen direkter und interner Adresse. Die [Anleitung](verbindungen.md) erklärt den Mischbetrieb mit Home-Assistant-Apps.

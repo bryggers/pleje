@@ -98,6 +98,10 @@ docker compose pull && docker compose up -d
 
 Die Datenbank passt Pleje beim Start selbst an.
 
+Das erneuert nur das Abbild. Wer vor 0.4.0 installiert hat, holt sich auch die
+[neue Compose-Datei](../docker/docker-compose.yml) und übernimmt eigene Werte
+vorher in die `.env`. Erst damit läuft die nächtliche Sicherung.
+
 ## Sicherung
 
 Mit der Standarddatei läuft ein dritter Dienst. Er sichert zwischen 3 und 4 Uhr
