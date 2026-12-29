@@ -40,8 +40,8 @@ const wege = Object.entries(import.meta.glob<Modul>('../src/routes/{api,ha,metri
 export async function rufen(
 	method: string,
 	pfad: string,
-	/** `daten`: die Antwort von SvelteKit auf einen Seitenwechsel (`__data.json`). */
-	o: { token?: string; body?: unknown; kopf?: Record<string, string>; cookies?: Record<string, string>; ip?: string; daten?: object } = {}
+	/** `daten`: die Antwort von SvelteKit auf einen Seitenwechsel (`__data.json`). `seite`: Kopfzeilen, die eine Seite mitschickt. `html`: ihr Inhalt, bevor hooks.server.ts die Platzhalter ersetzt. */
+	o: { token?: string; body?: unknown; kopf?: Record<string, string>; cookies?: Record<string, string>; ip?: string; daten?: object; seite?: Record<string, string>; html?: string } = {}
 ) {
 	const url = new URL(pfad, 'http://pleje.test');
 	const headers = new Headers(o.kopf);
@@ -60,7 +60,7 @@ export async function rufen(
 	};
 	const antwort = await (async () => handle({
 		event: event as never,
-		resolve: (async (e: typeof event) => {
+		resolve: (async (e: typeof event, wie?: { transformPageChunk?: (x: { html: string }) => string }) => {
 			for (const w of wege) {
 				const m = e.url.pathname.match(w.muster);
 				if (!m) continue;
@@ -70,7 +70,7 @@ export async function rufen(
 				return f(e);
 			}
 			if (o.daten) return new Response(JSON.stringify(o.daten), { headers: { 'content-type': 'application/json' } });
-			return new Response('Seite', { headers: { 'x-benutzer': encodeURIComponent(e.locals.benutzer?.anzeigename ?? '') } });
+			return new Response(o.html === undefined ? 'Seite' : (wie?.transformPageChunk?.({ html: o.html }) ?? o.html), { headers: { 'x-benutzer': encodeURIComponent(e.locals.benutzer?.anzeigename ?? ''), ...o.seite } });
 		}) as never
 	}))().catch((x: { status?: number; location?: string }) => {
 		// `redirect()` wirft; SvelteKit macht daraus die Antwort.
@@ -78,5 +78,5 @@ export async function rufen(
 		throw x;
 	});
 	const text = antwort.headers.get('content-type')?.includes('json') ? null : '';
-	return { status: antwort.status, kopf: antwort.headers, cookies: jar, daten: text === null ? ((await antwort.json()) as any) : null, antwort };
+	return { status: antwort.status, kopf: antwort.headers, cookies: jar, locals: event.locals, daten: text === null ? ((await antwort.json()) as any) : null, antwort };
 }

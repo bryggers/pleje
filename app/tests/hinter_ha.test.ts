@@ -4,7 +4,7 @@ import { db } from '#lib/server/db';
 import { benutzer } from '#lib/server/db/schema';
 import { konfig_setzen } from '#lib/server/anmeldung_konfig';
 import { erstes_konto_anlegen, oidc_zulassen } from '#lib/server/konten';
-import { antwort_fuer_ingress, ha_benutzer_lesen, ingress_konfig_setzen } from '#lib/server/ingress';
+import { antwort_fuer_ingress, browser_ueber_https, csrf_erlaubt, ha_benutzer_lesen, ingress_konfig_setzen } from '#lib/server/ingress';
 import { POST as push_abmelden } from '../src/routes/push/abmelden/+server';
 import { POST as push_anmelden } from '../src/routes/push/anmelden/+server';
 import { leeren, rufen } from './hilfe';
@@ -31,6 +31,37 @@ describe('Name aus Home Assistant', () => {
 	});
 });
 
+describe('Formulare aus der Seitenleiste', () => {
+	const erlaubt = (kopf: Record<string, string>, { vertraut = true, basis = '/api/hassio_ingress/abc123' } = {}) => {
+		const url = new URL('https://pleje.example.net/x');
+		const headers = { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-host': 'haus.example.com', 'x-forwarded-proto': 'https', ...kopf };
+		return csrf_erlaubt(new Request(url, { method: 'POST', headers, body: 'a=1' }), url, vertraut, basis);
+	};
+	it('gehen auch, bevor das Skript da ist: Wegen Home Assistant nennt der Browser dann keine Herkunft', () => {
+		expect([erlaubt({ origin: 'null' }), erlaubt({ origin: 'null', 'sec-fetch-site': 'same-origin' })]).toEqual([true, true]);
+		// Von einer fremden Seite, nicht über den Supervisor oder ohne Sitzungspfad gilt das nicht.
+		expect([erlaubt({ origin: 'null', 'sec-fetch-site': 'cross-site' }), erlaubt({ origin: 'null' }, { vertraut: false }), erlaubt({ origin: 'null' }, { basis: '' })]).toEqual([false, false, false]);
+	});
+	it('gehen auch hinter einem Proxy, der den Namen ohne Port weiterreicht', () => {
+		expect(erlaubt({ origin: 'https://haus.example.com:8443' })).toBe(true);
+		expect(erlaubt({ origin: 'https://[fd00::1]:8443', 'x-forwarded-host': '[fd00::1]' })).toBe(true);
+		expect(erlaubt({ origin: 'https://haus.example.com', 'x-forwarded-host': 'haus.example.com:8123' })).toBe(true);
+		const fremd: Record<string, string>[] = [
+			{ origin: 'https://boese.example:8443' },
+			{ origin: 'https://haus.example.com.boese.example' },
+			{ origin: 'http://haus.example.com:8443' },
+			// Dieselbe Maschine, ein anderer Dienst. Sagt der Browser das, gilt es.
+			{ origin: 'https://haus.example.com:9000', 'sec-fetch-site': 'same-site' }
+		];
+		expect(fremd.map((kopf) => erlaubt(kopf))).toEqual(fremd.map(() => false));
+	});
+	it('gehen auch hinter einem Proxy, der nur den inneren Namen nennt, wenn der Browser sagt, dass es dieselbe Seite ist', () => {
+		const innen = { origin: 'https://haus.example.com', 'x-forwarded-host': 'homeassistant:8123' };
+		expect(erlaubt({ ...innen, 'sec-fetch-site': 'same-origin' })).toBe(true);
+		expect([erlaubt(innen), erlaubt({ ...innen, 'sec-fetch-site': 'cross-site' }), erlaubt({ ...innen, 'sec-fetch-site': 'same-origin' }, { vertraut: false })]).toEqual([false, false, false]);
+	});
+});
+
 describe('Kopfzeilen und Einlass hinter Ingress', () => {
 	it('jede Antwort trägt den Schutz und bleibt im selben Rahmen', async () => {
 		const r = await rufen('GET', '/faellig', { ip: SUPERVISOR, kopf: kopf() });
@@ -40,6 +71,17 @@ describe('Kopfzeilen und Einlass hinter Ingress', () => {
 		expect([d.daten.location, d.kopf.get('x-frame-options')]).toEqual([`${BASIS}/anmelden`, 'SAMEORIGIN']);
 		const c = await antwort_fuer_ingress(new Response(null, { status: 303, headers: { location: '/x', 'set-cookie': 'a=1; Path=/', 'x-frame-options': 'SAMEORIGIN' } }), BASIS, false);
 		expect([c.headers.get('location'), c.headers.getSetCookie(), c.headers.get('x-frame-options')]).toEqual([`${BASIS}/x`, [`a=1; Path=${BASIS}/`], 'SAMEORIGIN']);
+	});
+	it('lässt das Cookie auch ohne HTTPS vor Home Assistant durch, wenn ORIGIN mit https beginnt', async () => {
+		const cookie = async (proto: string | null) => {
+			const antwort = new Response(null, { status: 303, headers: { location: '/faellig', 'set-cookie': 'pleje_sitzung=abc; Path=/; HttpOnly; Secure; SameSite=Lax' } });
+			return (await antwort_fuer_ingress(antwort, BASIS, false, browser_ueber_https(new Headers(proto ? { 'x-forwarded-proto': proto } : {})))).headers.get('set-cookie');
+		};
+		// Ein Browser wirft ein Secure-Cookie weg, das über http kommt. Dann führte jede Anmeldung zurück zur Anmeldung.
+		const ohne = `pleje_sitzung=abc; Path=${BASIS}/; HttpOnly; SameSite=Lax`;
+		expect([await cookie('http'), await cookie(null), await cookie('https')]).toEqual([ohne, ohne, ohne.replace('HttpOnly;', 'HttpOnly; Secure;')]);
+		const r = await rufen('GET', '/faellig', { ip: SUPERVISOR, kopf: kopf({ 'x-forwarded-proto': 'http' }), seite: { 'set-cookie': 'a=1; Path=/; Secure' } });
+		expect(r.kopf.get('set-cookie')).toBe(`a=1; Path=${BASIS}/`);
 	});
 	it('von einer anderen Adresse gelten die Köpfe nicht', async () => {
 		for (const ip of ['172.30.32.3', '127.0.0.1', '::ffff:10.0.0.1']) {

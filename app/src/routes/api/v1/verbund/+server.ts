@@ -10,9 +10,9 @@ import { vink, vink_meldet } from '#lib/server/vink';
 export const GET: RequestHandler = antworten(async () => {
 	const [h, s, v, melden] = await Promise.all([ha.stand(), styr.stand(), vink.stand(), vink_meldet()]);
 	return {
-		home_assistant: { stand: h.stand, url: h.url, gegenseitig: h.gegenseitig },
-		styr: { stand: s.stand, url: s.url, gegenseitig: s.gegenseitig },
-		vink: { stand: v.stand, url: v.url, gegenseitig: v.gegenseitig, melden }
+		home_assistant: { stand: h.stand, url: h.url, gegenseitig: h.gegenseitig, fest: h.fest },
+		styr: { stand: s.stand, url: s.url, gegenseitig: s.gegenseitig, instanz_id: s.stand === 'verbunden' ? s.instanz_id : null },
+		vink: { stand: v.stand, url: v.url, gegenseitig: v.gegenseitig, melden, instanz_id: v.stand === 'verbunden' ? v.instanz_id : null }
 	};
 });
 

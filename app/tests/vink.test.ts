@@ -261,7 +261,7 @@ describe('Vink im Verbund', () => {
 		expect(await einstellung_lesen('vink_melden')).toBe('aus');
 		await alarme_melden();
 		expect(gemeldet(rufe)).toEqual([]);
-		expect((await rufen('GET', '/api/v1/verbund', { token: klartext })).daten.vink).toEqual({ stand: 'verbunden', url: VINK, gegenseitig: true, melden: false });
+		expect((await rufen('GET', '/api/v1/verbund', { token: klartext })).daten.vink).toEqual({ stand: 'verbunden', url: VINK, gegenseitig: true, melden: false, instanz_id: 'vink-1' });
 	});
 
 	it('mit geliehenem Schlüssel angemeldet: Vink bekommt einen eigenen, der gilt', async () => {

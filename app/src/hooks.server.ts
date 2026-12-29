@@ -1,7 +1,7 @@
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import { json, redirect } from '@sveltejs/kit';
 import { dev } from '$app/env';
-import { SCHEIN_BENUTZER } from '$app/env/private';
+import { HA_APP_SLUG, SCHEIN_BENUTZER } from '$app/env/private';
 import { SITZUNGS_COOKIE, benutzer_nach_namen, benutzer_uebernehmen, sitzung_pruefen, sitzungs_cookie_setzen } from '#lib/server/auth';
 import { anmeldung_konfig } from '#lib/server/anmeldung_konfig';
 import { abgleich_wenn_faellig, alle_wenn_faellig } from '#lib/server/abgleich';
@@ -10,7 +10,10 @@ import { erkennen } from '#lib/server/erkennen';
 import { alle_stroeme_schliessen } from '#lib/server/ereignisse';
 import {
 	antwort_fuer_ingress,
+	browser_ueber_https,
 	csrf_erlaubt,
+	direkte_origin_lesen,
+	formular_ablehnen,
 	ha_benutzer_lesen,
 	ha_benutzer_zulassen,
 	ingress_konfig,
@@ -24,6 +27,7 @@ import { verbrauch_nachziehen } from '#lib/server/material';
 import { batterien_uebernehmen } from '#lib/server/pflege';
 import { db_schliessen } from '#lib/server/db';
 import { metriken_starten } from '#lib/server/metriken';
+import { push_bereit } from '#lib/server/push';
 import { staende_nachziehen } from '#lib/server/staende';
 import { verbund_nachholen } from '#lib/server/verbund';
 import { alarme_melden, vink_starten } from '#lib/server/vink';
@@ -61,6 +65,8 @@ export const init: ServerInit = () => {
 	if (new Intl.DateTimeFormat('de-DE', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 11, 1))) !== 'Dezember') {
 		console.warn('Pleje: Diesem Node fehlen die deutschen Sprachdaten (ICU). Monate und Tage erscheinen auf Englisch.');
 	}
+	// Stimmt an den Werten für Mitteilungen etwas nicht, steht es gleich im Log und nicht erst am Samstag.
+	push_bereit();
 	void klopfschluessel_loeschen().catch((e) => console.warn('Pleje: Schlüssel vom Anklopfen blieben liegen:', grund(e)));
 	regelmaessig('Erkennen', erkennen, 60 * MINUTE);
 	regelmaessig('Zählerstände lesen', staende_nachziehen, 5 * MINUTE);
@@ -120,16 +126,14 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.ingressPfad = basis;
 
 	// Ersetzt die statische Prüfung von SvelteKit (vite.config.ts), damit Formulare auch hinter Ingress gehen.
-	if (!csrf_erlaubt(event.request, event.url, vertraut, basis)) {
-		return json({ fehler: 'Diese Anfrage kommt von einer fremden Seite.' }, { status: 403 });
-	}
+	if (!csrf_erlaubt(event.request, event.url, vertraut, basis)) return formular_ablehnen(event.request, event.url.pathname, basis);
 
 	const pfad = event.url.pathname;
 	// `/__data.json` nimmt SvelteKit vorher vom Pfad ab; daran erkennt man den Seitenwechsel also nicht.
 	const aktion_oder_daten = event.request.headers.get('x-sveltekit-action') === 'true' || event.isDataRequest;
 	const fertigen = (antwort: Response) => {
 		for (const [k, w] of Object.entries(SCHUTZ)) if (!antwort.headers.has(k)) antwort.headers.set(k, w);
-		return basis ? antwort_fuer_ingress(antwort, basis, aktion_oder_daten) : antwort;
+		return basis ? antwort_fuer_ingress(antwort, basis, aktion_oder_daten, browser_ueber_https(event.request.headers)) : antwort;
 	};
 
 	/*
@@ -172,6 +176,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		const ergebnis = await sitzung_pruefen(sitzungs_id);
 		if (ergebnis) {
 			event.locals.benutzer = ergebnis.benutzer;
+			event.locals.sitzung = true;
 			// Profilbild und Name vom Anbieter, einmal am Tag im Hintergrund.
 			abgleich_wenn_faellig(ergebnis.benutzer);
 			alle_wenn_faellig();
@@ -199,5 +204,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 		redirect(303, pfad_mit_basis(basis, `/anmelden?weiter=${encodeURIComponent(pfad + event.url.search)}`));
 	}
 
-	return fertigen(await resolve(event));
+	/*
+	 * Unter welcher Adresse Pleje sich kennt, für AdressHinweis.svelte. Leer, wo keine andere hülfe: in der Seitenleiste, und wenn man
+	 * sich nur dort anmelden kann. Bei der App in Home Assistant dazu, ob dort schon eine eingetragen ist. Ohne ORIGIN kommt sie aus
+	 * den Kopfzeilen, und dort könnte auch ein Anführungszeichen stehen.
+	 */
+	const k = anmeldung_konfig();
+	const adresse = basis || !(k.lokal || k.oidc) ? '' : event.url.origin.replace(/["&]/g, encodeURIComponent);
+	const ha_app = HA_APP_SLUG ? (direkte_origin_lesen() ? 'eingestellt' : 'leer') : '';
+	return fertigen(await resolve(event, { transformPageChunk: ({ html }) => html.replace('%pleje.adresse%', () => adresse).replace('%pleje.ha_app%', ha_app) }));
 };

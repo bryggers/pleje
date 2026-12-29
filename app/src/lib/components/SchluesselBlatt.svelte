@@ -19,12 +19,14 @@
 		offen,
 		schluessel,
 		adresse,
+		interne_adresse,
 		onschliessen,
 		ongeaendert
 	}: {
 		offen: boolean;
 		schluessel: EinstellungenDaten['schluessel'];
 		adresse: string | null;
+		interne_adresse: string | null;
 		onschliessen: () => void;
 		ongeaendert: () => Promise<unknown>;
 	} = $props();
@@ -125,7 +127,17 @@
 					Adresse kopieren ({adresse.replace(/^https?:\/\//, '')})
 				</button>
 			{/if}
+			{#if interne_adresse}
+				<button type="button" class="blatt-knopfzeile" onclick={() => void kopieren(interne_adresse, 'Interne Adresse')}>
+					Interne Adresse kopieren ({interne_adresse.replace(/^https?:\/\//, '')})
+				</button>
+			{/if}
 		</div>
+		{#if !adresse}
+			<p class="blatt-fussnote">Für Docker außerhalb von Home Assistant in der Pleje-App einen Netzwerkport freigeben und die direkte Adresse unter „origin“ eintragen.</p>
+		{:else if interne_adresse}
+			<p class="blatt-fussnote">Die interne Adresse steht in EIGENE_ADRESSE und ist für Apps gedacht, die Pleje dort erreichen. Sonst nimm die andere.</p>
+		{/if}
 		<p class="blatt-fussnote">Nur jetzt zu sehen. Pleje speichert ihn nicht im Klartext und kann ihn später nicht mehr zeigen.</p>
 	{/if}
 

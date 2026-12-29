@@ -7,6 +7,7 @@
 	import { onDestroy } from 'svelte';
 	import Formblatt from './Formblatt.svelte';
 	import { aktion, kam_an } from '#lib/aktion';
+	import { KEIN_LINK } from '#lib/ha_app';
 	import { kopieren } from '#lib/kopieren';
 	import { ansagen } from '#lib/ansage';
 	import { gelesen, nachfragen } from '#lib/tippen';
@@ -142,7 +143,7 @@
 	<p class="blatt-fussnote">
 		{daten.links
 			? 'Alle im Haushalt sehen und ändern dasselbe. Wer entfernt wird, ist sofort abgemeldet, und offene Einladungen dieser Person gelten nicht mehr. Der Verlauf behält den Namen.'
-			: 'Hier in Home Assistant lässt sich kein Link teilen. Weitere Personen öffnen Pleje über die Seitenleiste; dafür in den App-Einstellungen alle Konten zulassen oder unter „origin“ eine eigene Adresse eintragen.'}
+			: KEIN_LINK}
 	</p>
 
 	{#if daten.einladungen.length}

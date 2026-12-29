@@ -1,11 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { adresse_glatt, ha_deuten, styr_deuten } from '../src/lib/zugang';
+import { adresse_glatt, ha_deuten, host_glatt, link_glatt, styr_deuten } from '../src/lib/zugang';
 
 describe('Adresse', () => {
 	it('ergänzt https und lässt den Pfad weg', () => {
 		expect(adresse_glatt(' styr.example.net/liste ')).toBe('https://styr.example.net');
 		expect(adresse_glatt('http://127.0.0.1:5197/')).toBe('http://127.0.0.1:5197');
 		expect(adresse_glatt('styr:3000')).toBe('https://styr:3000');
+	});
+	it('verwechselt die Seitenleiste von Home Assistant nicht mit einem App-Server', () => {
+		for (const pfad of ['/api/hassio_ingress/sitzung/heute', '/app/abc_styr', '/hassio/ingress/abc_styr', '/ingress/abc_styr', '/caed59fb_styr', '/local_styr/heute']) {
+			expect(adresse_glatt('https://ha.example.net' + pfad), pfad).toBeNull();
+			expect(adresse_glatt('ha.example.net' + pfad), pfad).toBeNull();
+		}
+		expect(link_glatt('https://ha.example.net/api/hassio_ingress/sitzung/heute')).toBeNull();
+		expect(link_glatt('https://ha.example.net/app/abc_styr')).toBe('https://ha.example.net/app/abc_styr');
+	});
+	it('nimmt für Home Assistant selbst auch einen Link aus der Seitenleiste', () => {
+		for (const pfad of ['', '/app/abc_styr', '/caed59fb_styr', '/api/hassio_ingress/sitzung/heute']) expect(host_glatt('https://ha.example.net' + pfad), pfad).toBe('https://ha.example.net');
+		expect(host_glatt('https://a:b@ha.example.net')).toBeNull();
 	});
 	it('nimmt nur http ohne Zugangsdaten', () => {
 		for (const t of ['', 'zwei worte', 'ftp://styr', 'javascript://x', 'https://a:b@styr.example.net']) expect(adresse_glatt(t)).toBeNull();

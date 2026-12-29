@@ -157,8 +157,8 @@ const weg = async (welche: SQL | undefined, tx: Tx) => (await tx.delete(apiSchlu
  * waren. Die offenen Ströme schließt der Aufrufer danach: Vorher gälte der
  * Schlüssel beim Wiederkommen noch.
  */
-/** Beim Trennen: alle, die diese App hat. */
-export const schluessel_fuer_loeschen = (fuer: 'styr' | 'vink', tx: Tx) => weg(eq(apiSchluessel.fuer, fuer), tx);
+/** Beim Trennen und wenn eine andere Installation an ihre Stelle tritt: alle, die diese App hat, bis auf `ausser`. */
+export const schluessel_fuer_loeschen = (fuer: 'styr' | 'vink', tx: Tx, ausser?: string) => weg(and(eq(apiSchluessel.fuer, fuer), ausser ? ne(apiSchluessel.id, ausser) : undefined), tx);
 
 /** Die App hat `id` angenommen: Was davor kam, hält sie nicht mehr. */
 export const aeltere_loeschen = (fuer: 'styr' | 'vink', id: string, tx: Tx) =>

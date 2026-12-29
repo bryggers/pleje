@@ -18,7 +18,8 @@ import { ist_token } from '#lib/server/einladung';
 export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 	const weiter = weiter_lesen(url.searchParams.get('weiter'));
 	if (locals.benutzer) redirect(303, weiter);
-	if (!anmeldung_konfig().oidc) redirect(303, '/anmelden');
+	// Aus der Seitenleiste von Home Assistant käme niemand zurück. Warum, steht dort (routes/anmelden/+page.server.ts).
+	if (!anmeldung_konfig().oidc || locals.ingressPfad) redirect(303, '/anmelden');
 
 	let beginn;
 	let erlaubt: string[];

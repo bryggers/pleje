@@ -34,9 +34,58 @@ gehören.
 
 Fehlt **Gefunden**, prüfe die Ports und die Namen. Aus einem Container
 verweist `localhost` auf ihn selbst. Verwende eine Adresse, die beide Apps
-erreichen können. Auch `pleje-mueller.duckdns.org`
+erreichen können. Auf einem Rechner hilft ein gemeinsames Docker-Netz,
+[ohne](https://github.com/bryggers/.github/blob/main/ZUSAMMEN.md#eine-app-läuft-schon)
+oder [mit Tailscale-Sidecar](../docker/beispiele/tailscale/LIESMICH.md#mit-den-anderen-apps-verbinden).
+Auch `pleje-mueller.duckdns.org`
 genügt nicht, weil sich `vink-mueller` jeder holen könnte. Dann geht es wie unten mit
 einem Schlüssel.
+
+## Docker und Home-Assistant-Apps zusammen
+
+Die Seitenleiste von Home Assistant öffnet Pleje über eine persönliche
+Ingress-Adresse. Diese Adresse gehört nie in eine andere App. Zum Verbinden
+muss jeder Server den anderen direkt erreichen, auch für den Rückweg.
+
+- **Pleje als App, Styr oder Vink in Docker.** Öffne in der Konfiguration der
+  Pleje-App den Bereich **Netzwerk**. Weise `3000/tcp` zum Beispiel den freien
+  Port `3100` zu. Trage bei **Öffentliche Adresse (ORIGIN, optional)** die
+  direkte Adresse ein, etwa `http://192.168.1.20:3100` im vertrauenswürdigen
+  Heimnetz oder die HTTPS-Adresse deines Reverse-Proxys. Die Felder erscheinen
+  erst mit den Schaltern **Deaktivierte Ports einblenden** und
+  **Nicht verwendete optionale Konfigurationsoptionen einblenden**.
+  Speichere und starte die App neu.
+  Verbinde dann in Pleje den Docker-Dienst über seine aus Home Assistant
+  erreichbare Adresse und den passenden Schlüssel von unten.
+- **Pleje in Docker, Styr als App.** Weise in der Styr-App dem Webserver
+  einen freien Host-Port zu und setze dort die direkte Adresse. Auch dort
+  zeigen erst die beiden Schalter von oben die Felder. Verbinde
+  Styr in Pleje über diese Adresse. Für den Rückweg muss die Styr-App
+  Pleje unter dessen `ORIGIN` oder `EIGENE_ADRESSE` erreichen. `PLEJE_PORT` darf
+  dafür nicht nur an `127.0.0.1` gebunden sein.
+- **Beide als Apps auf demselben Home Assistant.** Nutze die Integrationen
+  und bestätige das Verbinden. Dafür brauchst du keine zusätzlichen Ports.
+
+Gib Ports nur im eigenen Netz oder für den Reverse-Proxy frei. Nach der
+gemeinsamen Anleitung lauschen die Docker-Dienste nur auf `127.0.0.1`.
+[So gibst du sie im Heimnetz frei](https://github.com/bryggers/.github/blob/main/ZUSAMMEN.md#docker-dienste-im-heimnetz-freigeben).
+Wenn der Rückweg fehlt, prüfe die Adressen aus Sicht der jeweiligen Gegenstelle.
+Ein Supervisor-Hostname ist in einem externen Docker-Netz meist unbekannt.
+Bei unterschiedlichen Namen und Ports verbindest du die Apps mit Schlüsseln.
+Sieh dir die Adresse an, die Pleje nach dem Anlegen des Schlüssels zum Kopieren
+anbietet. Für einen anderen Rechner muss es die direkte sein. Ein Name wie
+`pleje:3000` oder `58ade7f9-pleje:3000` ist die interne aus `EIGENE_ADRESSE` und
+passt nur für Dienste im gemeinsamen Netz. Steht nur sie da, trägst du die
+direkte von Hand ein.
+
+Prüfe anschließend in beiden Apps unter **Verbindungen**, ob die jeweils
+andere erreichbar ist. Steht dort **einseitig**, oder fehlt Pleje in der
+anderen App, obwohl hier „verbunden“ steht, erreicht Pleje die andere App,
+aber der Rückweg fehlt. Prüfe Port und direkte Adresse von Pleje. Es
+kann auch sein, dass Pleje in der anderen App getrennt oder sein Schlüssel
+dort widerrufen wurde. Öffne danach die Verbindung in Pleje und verbinde
+erneut. Solange die Serveradresse der anderen App gleich bleibt, kannst du
+das Schlüsselfeld leer lassen.
 
 ## Über Home Assistant
 
@@ -44,7 +93,8 @@ Mit der [Integration für Home Assistant](https://github.com/bryggers/pleje-home
 richtest du alles in einem Schritt ein:
 
 1. In Pleje unter **Verbindungen › Schlüssel** einen Schlüssel „Home Assistant“
-   anlegen, der **alles** darf. Schlüssel und Adresse kopieren.
+   anlegen, der **alles** darf. Den Schlüssel kopieren, dazu die direkte Adresse
+   von Pleje, nicht eine interne wie `pleje:3000`.
 2. In Home Assistant unter **Einstellungen › Geräte & Dienste › Integration
    hinzufügen** die Integration **Pleje** wählen und beides einsetzen.
 3. Im nächsten Schritt das Häkchen bei **Pleje darf … aus Home Assistant lesen**
@@ -184,7 +234,7 @@ kommt alles doppelt.
 | Home Assistant weist Pleje ab (403) | Nach zu vielen falschen Versuchen sperrt Home Assistant Adressen, siehe `ip_bans.yaml` dort |
 | Er braucht den Bereich „Haushalt“ | In Styr einen neuen Schlüssel mit **Haushalt (API v1)** anlegen |
 | Diese Adresse kennt Vink nicht | Die andere App kennt sich unter einer anderen Adresse. Dort `ORIGIN` prüfen, oder von Hand verbinden |
-| Verbunden, nur in eine Richtung | Die andere App erreicht Pleje nicht. Stimmt `ORIGIN`? Sieht sie Pleje unter einer anderen Adresse, gehört die in `EIGENE_ADRESSE` |
+| Verbunden, nur in eine Richtung | Die andere App erreicht Pleje nicht. Stimmt `ORIGIN`? Sieht sie Pleje unter einer anderen Adresse, gehört die in `EIGENE_ADRESSE`. Von einem anderen Rechner aus darf `PLEJE_PORT` nicht nur an `127.0.0.1` gebunden sein |
 
 ## Ändern und trennen
 

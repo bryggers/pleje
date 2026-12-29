@@ -157,7 +157,9 @@ stellt ihr dabei einen eigenen aus. Styr und Vink sprechen dasselbe Protokoll.
 
 Pleje fragt unter `url` nach und speichert nur, wenn dort die richtige App
 antwortet → `{ "app": "pleje", "instanz_id", "version", "link", "ha_pfad", "gegenseitig": true }`.
-`gegenseitig` sagt, ob die andere App Pleje jetzt auch kennt. **409**, wenn
+`gegenseitig` sagt, ob die andere App Pleje jetzt auch kennt, sonst steht in
+`grund` ein Satz dazu. Scheitert das mit einem geliehenen Schlüssel und führte
+schon ein eigener zu derselben App, bleibt der eigene. **409**, wenn
 schon eine andere Instanz verbunden ist. **422**, wenn unter `url` nicht die
 richtige App antwortet. Auf `brauche_schluessel` folgt nie ein Rückruf, sonst
 riefen sich zwei Apps im Kreis.
@@ -174,8 +176,9 @@ Was ein Schlüssel hier darf:
   zählt nicht dazu). Kommt eine Antwort nicht an oder melden sich beide im selben
   Moment, bleibt so niemand mit einem toten Schlüssel zurück.
 
-- **`GET /api/v1/verbund`** → `{ "home_assistant": { "stand", "url", "gegenseitig" }, "styr": {…}, "vink": {…, "melden": true } }`; `stand` ist `verbunden`, `aus` oder `fehler`.
-- **`DELETE /api/v1/verbund/{app}`** trennt. Pleje trennt erst bei sich und sagt dann der anderen App Bescheid, außer der Aufruf kam mit deren eigenem Schlüssel. Ist der inzwischen abgelöst, galt das Trennen der Verbindung davor und ändert nichts.
+- **`GET /api/v1/verbund`** → `{ "home_assistant": { "stand", "url", "gegenseitig", "fest" }, "styr": {…, "instanz_id" }, "vink": {…, "instanz_id", "melden": true } }`; `stand` ist `verbunden`, `aus` oder `fehler`. `instanz_id` sagt, welche Installation dort gerade antwortet. Daran und an `stand` sehen Styr und Vink, ob Pleje sie noch kennt und erreicht. `fest` ist auch bei einem Ausfall wahr, wenn der Supervisor die Verbindung verwaltet.
+- **`DELETE /api/v1/verbund/{app}`** trennt. Mit der Kopfzeile `x-instanz` nennt die App ihre Kennung: Ist Pleje mit einer anderen Installation verbunden, bleibt diese Verbindung stehen. Pleje trennt erst bei sich und sagt dann der anderen App Bescheid, außer der Aufruf kam mit deren eigenem Schlüssel. Ist der inzwischen abgelöst, galt das Trennen der Verbindung davor und ändert nichts.
+- `instanz_id` und `fest` in `GET /api/v1/verbund` und die Kopfzeile `x-instanz` kennt Pleje erst nach 0.4.0.
 
 ## Anklopfen
 

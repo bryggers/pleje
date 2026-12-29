@@ -144,7 +144,7 @@ export const variables = defineEnvVars({
 	},
 	HA_INGRESS_ANMELDUNG: {
 		description:
-			'Wer über Ingress ohne bestehendes Konto hineindarf. "eingeladen" (Standard): nur das erste Konto oder mit Einladung. "alle": jede in Home Assistant angemeldete Person.',
+			'Wer über Ingress ohne bestehendes Konto hineindarf. "eingeladen" (Standard): nur das erste Konto. Ein Einladungslink an der direkten Adresse legt ein eigenes Konto an und schaltet das aus Home Assistant nicht frei. "alle": jede in Home Assistant angemeldete Person.',
 		schema: auswahl('HA_INGRESS_ANMELDUNG', ['eingeladen', 'alle'] as const, 'eingeladen')
 	},
 	HA_APP_SLUG: { description: 'Kennung der App in Home Assistant. Setzt die App selbst.', schema: freiwillig },
@@ -163,7 +163,11 @@ export const variables = defineEnvVars({
 	/* --- Web Push. Fehlt einer, gibt es keine Wochenmitteilung. --------- */
 	VAPID_PUBLIC_KEY: { description: 'Öffentlicher VAPID-Schlüssel. Erzeugen mit `npx web-push generate-vapid-keys`.', public: true, schema: freiwillig },
 	VAPID_PRIVATE_KEY: { description: 'Privater VAPID-Schlüssel. Leer = keine Mitteilungen.', schema: freiwillig },
-	VAPID_SUBJECT: { description: 'Kontakt für den Push-Dienst, z. B. mailto:admin@example.net', schema: freiwillig },
+	VAPID_SUBJECT: {
+		description:
+			'Kontakt für den Push-Dienst: eine E-Mail-Adresse, z. B. mailto:admin@example.net, oder eine Adresse mit https. Taugt er nicht, gilt ORIGIN, wenn es mit https beginnt, sonst die Projektseite.',
+		schema: freiwillig
+	},
 
 	/* --- Für Haushalte mit eigenem Monitoring (freiwillig) -------------- */
 	VM_URL: {

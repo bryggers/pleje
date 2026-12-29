@@ -7,11 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const page = vi.hoisted(() => ({ state: {}, data: {}, url: new URL('https://pleje.example.org/faellig') }));
 const invalidate = vi.fn(async (_was: string, _behalten?: boolean) => void (page.data = {}));
+/** Leer, außer in der Seitenleiste von Home Assistant. */
+let basis = '';
 const hinweis_zeigen = vi.fn((_h: { text: string; rueckgaengig?: () => Promise<void> }) => undefined);
 vi.mock('$app/state', () => ({ navigating: { to: null }, page }));
 vi.mock('$app/navigation', () => ({ invalidate }));
 vi.mock('$app/forms', () => ({ deserialize: JSON.parse }));
-vi.mock('../src/lib/pfad', () => ({ pfad: (p: string) => p }));
+vi.mock('../src/lib/pfad', () => ({ pfad: (p: string) => p, basis: () => basis }));
 vi.mock('../src/lib/hinweis.svelte', () => ({ hinweis_zeigen }));
 
 afterEach(() => {
@@ -109,6 +111,27 @@ describe('Mitteilungen auf diesem Gerät', () => {
 		expect(gefragt).toBe(0);
 	});
 
+	it('lassen in der Seitenleiste in Ruhe, was Home Assistant gehört: Der Service Worker dort ist seiner', async () => {
+		const { abmelden, anmelden, arten_lesen, mitteilung_schliessen, vom_konto_abmelden, zustand_lesen } = await import('../src/lib/push');
+		const seine = 'https://push.example.org/home-assistant';
+		hier = anmeldung(seine);
+		const zu = vi.fn();
+		Object.assign((await dienst.getRegistration()) as object, { getNotifications: async () => [{ close: zu }] });
+		const kam: string[] = [];
+		vi.stubGlobal('fetch', async (weg: string, o: { body: string | URLSearchParams }) => (kam.push(`${weg} ${o.body}`), { ok: true, status: 200 }));
+		basis = '/api/hassio_ingress/abc123';
+		try {
+			expect([await zustand_lesen(true, [seine]), await arten_lesen([]), await anmelden('AAAA', beide, []), await abmelden()]).toEqual(['unmoeglich', { woche: false, abend: false }, 'unmoeglich', 'aus']);
+			expect(await vom_konto_abmelden()).toBe(true);
+			await mitteilung_schliessen('abend');
+		} finally {
+			basis = '';
+		}
+		expect(kam).toEqual(['/abmelden endpunkt=']);
+		expect([hier?.endpoint, gefragt]).toEqual([seine, 0]);
+		expect(zu).not.toHaveBeenCalled();
+	});
+
 	it('warten nicht für immer auf einen Service Worker, der nie kam', async () => {
 		vi.useFakeTimers();
 		const { anmelden } = await import('../src/lib/push');
@@ -124,12 +147,13 @@ describe('Mitteilungen auf diesem Gerät', () => {
 	describe('beim Abmelden vom Konto', () => {
 		let kam: string[];
 		let status: number;
+		let satz: string | undefined;
 		beforeEach(() => {
-			[kam, status] = [[], 200];
+			[kam, status, satz] = [[], 200, undefined];
 			vi.stubGlobal('fetch', async (weg: string, o: { body: URLSearchParams }) => {
 				if (!status) throw new TypeError('Load failed');
 				kam.push(`${weg} ${o.body.get('endpunkt')}`);
-				return { ok: status < 400, status };
+				return { ok: status < 400, status, json: async () => (satz ? { fehler: satz } : Promise.reject(new SyntaxError('kein JSON'))) };
 			});
 			hier = anmeldung('https://push.example.org/alt');
 		});
@@ -144,9 +168,12 @@ describe('Mitteilungen auf diesem Gerät', () => {
 		it('bleiben an, wenn das Abmelden nicht ankam', async () => {
 			const { vom_konto_abmelden } = await import('../src/lib/push');
 			for (status of [0, 502]) {
-				expect(await vom_konto_abmelden()).toBe(false);
+				expect(await vom_konto_abmelden()).toBeNull();
 				expect(hier?.endpoint).toBe('https://push.example.org/alt');
 			}
+			// Unter der alten Adresse nimmt der Server nichts an und sagt, warum (server/ingress.ts).
+			[status, satz] = [403, 'Unter dieser Adresse nimmt Pleje nichts an.'];
+			expect([await vom_konto_abmelden(), hier?.endpoint]).toEqual([satz, 'https://push.example.org/alt']);
 		});
 
 		it('halten es nicht auf, wenn der Browser nichts dazu sagt', async () => {
@@ -277,6 +304,24 @@ describe('Nach einer Aktion', () => {
 		const [a, b, c, d, f] = [await aktion('/x', {}), await aktion('/x', {}), await aktion('/x', {}), await aktion('/x', {}), await aktion('/x', {})];
 		expect([a, b, c, d, f].map(kam_an)).toEqual([false, true, true, false, true]);
 		expect([a, b, c, d, f].map((r) => !r.ok && r.fehler)).toEqual(['Keine Verbindung zu Pleje.', 'Das war schon weg.', 'Nicht angemeldet.', 'Keine Verbindung zu Pleje.', 'Das ging nicht.']);
+	});
+
+	it('wartet beim Verbinden und Trennen auf die andere App, die Pleje dafür fragt', async () => {
+		vi.useFakeTimers();
+		const { aktion } = await import('../src/lib/aktion');
+		const geduld = async (ziel: string) => {
+			antworten();
+			const von = Date.now();
+			vi.stubGlobal('fetch', (_: string, o?: RequestInit) => new Promise((_, nein) => o?.signal?.addEventListener('abort', () => nein(new Error('zu lang')))));
+			const r = aktion(ziel, {}).then(() => Date.now() - von);
+			await vi.advanceTimersByTimeAsync(60_000);
+			return r;
+		};
+		// Bei einem stummen Vink nimmt Pleje erst die Alarme zurück und sagt dann ab, zusammen 13 Sekunden.
+		for (const was of ['vink_verbinden', 'vink_trennen', 'styr_trennen']) expect([was, await geduld(`/einstellungen?/${was}`)]).toEqual([was, 25_000]);
+		expect(await geduld('/faellig?/erledigen')).toBe(10_000);
+		// Sonst läse es im nächsten Test noch nach.
+		vi.resetModules();
 	});
 
 	it('lässt „Rückgängig“ stehen, wenn die Verbindung abriss, und nimmt dann nur den Rest zurück', async () => {

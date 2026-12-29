@@ -9,6 +9,7 @@
 	 */
 	import type { EinstellungenDaten } from '#lib/einstellungen';
 	import { ansagen } from '#lib/ansage';
+	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { am_netz, keine_verbindung } from '#lib/netz';
 	import { page } from '$app/state';
 	import { onMount, untrack } from 'svelte';
@@ -24,7 +25,7 @@
 	import { ERLAUBT, type Partner } from '#lib/klopfen';
 	import { NAMEN } from '#lib/nachbar';
 	import type { Dienst } from '#lib/zugang';
-	import { abmelden, als_app_installiert, anmelden, arten_lesen, probe_senden, vom_konto_abmelden, zustand_lesen, zustand_vermutet } from '#lib/push';
+	import { abmelden, als_app_installiert, anmelden, arten_lesen, ohne_https, probe_senden, vom_konto_abmelden, zustand_lesen, zustand_vermutet } from '#lib/push';
 	import { pfad } from '#lib/pfad';
 	import { EIN_SATZ } from '#lib/vorlesen';
 	import { server_abwarten } from '#lib/wecken';
@@ -97,6 +98,10 @@
 	}
 	const benutzer = $derived(page.data.benutzer as { anzeigename: string; benutzername: string; bild: string | null } | null);
 
+	function einseitig(dienst: Dienst) {
+		return dienst !== 'ha' && data[dienst].stand === 'verbunden' && !data[dienst].gegenseitig;
+	}
+
 	let verbindung = $state<Dienst>('ha');
 	let verbindung_offen = $state(false);
 	let schluessel_offen = $state(false);
@@ -132,13 +137,14 @@
 		if (meldet_ab) return;
 		meldet_ab = true;
 		const ab = await vom_konto_abmelden();
-		if (ab) {
+		if (ab === true) {
 			// Ganz neu laden: Kommt die Seite nicht, stünde hier sonst weiter, was nur Angemeldete sehen.
 			location.replace(pfad('/abgemeldet'));
 			return;
 		}
 		meldet_ab = false;
-		keine_verbindung();
+		if (ab) hinweis_zeigen({ text: ab });
+		else keine_verbindung();
 	}
 </script>
 
@@ -161,7 +167,9 @@
 	<h2>Mitteilungen auf diesem Gerät</h2>
 	{#if zustand === 'unmoeglich'}
 		<div class="liste hinweis">
-			{#if !installiert}
+			{#if ohne_https()}
+				<p>Mitteilungen lässt der Browser nur unter einer Adresse mit https zu. Gerade ist Pleje über http geöffnet.</p>
+			{:else if !installiert}
 				<p><strong>Erst zum Home-Bildschirm hinzufügen.</strong></p>
 				<p>
 					Auf dem iPhone kommen Mitteilungen nur in der installierten Fassung an: in Safari unten auf <em>Teilen</em> tippen,
@@ -225,7 +233,7 @@
 				{#if v.fest}<span class="neben">Pleje läuft dort als App</span>{:else if v.url}<span class="neben">{v.url.replace(/^https?:\/\//, '')}</span>{/if}
 			</span>
 			<span class="wert">
-				{#if dienst === 'ha' && data.probe}Probedaten{:else if v.stand === 'verbunden'}verbunden{:else if v.stand === 'aus'}einrichten{:else}<span class="fehler">keine Verbindung</span>{/if}
+				{#if dienst === 'ha' && data.probe}Probedaten{:else if v.stand === 'verbunden'}{einseitig(dienst) ? 'einseitig' : 'verbunden'}{:else if v.stand === 'aus'}einrichten{:else}<span class="fehler">keine Verbindung</span>{/if}
 			</span>
 			<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
 		</button>
@@ -284,7 +292,7 @@
 		{#if data.ich.lokal}
 			<li><button class="zeile knopf" type="button" onclick={() => (passwort_offen = true)}>Passwort ändern</button></li>
 		{/if}
-		{#if !data.im_ingress}
+		{#if data.abmelden}
 		<li>
 			<button class="zeile knopf zerstoerend" type="button" onclick={() => void abmelden_vom_konto()}>Abmelden</button>
 		</li>
@@ -302,13 +310,14 @@
 	{vorschlag}
 	onschliessen={() => (verbindung_offen = false)}
 	gegenseitig={data[verbindung].gegenseitig}
+	einseitig={einseitig(verbindung)}
 	meldet={data.vink_melden}
 	fest={data[verbindung].fest}
 	ongeaendert={geaendert}
 />
 <Anklopfen bei={klopft_an} onschliessen={() => (klopft_an = null)} onverbunden={geaendert} onvonhand={von_hand} />
 <Aktionsblatt offen={welche_offen} nachricht="Welche App?" aktionen={nebenan.map((n) => ({ text: NAMEN[n.app], tun: () => ((welche_offen = false), von_hand(n.app, false)) }))} onabbrechen={() => (welche_offen = false)} />
-<SchluesselBlatt offen={schluessel_offen} schluessel={data.schluessel} adresse={data.adresse} onschliessen={() => (schluessel_offen = false)} ongeaendert={geaendert} />
+<SchluesselBlatt offen={schluessel_offen} schluessel={data.schluessel} adresse={data.adresse} interne_adresse={data.interne_adresse} onschliessen={() => (schluessel_offen = false)} ongeaendert={geaendert} />
 <PersonenBlatt offen={personen_offen} daten={data} onschliessen={() => (personen_offen = false)} ongeaendert={geaendert} />
 <PasswortBlatt offen={passwort_offen} benutzername={benutzer?.benutzername ?? ''} onschliessen={() => (passwort_offen = false)} />
 

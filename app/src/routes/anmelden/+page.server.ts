@@ -1,8 +1,9 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { HA_APP_SLUG } from '$app/env/private';
 import { anmeldung_konfig } from '#lib/server/anmeldung_konfig';
 import { sitzung_anlegen, sitzungs_cookie_setzen, weiter_lesen } from '#lib/server/auth';
-import { ingress_konfig } from '#lib/server/ingress';
+import { direkte_origin_lesen, ha_benutzer_lesen, ha_entfernt, ingress_konfig } from '#lib/server/ingress';
 import { ist_leer } from '#lib/server/konten';
 import { lokal_anmelden, wartezeit_text } from '#lib/server/passwort';
 
@@ -12,22 +13,30 @@ import { lokal_anmelden, wartezeit_text } from '#lib/server/passwort';
  * - nur OIDC → gleich weiter zum Anbieter (/anmelden/oidc)
  * - nur Home Assistant Ingress (LOKALE_KONTEN=aus, kein OIDC) → klarer Hinweis auf die HA-Seitenleiste
  * - lokale Konten → Benutzername und Passwort, mit OIDC darunter ein Knopf
+ * - in der Seitenleiste nie OIDC: Der Rückruf käme unter der eigenen Adresse an, die Cookies dafür liegen aber
+ *   bei Home Assistant. Dort steht stattdessen, warum es nicht weitergeht (lib/ha_app.ts)
  */
-export const load: PageServerLoad = async ({ url, locals }) => {
+export const load: PageServerLoad = async ({ url, locals, request }) => {
 	const weiter = weiter_lesen(url.searchParams.get('weiter'));
 	if (locals.benutzer) redirect(303, weiter);
 	if (await ist_leer()) redirect(303, '/einrichten');
 
 	const k = anmeldung_konfig();
 	const ingress = ingress_konfig();
+	const imIngress = Boolean(locals.ingressPfad);
+	const oidc = imIngress ? null : k.oidc;
 	const oidc_weg = `/anmelden/oidc${weiter === '/' ? '' : `?weiter=${encodeURIComponent(weiter)}`}`;
-	if (!k.lokal && k.oidc) redirect(303, oidc_weg);
+	// Als App in Home Assistant ohne eingetragene Adresse ist die eigene nur geraten, und dorthin schickte der Anbieter zurück.
+	// Dann erst die Seite: Dort sagt AdressHinweis.svelte, was fehlt. Über https stimmt sie. Das sagt der Proxy davor oder der Browser, der den zweiten Kopf nur dann schickt.
+	const geraten = !!HA_APP_SLUG && !direkte_origin_lesen() && !request.headers.has('x-forwarded-proto') && !request.headers.has('sec-fetch-mode');
+	if (!k.lokal && oidc && !geraten) redirect(303, oidc_weg);
 	return {
 		weiter,
 		lokal: k.lokal,
-		oidc: k.oidc ? { name: k.oidc.name, weg: oidc_weg } : null,
-		nurIngress: !k.lokal && !k.oidc && ingress.aktiv,
-		imIngress: Boolean(locals.ingressPfad)
+		oidc: oidc ? { name: oidc.name, weg: oidc_weg } : null,
+		nurIngress: !k.lokal && !oidc && ingress.aktiv,
+		imIngress,
+		entfernt: imIngress && (await ha_entfernt(ha_benutzer_lesen(request.headers)))
 	};
 };
 

@@ -11,20 +11,40 @@ import { VAPID_PRIVATE_KEY, VAPID_SUBJECT } from '$app/env/private';
 import { VAPID_PUBLIC_KEY } from '$app/env/public';
 import { db } from './db';
 import { pushAnmeldung, type PushAnmeldung } from './db/schema';
+import { direkte_origin_lesen } from './ingress';
+import { grund } from './log';
 import { fertig, gemeldet, geraet_weg, type Fertig } from './zuletzt';
 
-export function push_bereit(): boolean {
-	return Boolean(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY && VAPID_SUBJECT);
+/** Als Kontakt gilt eine E-Mail-Adresse mit `mailto:` oder eine Adresse mit https (RFC 8292). Eine auf localhost lehnt Apple ab. */
+const taugt = (k: string) => /^mailto:[^\s<>@]+@[^\s<>@]+\.[^\s<>@.]+$/i.test(k) || (/^https:\/\/\S+$/i.test(k) && URL.canParse(k) && new URL(k).hostname !== 'localhost');
+
+/**
+ * Der Kontakt für den Push-Dienst. Mit einem, den er nicht nimmt, scheiterte jede Mitteilung: Eine reine
+ * E-Mail-Adresse bekommt `mailto:` davor, statt allem anderen gilt die Vorgabe aus start.sh.
+ */
+function kontakt(angabe: string): string {
+	const k = /^[^\s:<>@]+@[^\s:<>@]+$/.test(angabe) ? `mailto:${angabe}` : angabe;
+	if (taugt(k)) return k;
+	const eigene = direkte_origin_lesen();
+	const vorgabe = eigene && taugt(eigene) ? eigene : 'https://github.com/bryggers/pleje';
+	console.warn(`Pleje: VAPID_SUBJECT taugt nicht als Kontakt für den Push-Dienst, es gilt ${vorgabe}. Gebraucht wird eine E-Mail-Adresse oder eine Adresse mit https.`);
+	return vorgabe;
 }
 
-let eingerichtet = false;
-function einrichten(): boolean {
-	if (!push_bereit()) return false;
-	if (!eingerichtet) {
-		setVapidDetails(VAPID_SUBJECT!, VAPID_PUBLIC_KEY!, VAPID_PRIVATE_KEY!);
-		eingerichtet = true;
+let eingerichtet: boolean | undefined;
+/** Kann Pleje Mitteilungen schicken? Ohne alle drei Werte nicht, und auch nicht mit unbrauchbaren Schlüsseln. */
+export function push_bereit(): boolean {
+	if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !VAPID_SUBJECT) return false;
+	if (eingerichtet === undefined) {
+		try {
+			setVapidDetails(kontakt(VAPID_SUBJECT), VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+			eingerichtet = true;
+		} catch (f) {
+			console.error('Pleje: Die VAPID-Schlüssel sind unbrauchbar, es gibt keine Mitteilungen:', grund(f));
+			eingerichtet = false;
+		}
 	}
-	return true;
+	return eingerichtet;
 }
 
 export type Mitteilung = {
@@ -96,7 +116,7 @@ async function an_geraet(g: PushAnmeldung, m: Fertig, gilt_stunden: number): Pro
 
 /** An alle Geräte, die diese Art eingeschaltet haben, oder nur an die einer Person. `alle`: an jedes, das überhaupt etwas bekommt. Zurück kommt, wie viele angenommen haben. */
 export async function verschicken(art: MitteilungArt | 'alle', { gilt_stunden = 12, ...m }: Mitteilung, benutzer_id?: string): Promise<{ geraete: number; zugestellt: number }> {
-	if (!einrichten()) return { geraete: 0, zugestellt: 0 };
+	if (!push_bereit()) return { geraete: 0, zugestellt: 0 };
 	const geraete = await db
 		.select()
 		.from(pushAnmeldung)

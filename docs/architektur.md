@@ -398,3 +398,12 @@ Bilder und Skripte relativ, alles andere setzt `pfad()` (Browser) und
 `antwort_fuer_ingress()` (Umleitungen, Cookies) davor. Die Köpfe
 `X-Ingress-Path` und `X-Remote-User-*` gelten nur von der Adresse des
 Supervisors, sonst könnte sich jeder als jeder ausgeben.
+
+- **OIDC gibt es dort nicht.** Der Anbieter schickt an die eigene Adresse von Pleje
+  zurück, die Cookies für den Versuch liegen aber bei Home Assistant.
+- **Eine eigene Sitzung geht vor** (`locals.sitzung`): Wer sich in der Seitenleiste mit
+  einem Konto von Pleje anmeldet, bleibt darin, bis er sich abmeldet, auch wenn sein
+  Konto aus Home Assistant inzwischen Zugang hat.
+- **Der Service Worker gehört Home Assistant,** samt dessen Anmeldung beim Push-Dienst.
+  `lib/push.ts` fasst beides dort nicht an. Sonst kündigte „Abmelden“ die Mitteilungen
+  von Home Assistant.

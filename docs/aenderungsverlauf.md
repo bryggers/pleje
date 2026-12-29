@@ -2,6 +2,29 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-29: **Leer anfangen und verbinden: Fehler behoben.**
+  - Öffnete man Pleje unter einer anderen Adresse als der aus `ORIGIN`, stand beim Anlegen des ersten Kontos nur
+    „Forbidden“. Jetzt steht da, welche Zeile in die `.env` gehört, bei der App in Home Assistant die Option.
+  - Als App in Home Assistant mit einer Adresse, die mit `https` beginnt: Wer Home Assistant über http öffnete, kam mit
+    einem Konto von Pleje nicht hinein, die Anmeldung begann immer wieder von vorn.
+  - In der Seitenleiste landete, wer vor dem Ende des Ladens auf „Anmelden“ tippte, auf einer leeren Seite. Steht Home
+    Assistant hinter einem Proxy, der den Namen aus der Adresszeile nicht oder ohne Port weiterreicht, ließ sich dort
+    nichts sichern.
+  - Nur OIDC und keine Adresse eingetragen: Statt gleich zum Anbieter geht es erst auf die Seite, die sagt, was fehlt.
+  - Wer nach einem Umzug noch über die alte Adresse kommt, erfährt beim ersten Ändern, welche gilt.
+  - Über http steht bei den Mitteilungen, dass sie https brauchen. Der Weg zum Home-Bildschirm hilft dann nicht.
+  - Trennte man ein zweites Vink oder Styr, das Pleje nie angenommen hatte, endete auch die Verbindung zum ersten.
+  - Trägt man ein anderes Styr oder Vink ein, gilt der Schlüssel des bisherigen nicht mehr.
+  - Die Einstellungen fragen die andere App, ob sie Pleje noch kennt und erreicht. Bisher stand dort „verbunden“, auch
+    wenn drüben jemand getrennt hatte oder Pleje umgezogen war. Nach einem Umzug meldet sich Pleje dort selbst neu an.
+  - Bestätigt die andere App das Trennen nicht, etwa weil sie aus ist, sagt Pleje, dass man dort auch trennen muss.
+  - Vermittelt Home Assistant und klappt es nicht, bleibt der eigene Schlüssel, und Home Assistant nennt den Grund.
+  - Styr nur über `STYR_URL` verbunden: Home Assistant konnte dasselbe Styr nicht unter einer anderen Adresse verbinden.
+  - Mit `PLEJE_PORT=127.0.0.1:3100` und ohne `ORIGIN` startete Pleje nicht, die Adresse war ungültig. Mit der neuen
+    Compose-Datei gilt `http://localhost:3100`.
+  - Eine bloße E-Mail-Adresse in `VAPID_SUBJECT` verhinderte alle Mitteilungen. Jetzt genügt sie, und taugt der Wert gar
+    nicht, nimmt Pleje einen eigenen.
+  - Die Sicherung im Tailscale-Beispiel nimmt die `docker-compose.override.yml` mit.
 - 2026-12-29: **Aus Home Assistant kommen jetzt auch die Geräte.** Bisher ließ sich Home Assistant verbinden, und dann
   stand nichts da: Geräte musste man von Hand anlegen, und Batterien gab es nur mit der Integration Battery Notes.
   - **Geräte übernehmen:** Nach dem Verbinden schlägt Pleje vor, woran ab und zu etwas zu tun ist, mit Raum und Aufgaben. Ein Tipp nimmt
@@ -17,6 +40,7 @@ Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
     haben ein eigenes Symbol, auch die, die schon da sind.
   - Restzeiten in Sekunden oder Minuten stehen als Stunden da, und ein Datum aus Home Assistant zählt als Tage bis dahin.
   - Fährt Home Assistant gerade hoch, steht das auch da, statt „antwortet nicht“.
+- 2026-12-29: **Rückweg beim Verbinden prüfen.** Pleje zeigt die gegenseitige Verbindung erst an, wenn Styr oder Vink sie ausdrücklich bestätigt. Fehlt die Bestätigung, steht dort „einseitig“. Bei unveränderter Serveradresse kannst du die Verbindung ohne erneute Schlüsseleingabe reparieren. Beim Anlegen von Schlüsseln unterscheidet Pleje zwischen direkter und interner Adresse. Die [Anleitung](verbindungen.md) erklärt den Mischbetrieb mit Home-Assistant-Apps.
 - 2026-12-28: **Der Titel steht auf der Höhe des Profilbilds.** „Fällig“, „Geräte“, „Batterien“ und „Material“
   standen bisher eine Zeile tiefer, jetzt passt mehr auf den Schirm. Auf iPad und Mac steht der Titel neben „Pleje“ in
   der Seitenleiste auf einer Linie. Reicht der Platz bei sehr großer Schrift nicht, rückt er wieder darunter.

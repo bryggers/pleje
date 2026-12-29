@@ -7,6 +7,7 @@
 	 * die eine Hauptaktion) oder `neben` (zweiter Weg).
 	 */
 	import type { Snippet } from 'svelte';
+	import AdressHinweis from './AdressHinweis.svelte';
 	import Seite from './Seite.svelte';
 	import Symbol from './Symbol.svelte';
 	import type { Symbolname } from '#lib/symbole';
@@ -26,6 +27,7 @@
 		<Symbol name={symbol} groesse="2.4em" />
 		<h1>{titel}</h1>
 		{#if text}<p class="text">{text}</p>{/if}
+		<AdressHinweis />
 		{#if children}
 			<div class="inhalt">{@render children()}</div>
 		{/if}

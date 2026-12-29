@@ -1,7 +1,7 @@
 import type { Actions, PageServerLoad } from './$types';
 import type { RequestEvent } from '@sveltejs/kit';
 import { asc, eq } from 'drizzle-orm';
-import { PROBEDATEN } from '$app/env/private';
+import { EIGENE_ADRESSE, PROBEDATEN } from '$app/env/private';
 import { VAPID_PUBLIC_KEY } from '$app/env/public';
 import { anmeldung_konfig } from '#lib/server/anmeldung_konfig';
 import { ist_bereich, schluessel_anlegen, schluessel_liste, schluessel_widerrufen } from '#lib/server/api_schluessel';
@@ -20,16 +20,23 @@ import { passwort_link_anlegen, person_entfernen, person_zurueckholen } from '#l
 import { passwort_aendern } from '#lib/server/profil';
 import { push_bereit } from '#lib/server/push';
 import { styr } from '#lib/server/styr';
-import { anmelden_bei, eigene_adressen, trennen } from '#lib/server/verbund';
+import { anmelden_bei, stand_beidseitig, trennen } from '#lib/server/verbund';
 import { alarme_melden, vink, vink_melden_setzen, vink_meldet } from '#lib/server/vink';
+import { adresse_glatt } from '#lib/zugang';
 import { ist_uuid } from '#lib/uuid';
+
+/** Dort steht Pleje weiter drin, bis jemand auch dort trennt. */
+const allein_getrennt = (name: string) => `Getrennt. ${name} hat es nicht bestätigt. Trenne dort auch.`;
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const k = anmeldung_konfig();
+	// Der Supervisor-Name ist meist nur innerhalb von Home Assistant erreichbar.
+	const adresse = direkte_origin_lesen() ?? (locals.ingressPfad ? null : url.origin);
+	const intern = adresse_glatt(EIGENE_ADRESSE ?? '');
 	const [ha_stand, styr_stand, vink_stand, vink_melden, schluessel, personen, einladungen, push_geraete] = await Promise.all([
 		ha.stand(),
-		styr.stand(),
-		vink.stand(),
+		stand_beidseitig('styr'),
+		stand_beidseitig('vink'),
 		vink_meldet(),
 		schluessel_liste(),
 		db.select().from(benutzer).orderBy(asc(benutzer.angelegtAm)),
@@ -60,8 +67,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		/** Die eigenen Geräte; welches davon dieses hier ist, weiß nur der Browser. */
 		push_geraete,
 		im_ingress: !!locals.ingressPfad,
-		/** Womit andere Pleje erreichen: für die Anleitung der HA-Integration. */
-		adresse: eigene_adressen(locals.ingressPfad ? null : url.origin)[0] ?? null,
+		/** In der Seitenleiste nur, wer sich mit einem Konto von Pleje angemeldet hat. Die Anmeldung von Home Assistant endet hier nicht. */
+		abmelden: !locals.ingressPfad || !!locals.sitzung,
+		adresse,
+		interne_adresse: intern === adresse ? null : intern,
 		schluessel: schluessel.map((s) => ({
 			...s,
 			angelegtAm: s.angelegtAm.toISOString(),
@@ -125,13 +134,13 @@ export const actions: Actions = {
 		return { ok: true };
 	}),
 	styr_verbinden: als_aktion((e) => partner_verbinden(e, 'styr')),
-	styr_trennen: als_aktion(async () => (await trennen('styr'), { ok: true })),
+	styr_trennen: als_aktion(async () => ({ ok: true, grund: (await trennen('styr')) ? null : allein_getrennt('Styr') })),
 	vink_verbinden: als_aktion(async (e) => {
 		const r = await partner_verbinden(e, 'vink');
 		void alarme_melden().catch(() => undefined);
 		return r;
 	}),
-	vink_trennen: als_aktion(async () => (await trennen('vink'), { ok: true })),
+	vink_trennen: als_aktion(async () => ({ ok: true, grund: (await trennen('vink')) ? null : allein_getrennt('Vink') })),
 	/** Anklopfen statt Schlüssel kopieren (lib/server/klopfen.ts): bei uns nebenan, und wenn dort jemand bei uns klopft. */
 	klopfen: als_aktion(async (e) => {
 		const { app, url } = await klopfzettel(e);

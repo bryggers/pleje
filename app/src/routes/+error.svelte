@@ -8,20 +8,26 @@
 	 * Die Texte der erwarteten Fehler (404 „Dieses Gerät gibt es nicht
 	 * (mehr).“) schreibt Pleje selbst und
 	 * zeigt sie. Unerwartete (500) bekommen einen eigenen Satz statt des
-	 * englischen „Internal Error“ von SvelteKit.
+	 * englischen „Internal Error“ von SvelteKit. Ebenso 403: So endet ein
+	 * abgelehntes Formular, meist, weil ORIGIN nicht zur Adresse im Browser
+	 * passt. AdressHinweis sagt dann, was fehlt.
 	 */
 	import { page } from '$app/state';
+	import AdressHinweis from '#lib/components/AdressHinweis.svelte';
 	import Seite from '#lib/components/Seite.svelte';
 	import Symbol from '#lib/components/Symbol.svelte';
 	import { ohne_basis, pfad } from '#lib/pfad';
 
 	const nicht_da = $derived(page.status === 404);
+	const abgelehnt = $derived(page.status === 403);
 	const titel = $derived(nicht_da ? 'Das gibt es nicht mehr' : 'Das hat nicht geklappt');
 	const eigener_text = $derived(page.status < 500 || page.status === 503 || page.status === 502);
 	const text = $derived(
-		eigener_text && page.error?.message
-			? page.error.message
-			: 'Pleje kommt gerade nicht an seine Daten. Gleich erneut versuchen.'
+		abgelehnt
+			? 'Pleje hat das abgelehnt.'
+			: eigener_text && page.error?.message
+				? page.error.message
+				: 'Pleje kommt gerade nicht an seine Daten. Gleich erneut versuchen.'
 	);
 
 	/** Der Weg zurück passt zur Stelle, an der man war. */
@@ -39,6 +45,7 @@
 		<span class="fehler-symbol"><Symbol name="warnung" groesse="2.6em" /></span>
 		<h1>{titel}</h1>
 		<p>{text}</p>
+		{#if abgelehnt}<AdressHinweis />{/if}
 		<div class="wege">
 			{#if !nicht_da}
 				<button type="button" class="haupt" onclick={() => location.reload()}>Neu laden</button>

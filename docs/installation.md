@@ -10,7 +10,7 @@ Drei Wege. Alle bringen ihre Datenbank mit.
 
 ## Docker Compose
 
-Ab Compose 2.24. Alle Einstellungen gehören in die `.env` neben der Compose-Datei. Schütze sie mit `chmod 600 .env`.
+Ab Docker Engine 25 mit Compose 2.24. Alle Einstellungen gehören in die `.env` neben der Compose-Datei. Schütze sie mit `chmod 600 .env`.
 
 ```sh
 mkdir pleje && cd pleje
@@ -107,15 +107,18 @@ Pro Tag gibt es einen Stand. Vorzeitig sichern geht mit
 `docker compose run --rm sicherung jetzt`. Die Meldungen stehen in
 `docker compose logs sicherung`.
 
-Kopiere `sicherungen/`, die Compose-Datei und deine `.env` regelmäßig
-verschlüsselt auf einen anderen Rechner. Die Dateien enthalten Schlüssel.
+Kopiere `sicherungen/`, deine `.env` und die Compose-Dateien, auch eine
+`docker-compose.override.yml`, regelmäßig verschlüsselt auf einen anderen
+Rechner. Die Dateien enthalten Schlüssel.
 Für eine externe Datenbank brauchst du eine eigene Sicherung.
 
 Auf einem leeren Rechner vor dem ersten Start die Dateien zurückkopieren.
+Steht in der `docker-compose.override.yml` ein gemeinsames Netz, legst du es
+zuerst an, etwa mit `docker network create bryggers`.
 Das Datum aus `sicherungen/pleje-JJJJ-MM-TT` einsetzen.
 
 ```sh
-docker compose run --rm sicherung zurueck 2026-12-28
+docker compose run --rm sicherung zurueck 2026-12-28 &&
 docker compose up -d
 ```
 
@@ -133,13 +136,14 @@ docker compose exec db pg_dump -U pleje pleje | gzip > pleje-$(date +%F).sql.gz
 Zurückspielen in eine leere Datenbank:
 
 ```sh
-docker compose stop pleje
-docker compose exec db sh -c 'dropdb -U pleje pleje && createdb -U pleje pleje'
-gunzip -c pleje-2026-12-22.sql.gz | docker compose exec -T db psql -U pleje pleje
+docker compose stop pleje &&
+docker compose exec -T db sh -c 'dropdb -U pleje pleje && createdb -U pleje pleje' &&
+gunzip -c pleje-2026-12-22.sql.gz | docker compose exec -T db psql -U pleje pleje &&
 docker compose start pleje
 ```
 
 Fotos liegen mit in der Datenbank und machen fast ihre ganze Größe aus: 400 davon
-sind 130 MB, in jeder Sicherung. Ein Skript für jede Nacht, das die
-Sicherung auch prüft, liegt beim Beispiel mit Tailscale
-([backup_run.sh](../docker/beispiele/tailscale/backup_run.sh)).
+sind 130 MB, in jeder Sicherung. Mit der Standarddatei sichert der Dienst
+`sicherung` jede Nacht und prüft den Dump. Für das Beispiel mit Tailscale gibt es
+dafür [backup_run.sh](../docker/beispiele/tailscale/backup_run.sh). Es sucht den
+Container `pleje-db` und den Ordner `geheim`, beides gibt es nur dort.

@@ -14,16 +14,33 @@ export type Stand =
 	  }
 	| { stand: 'fehler'; fehler: string };
 
-/** „styr.example.net/liste“ → „https://styr.example.net“; null, wenn es keine Adresse ist. */
-export function adresse_glatt(roh: string): string | null {
+/** „styr.example.net/liste“ → „https://styr.example.net/liste“. Den Pfad erst nach der Ingress-Prüfung entfernen. */
+function server_url(roh: string): URL | null {
 	const t = roh.trim();
 	if (!t || /\s/.test(t)) return null;
 	try {
 		const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? t : `https://${t}`);
-		return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname && !u.username && !u.password ? u.origin : null;
+		return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname && !u.username && !u.password ? u : null;
 	} catch {
 		return null;
 	}
+}
+
+const sitzung = /^\/api\/hassio_ingress(?:\/|$)/i;
+const seitenleiste = (u: URL) => sitzung.test(u.pathname) || /^\/(?:hassio\/ingress|app|ingress|(?:[0-9a-f]{8}|local)_[a-z0-9_-]+)(?:\/|$)/i.test(u.pathname);
+
+/** Der Host einer Seitenleisten-Adresse ist Home Assistant. Die API der App liegt woanders. */
+export function ist_seitenleiste(roh: string): boolean {
+	const u = server_url(roh);
+	return !!u && seitenleiste(u);
+}
+
+/** Für Home Assistant selbst: Dort nennt auch ein Link aus der Seitenleiste den richtigen Host. */
+export const host_glatt = (roh: string): string | null => server_url(roh)?.origin ?? null;
+
+export function adresse_glatt(roh: string): string | null {
+	const u = server_url(roh);
+	return u && !seitenleiste(u) ? u.origin : null;
 }
 
 /**
@@ -34,7 +51,7 @@ export function adresse_glatt(roh: string): string | null {
 export function link_glatt(roh: string | null | undefined): string | null {
 	try {
 		const u = new URL(roh ?? '');
-		return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password ? u.href.replace(/\/$/, '') : null;
+		return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password && !sitzung.test(u.pathname) ? u.href.replace(/\/$/, '') : null;
 	} catch {
 		return null;
 	}

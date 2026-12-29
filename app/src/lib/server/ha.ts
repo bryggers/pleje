@@ -20,7 +20,8 @@ export const ha = verbindung({
 	schluessel: 'den Token',
 	beispiel: 'https://homeassistant.example.net',
 	umgebung: () => ({ url: HA_URL, schluessel: HA_TOKEN }),
-	fest: () => Boolean(HA_APP_SLUG),
+	// Der Supervisor kann beim Start schon den Zugang liefern, aber noch keinen App-Slug.
+	fest: () => Boolean(HA_APP_SLUG) || HA_URL?.replace(/\/$/, '') === 'http://supervisor/core',
 	pfad: '/api/config',
 	deuten: ha_deuten
 });

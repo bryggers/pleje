@@ -20,7 +20,11 @@ export const hier = {
 	partner: ['styr', 'vink'],
 	Fehler: EingabeFehler,
 	adressen: () => eigene_adressen(),
-	verbindung: (app: Partner) => DIENSTE[app].lesen(),
+	/** Mit der Kennung: Daran erkennt sie dieselbe App unter einer anderen Adresse. */
+	async verbindung(app: Partner) {
+		const [z, zeile] = [await DIENSTE[app].lesen(), await DIENSTE[app].zeile()];
+		return z && { ...z, instanzId: zeile?.instanzId ?? null };
+	},
 	/** Er taugt nur zum Verbinden (api_schluessel.ts). */
 	schluessel: (app: Partner, von: string) => schluessel_anlegen({ name: NAMEN[app], bereich: 'klopfen', fuer: app, von }),
 	/** Unter derselben Sperre, unter der die andere App sich einträgt: Danach kommt sie damit nicht mehr herein. */

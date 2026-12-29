@@ -14,8 +14,8 @@ import { pfad } from './pfad';
  * in Arbeit.
  */
 const FRIST_MS = 10_000;
-/** Dafür fragt Pleje eine andere App, manchmal zweimal: Styr nach Vorrat und Einkaufsliste, beim Verbinden und Anklopfen die neue Adresse. */
-const MIT_ANDEREN = /\?\/(liste|liste_zurueck|gewechselt|\w+_verbinden|klopfen(_erlauben|_zurueck)?)$|^\/batterien\?\/zuruecknehmen$|^\/geraete\/home-assistant\?\/anlegen$/;
+/** Dafür fragt Pleje eine andere App, manchmal zweimal: Styr nach Vorrat und Einkaufsliste, beim Verbinden, Trennen und Anklopfen die Adresse. */
+const MIT_ANDEREN = /\?\/(liste|liste_zurueck|gewechselt|\w+_(?:verbinden|trennen)|klopfen(_erlauben|_zurueck)?)$|^\/batterien\?\/zuruecknehmen$|^\/geraete\/home-assistant\?\/anlegen$/;
 const MIT_ANDEREN_MS = 25_000;
 /** Ein Foto ist über den Funk eine Weile unterwegs. */
 const FOTO_MS = 60_000;

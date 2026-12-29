@@ -6,21 +6,25 @@
  * Gegenseite meldet, regelt verbund.ts.
  */
 import { and, eq } from 'drizzle-orm';
-import type { Tx } from './api_schluessel';
+import { schluessel_fuer_loeschen, verbund_sperren, type Tx } from './api_schluessel';
 import { db } from './db';
 import { zugang as tabelle } from './db/schema';
 import { gemerkt, vergessen } from './abruf';
-import { geaendert } from './ereignisse';
+import { alle_stroeme_schliessen, geaendert } from './ereignisse';
 import { EingabeFehler } from './fehler';
 import { kurz_lesen } from './kurz';
 import { grund } from './log';
-import { adresse_glatt, link_glatt, type Dienst, type Stand } from '#lib/zugang';
+import { adresse_glatt, host_glatt, ist_seitenleiste, link_glatt, type Dienst, type Stand } from '#lib/zugang';
 
 export type Zugang = { url: string; schluessel: string };
 /** Wer eine Verbindung einrichtet: eine Person, ein Schlüssel oder (beim Start aus der Umgebung) niemand. */
 export type Herkunft = { von?: string | null; ueber?: string | null };
 export type Werte = { url: string | null; schluessel: string | null; link?: string | null; instanzId?: string | null; gegenseitig?: boolean; geliehen?: boolean };
 export type Verbunden = Extract<Stand, { stand: 'verbunden' }>;
+
+type Wohin = { url: string | null; instanzId?: string | null };
+/** Nach der Kennung, und wo eine fehlt, nach der Adresse. Ohne Adresse war niemand eingetragen. */
+export const andere_instanz = (davor: Wohin | undefined, neu: Wohin) => Boolean(davor?.url) && (davor!.instanzId && neu.instanzId ? davor!.instanzId !== neu.instanzId : davor!.url !== neu.url);
 
 /** Geprüft, bevor `fetch` es tut: Dessen Fehlermeldung nennt den ganzen Schlüssel, und die stünde im Log. */
 export function kopf(z: Zugang) {
@@ -74,10 +78,18 @@ export function verbindung(v: {
 		return { ...(await gemerkt(`${v.dienst}:stand`, () => pruefen(z))), url: z.url, gegenseitig: gesichert?.gegenseitig ?? false, fest: !gesichert && (v.fest?.() ?? false) };
 	}
 
+	function server_adresse(roh: string): string {
+		const url = v.dienst === 'ha' ? host_glatt(roh) : adresse_glatt(roh);
+		if (url) return url;
+		if (ist_seitenleiste(roh)) {
+			throw new EingabeFehler(`Das ist ein Link aus der Seitenleiste von Home Assistant. Bitte die direkte Serveradresse von ${v.name} eingeben.`);
+		}
+		throw new EingabeFehler(`Bitte die Adresse von ${v.name} angeben, etwa ${v.beispiel}.`);
+	}
+
 	/** Prüft Adresse und Schlüssel; wirft mit dem Grund, wenn sie nicht passen. */
 	async function pruefen_noetig(roh: Zugang): Promise<{ zugang: Zugang; info: Verbunden }> {
-		const url = adresse_glatt(roh.url);
-		if (!url) throw new EingabeFehler(`Bitte die Adresse von ${v.name} angeben, etwa ${v.beispiel}.`);
+		const url = server_adresse(roh.url);
 		// Ein Kopfzeilenwert: ohne Umbrüche und Sonderzeichen.
 		if (!/^[\x21-\x7e]{1,1000}$/.test(roh.schluessel)) throw new EingabeFehler('Darin stehen Zeichen, die nicht hineingehören. Bitte noch einmal kopieren.');
 		const zugang = { url, schluessel: roh.schluessel };
@@ -139,16 +151,33 @@ export function verbindung(v: {
 	 * zu sehen.
 	 */
 	async function verbinden(eingabe: { url: string | null; schluessel: string | null }, herkunft: Herkunft = {}): Promise<{ url: string; info: Verbunden }> {
-		const url = adresse_glatt(eingabe.url ?? '');
-		if (!url) throw new EingabeFehler(`Bitte die Adresse von ${v.name} angeben, etwa ${v.beispiel}.`);
-		const alt = await lesen();
-		const schluessel = eingabe.schluessel ?? (alt?.url === url ? alt.schluessel : null);
-		if (!schluessel) throw new EingabeFehler(alt ? `Für eine neue Adresse bitte auch ${v.schluessel} eingeben.` : `Bitte ${v.schluessel} aus ${v.name} eingeben.`);
+		const url = server_adresse(eingabe.url ?? '');
+		const bisher = await zeile();
+		const alt = bisher ?? v.umgebung();
+		const schluessel = eingabe.schluessel ?? (alt.url === url ? alt.schluessel : null);
+		if (!schluessel) throw new EingabeFehler(alt.url && alt.schluessel ? `Für eine neue Adresse bitte auch ${v.schluessel} eingeben.` : `Bitte ${v.schluessel} aus ${v.name} eingeben.`);
 		const { info } = await pruefen_noetig({ url, schluessel });
 		const werte = { url, schluessel, link: info.link, instanzId: info.instanz_id };
 		// Der alte Schlüssel: nur, wenn er noch der aktuelle ist. Vielleicht hat die andere App inzwischen einen neuen gebracht.
-		if (eingabe.schluessel || !alt) await sichern(werte, herkunft);
-		else await ersetzen(alt, werte, herkunft);
+		if (eingabe.schluessel) {
+			// Tritt ein anderes Styr oder Vink an die Stelle des bisherigen, gilt nicht mehr, was Pleje dem gegeben hat. Sonst läse es weiter mit.
+			const beendet = await db.transaction(async (tx) => {
+				await verbund_sperren(tx);
+				const davor = await zeile(tx);
+				await sichern(werte, herkunft, tx);
+				return v.dienst !== 'ha' && andere_instanz(davor, werte) ? schluessel_fuer_loeschen(v.dienst, tx) : 0;
+			});
+			geschrieben();
+			if (beendet) alle_stroeme_schliessen();
+		} else {
+			// Bei einer unterbrochenen HA-Vermittlung steht noch deren geliehener Schlüssel da.
+			// Erst der erfolgreiche Austausch hebt die Leihe auf. Ihre Herkunft bleibt erhalten.
+			const geliehen = bisher?.geliehen ?? false;
+			const ok = await ersetzen({ url, schluessel }, { ...werte, geliehen }, geliehen ? undefined : herkunft);
+			// Hat sich dieselbe App inzwischen selbst gemeldet, ist sie verbunden, und ihr neuer Schlüssel gilt.
+			const da = ok ? null : await zeile();
+			if (!ok && (da?.url !== url || andere_instanz(da, werte))) throw new EingabeFehler(`Die Verbindung zu ${v.name} wurde inzwischen geändert. Bitte noch einmal prüfen.`, 409);
+		}
 		return { url, info };
 	}
 

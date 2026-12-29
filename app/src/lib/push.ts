@@ -10,10 +10,10 @@
  * sagen es, statt an einer Erlaubnisabfrage zu scheitern, die nie
  * erscheint.
  */
-import { pfad } from './pfad';
+import { basis, pfad } from './pfad';
 
 export type Zustand =
-	/** Der Browser kann kein Push (iPhone im Tab, alte Fassung). */
+	/** Hier geht kein Push (iPhone im Tab, alte Fassung, Seitenleiste von Home Assistant). */
 	| 'unmoeglich'
 	/** Der Server hat keine VAPID-Schluessel. */
 	| 'nicht_eingerichtet'
@@ -25,14 +25,25 @@ export type Zustand =
 	 *  Systemeinstellungen zurueckzunehmen, nicht von hier. */
 	| 'verweigert';
 
+/**
+ * In der Seitenleiste von Home Assistant nicht: Der Service Worker dort ist seiner. Pleje nähme sonst dessen
+ * Anmeldung für die eigene, und „Abmelden“ kündigte sie: Von Home Assistant käme auf diesem Gerät nichts mehr.
+ */
 export function push_moeglich(): boolean {
 	return (
 		typeof window !== 'undefined' &&
+		!basis() &&
 		'serviceWorker' in navigator &&
 		'PushManager' in window &&
 		'Notification' in window
 	);
 }
+
+/**
+ * Ohne https gibt der Browser Mitteilungen nirgends frei, auch nicht vom Home-Bildschirm. Ausgenommen ist nur der
+ * Rechner selbst (localhost).
+ */
+export const ohne_https = (): boolean => typeof window !== 'undefined' && !window.isSecureContext;
 
 /**
  * Läuft Pleje vom Home-Bildschirm? Auf dem iPhone ist das die
@@ -237,15 +248,17 @@ const hoechstens = <T>(p: Promise<T>): Promise<T | null> => Promise.race([p.catc
  *
  * Nicht als Formular: Lädt die Seite gerade etwas nach, bricht Safari das beim
  * Wechsel ab, SvelteKit springt auf die alte zurück, und das Abmelden käme nie
- * an. `false`: Es kam nicht an, alles ist wie vorher.
+ * an. `null`: Es kam nicht an, alles ist wie vorher. Mit einem Satz hat der
+ * Server abgelehnt (server/ingress.ts › formular_ablehnen).
  */
-export async function vom_konto_abmelden(): Promise<boolean> {
+export async function vom_konto_abmelden(): Promise<true | string | null> {
 	const anmeldung = await hoechstens(anmeldung_holen());
 	const koerper = new URLSearchParams({ endpunkt: anmeldung?.endpoint ?? '' });
-	const ab = await fetch(pfad('/abmelden'), { method: 'POST', body: koerper, signal: AbortSignal.timeout(10_000) }).then((r) => r.ok, () => false);
-	if (ab && anmeldung) await hoechstens(anmeldung.unsubscribe());
-	if (ab) merken(null);
-	return ab;
+	const r = await fetch(pfad('/abmelden'), { method: 'POST', body: koerper, signal: AbortSignal.timeout(10_000) }).catch(() => null);
+	if (!r?.ok) return ((await r?.json().catch(() => null)) as { fehler?: string } | null)?.fehler ?? null;
+	if (anmeldung) await hoechstens(anmeldung.unsubscribe());
+	merken(null);
+	return true;
 }
 
 /** Was eingeschaltet ist, wie es jetzt aussähe, an die Geräte dieses Benutzers. */
@@ -257,6 +270,8 @@ export async function probe_senden(): Promise<{ zugestellt: number }> {
 
 /** Nimmt eine Mitteilung von diesem Gerät, die sich erledigt hat. Von allein verschwindet sie auf dem iPhone nicht. */
 export async function mitteilung_schliessen(marke: string): Promise<void> {
+	// In der Seitenleiste lägen dort die von Home Assistant, vielleicht mit derselben Marke.
+	if (basis()) return;
 	try {
 		const r = await navigator.serviceWorker?.getRegistration();
 		for (const n of (await r?.getNotifications?.({ tag: marke })) ?? []) n.close();

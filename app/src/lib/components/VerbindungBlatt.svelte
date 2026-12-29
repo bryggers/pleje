@@ -16,7 +16,7 @@
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { nach_safari } from '#lib/nach_safari';
 	import { gelesen, nachfragen } from '#lib/tippen';
-	import { adresse_glatt, type Dienst } from '#lib/zugang';
+	import { adresse_glatt, host_glatt, type Dienst } from '#lib/zugang';
 
 	let {
 		dienst,
@@ -24,11 +24,12 @@
 		url,
 		vorschlag = null,
 		gegenseitig,
+		einseitig,
 		meldet,
 		fest,
 		onschliessen,
 		ongeaendert
-	}: { dienst: Dienst; offen: boolean; url: string | null; /** Dort antwortet sie, nur verbunden ist sie noch nicht. */ vorschlag?: string | null; gegenseitig: boolean; meldet: boolean; fest: boolean; onschliessen: () => void; ongeaendert: () => Promise<unknown> } = $props();
+	}: { dienst: Dienst; offen: boolean; url: string | null; /** Dort antwortet sie, nur verbunden ist sie noch nicht. */ vorschlag?: string | null; gegenseitig: boolean; einseitig: boolean; meldet: boolean; fest: boolean; onschliessen: () => void; ongeaendert: () => Promise<unknown> } = $props();
 
 	const DIENSTE = {
 		ha: { name: 'Home Assistant', schluessel: 'Token', beispiel: 'https://homeassistant.example.net', muster: 'eyJ…', seite: '/profile/security', wo: 'Seite „Sicherheit“' },
@@ -47,7 +48,7 @@
 
 	/** Führt direkt auf die richtige Seite drüben, sobald die Adresse steht. */
 	const ziel = $derived.by(() => {
-		const a = adresse_glatt(adresse);
+		const a = dienst === 'ha' ? host_glatt(adresse) : adresse_glatt(adresse);
 		return a ? a + d.seite : null;
 	});
 
@@ -74,7 +75,8 @@
 				schluessel = '';
 				ha_verbunden = true;
 			} else onschliessen();
-			if (r.daten.gegenseitig) hinweis_zeigen({ text: `Verbunden. ${d.name} kennt Pleje jetzt auch.` });
+			if (was === 'trennen') r.daten.grund && hinweis_zeigen({ text: r.daten.grund });
+			else if (r.daten.gegenseitig) hinweis_zeigen({ text: `Verbunden. ${d.name} kennt Pleje jetzt auch.` });
 			else if (r.daten.grund) hinweis_zeigen({ text: `Verbunden, nur in eine Richtung: ${r.daten.grund}` });
 		} else fehler = r.fehler;
 		sendet = false;
@@ -142,6 +144,8 @@
 		</div>
 		{#if fehler}
 			<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>
+		{:else if einseitig}
+			<p class="blatt-fussnote">Pleje erreicht {d.name}. Der Rückweg fehlt. Prüfe, ob {d.name} die direkte Adresse von Pleje erreicht. Bei gleicher Serveradresse kannst du das Schlüsselfeld leer lassen und erneut verbinden.</p>
 		{:else}
 			<p class="blatt-fussnote">„Verbinden“ prüft beides und sichert erst, wenn es passt.</p>
 		{/if}
@@ -172,7 +176,7 @@
 					<li><strong>Neuer Schlüssel …</strong>, als Zweck <strong>Pleje</strong>, dann <strong>Anlegen</strong>. Kopieren, Vink zeigt ihn nur dieses eine Mal.</li>
 					<li>Oben einsetzen und auf <strong>Verbinden</strong> tippen.</li>
 				{:else}
-					<li>Oben die Adresse eintragen, unter der du Styr öffnest.</li>
+					<li>Die direkte Serveradresse von Styr eintragen. Als Home-Assistant-App braucht Styr für Docker einen Netzwerkport. Der Link aus der Seitenleiste gilt hier nicht.</li>
 					<li>In Styr auf dein Profilbild tippen, dann auf <strong>Siri und Kurzbefehle</strong>.</li>
 					<li><strong>Neuer Schlüssel …</strong>, als Name „Pleje“, als Bereich <strong>Haushalt (API v1)</strong>, dann <strong>Anlegen</strong>.</li>
 					<li><strong>Schlüssel kopieren</strong> und oben einsetzen. Styr zeigt ihn nur dieses eine Mal.</li>
@@ -187,10 +191,13 @@
 			{#if dienst === 'ha'}
 				Am besten als eigener Benutzer für Pleje ohne Administratorrechte: Ein Token darf alles, was sein Benutzer darf.
 			{:else if dienst === 'vink'}
-				{gegenseitig ? 'Vink kennt Pleje auch: Am Alarm stehen Zelltyp und Vorrat, und Erledigtes lässt sich dort abhaken.' : 'Einmal genügt: Pleje meldet sich dabei auch bei Vink an.'}
-				Ein Schlüssel, der nur melden darf, geht auch, dann bleibt es bei der einen Richtung.
+				{#if gegenseitig}
+					Vink kennt Pleje auch. Am Alarm stehen Zelltyp und Vorrat, und Erledigtes lässt sich dort abhaken.
+				{:else}
+					Für beide Richtungen in Vink einen Schlüssel für „Pleje“ anlegen. Ein Schlüssel nur zum Melden genügt für Alarme von Pleje an Vink.
+				{/if}
 			{:else}
-				{gegenseitig ? 'Styr kennt Pleje auch und zeigt auf „Heute“, was fällig ist.' : 'Einmal genügt: Pleje meldet sich dabei auch bei Styr an, dort musst du nichts eintragen.'}
+				{#if gegenseitig}Styr kennt Pleje auch und zeigt auf „Heute“, was fällig ist.{/if}
 				Mit dem Bereich „Nur Einkaufsliste“ geht es nicht, Pleje braucht auch den Vorrat.
 			{/if}
 		</p>

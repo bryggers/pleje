@@ -83,6 +83,8 @@ docker compose up -d
 
 Danach http://localhost:3100 öffnen und das erste Konto anlegen.
 
+Öffnest du Pleje von einem anderen Gerät aus, schreib vorher die Adresse des Servers in eine `.env` neben der Compose-Datei, etwa `ORIGIN=http://192.168.1.20:3100`. Sonst klappt das Anmelden nicht.
+
 Die App auf dem Home-Bildschirm und die Mitteilungen brauchen [HTTPS](docs/installation.md#https).
 
 ## Anleitungen

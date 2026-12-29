@@ -7,12 +7,36 @@ import { schluessel_anlegen, schluessel_liste, schluessel_widerrufen } from '#li
 import { direkte_origin_setzen } from '#lib/server/ingress';
 import { person_entfernen } from '#lib/server/personen';
 import { styr } from '#lib/server/styr';
-import { actions as einstellungen } from '../src/routes/einstellungen/+page.server';
+import { vink } from '#lib/server/vink';
+import { actions as einstellungen, load as einstellungen_laden } from '../src/routes/einstellungen/+page.server';
 import { anmelden_bei, eigene_adressen, trennen, verbund_nachholen } from '#lib/server/verbund';
 import { vergessen } from '#lib/server/abruf';
 import { styr_deuten } from '#lib/zugang';
 import { leeren, rufen } from './hilfe';
-import { HA, STYR, STYR_KEY, TOKEN, welt } from './falsche_welt';
+import { HA, STYR, STYR_KEY, TOKEN, VINK, VINK_KEY, welt } from './falsche_welt';
+
+const umgebung = vi.hoisted(() => ({ eigene: undefined as string | undefined, supervisor: false, slug: true, styr: undefined as { url: string; schluessel: string } | undefined }));
+vi.mock('$app/env/private', async (echt) => ({
+	...((await echt()) as object),
+	get EIGENE_ADRESSE() {
+		return umgebung.eigene;
+	},
+	get HA_APP_SLUG() {
+		return umgebung.supervisor && umgebung.slug ? '58ade7f9_pleje' : undefined;
+	},
+	get HA_URL() {
+		return umgebung.supervisor ? 'http://supervisor/core' : undefined;
+	},
+	get HA_TOKEN() {
+		return umgebung.supervisor ? TOKEN : undefined;
+	},
+	get STYR_URL() {
+		return umgebung.styr?.url;
+	},
+	get STYR_SCHLUESSEL() {
+		return umgebung.styr?.schluessel;
+	}
+}));
 
 const PLEJE = 'https://pleje.example.net';
 const EIGENER = 'styr_' + 'b'.repeat(32);
@@ -26,12 +50,48 @@ beforeEach(async () => {
 });
 afterEach(() => {
 	direkte_origin_setzen(undefined);
+	umgebung.eigene = undefined;
+	umgebung.supervisor = false;
+	umgebung.slug = true;
+	umgebung.styr = undefined;
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
 
 const zeile = async (dienst: 'ha' | 'styr') => (await db.select().from(zugang)).find((z) => z.dienst === dienst);
 const fuer_styr = async () => (await schluessel_liste()).filter((s) => s.fuer === 'styr');
+
+describe('Direkte Adresse und Seitenleiste', () => {
+	const laden = () => einstellungen_laden({ locals: { ingressPfad: '/api/hassio_ingress/test' }, url: new URL(HA) } as never);
+	it('zeigt für Docker die direkte Adresse neben dem internen Supervisor-Namen', async () => {
+		umgebung.eigene = 'http://58ade7f9-pleje:3000';
+		expect(await laden()).toMatchObject({ adresse: PLEJE, interne_adresse: umgebung.eigene });
+		// In der App selbst bleibt die interne Adresse für den Rückweg zuerst dran.
+		expect(eigene_adressen()).toEqual([umgebung.eigene, PLEJE]);
+	});
+	it('bietet die Adresse von Home Assistant nicht zum Kopieren als Pleje-Adresse an', async () => {
+		umgebung.eigene = 'http://58ade7f9-pleje:3000';
+		direkte_origin_setzen(null);
+		expect(await laden()).toMatchObject({ adresse: null, interne_adresse: umgebung.eigene });
+	});
+	it.each([true, false])('erkennt den Supervisor bei einem HA-Ausfall (App-Slug vorhanden: %s)', async (slug) => {
+		umgebung.slug = slug;
+		umgebung.supervisor = true;
+		welt();
+		const { klartext } = await schluessel_anlegen({ name: 'Home Assistant' });
+		const r = await rufen('GET', '/api/v1/verbund', { token: klartext });
+		expect(r.daten.home_assistant).toMatchObject({ stand: 'fehler', url: 'http://supervisor/core', fest: true });
+		expect(JSON.stringify(r.daten)).not.toContain(TOKEN);
+	});
+	it('lehnt einen Seitenleisten-Link vor der ersten Anfrage ab', async () => {
+		const { rufe } = welt();
+		const link = HA + '/app/abc_styr';
+		await expect(styr.verbinden({ url: link, schluessel: STYR_KEY })).rejects.toThrow('Seitenleiste');
+		await expect(styr.pruefen_noetig({ url: link, schluessel: STYR_KEY })).rejects.toThrow('Seitenleiste');
+		expect(rufe).toHaveLength(0);
+		expect(await zeile('styr')).toBeUndefined();
+	});
+});
 
 describe('Pleje trägt Styr ein', () => {
 	it('stellt Styr einen eigenen Schlüssel aus, der hier auch gilt', async () => {
@@ -56,6 +116,16 @@ describe('Pleje trägt Styr ein', () => {
 		expect(await anmelden_bei('styr')).toEqual({ gegenseitig: false, grund: 'Dieses Styr ist dafür zu alt.' });
 		expect(await fuer_styr()).toEqual([]);
 		expect(await zeile('styr')).toMatchObject({ gegenseitig: false, url: STYR });
+	});
+	it.each([{}, { app: 'vink', gegenseitig: true }, { app: 'styr', gegenseitig: false }, { app: 'styr', gegenseitig: true, instanz_id: 'anderes' }])('HTTP 200 allein bestätigt den Rückweg nicht (%j)', async (antwort) => {
+		welt({ styr: { verbund: () => [200, antwort] } });
+		await styr.verbinden({ url: STYR, schluessel: STYR_KEY });
+		expect(await anmelden_bei('styr')).toMatchObject({ gegenseitig: false });
+		expect(await zeile('styr')).toMatchObject({ gegenseitig: false, schluessel: STYR_KEY });
+		expect(await fuer_styr()).toEqual([]);
+		welt({ styr: { verbund: ja } });
+		await verbund_nachholen();
+		expect(await zeile('styr')).toMatchObject({ gegenseitig: true });
 	});
 	it('erreicht Styr die erste Adresse nicht, probiert es die nächste', async () => {
 		const { rufe } = welt({ styr: { verbund: (b) => (b.url === PLEJE ? ja(b) : [422, { fehler: 'Unter dieser Adresse antwortet kein Pleje.' }]) } });
@@ -96,8 +166,79 @@ describe('POST /api/v1/verbund', () => {
 		const { rufe } = welt({ styr: { verbund: ja } });
 		const r = await melden({ app: 'styr', url: STYR, schluessel: STYR_KEY, leihweise: true, deine_url: 'http://pleje:3000' });
 		expect(r.daten.gegenseitig).toBe(true);
+		expect(r.daten).not.toHaveProperty('grund');
 		expect((await zeile('styr'))!.schluessel).toBe(EIGENER);
 		expect(rufe.find((x) => x.method === 'POST')!.body).toMatchObject({ url: 'http://pleje:3000', brauche_schluessel: true });
+	});
+	it.each([undefined, '', '  ', 'mit Leerzeichen', STYR_KEY])('die Vermittlung braucht einen eigenen verwendbaren Schlüssel (%#)', async (schluessel) => {
+		welt({ styr: { verbund: () => [200, { app: 'styr', gegenseitig: true, schluessel }] } });
+		const r = await melden({ app: 'styr', url: STYR, schluessel: STYR_KEY, leihweise: true });
+		// Home Assistant zeigt den Grund an, es selbst sieht nur Pleje.
+		expect(r.daten).toMatchObject({ gegenseitig: false, grund: 'Styr hat Pleje keinen eigenen Schlüssel gegeben.' });
+		expect(await zeile('styr')).toMatchObject({ schluessel: STYR_KEY, geliehen: true, gegenseitig: false });
+		expect(await fuer_styr()).toEqual([]);
+	});
+	it('ein erneuter Versuch im Blatt tauscht den von HA geliehenen Schlüssel noch ein', async () => {
+		welt();
+		const vermittler = await schluessel_anlegen({ name: 'Home Assistant' });
+		await melden({ app: 'styr', url: STYR, schluessel: STYR_KEY, leihweise: true }, vermittler.klartext);
+		const { rufe } = welt({ styr: { verbund: ja } });
+		await styr.verbinden({ url: STYR, schluessel: null });
+		expect(await anmelden_bei('styr')).toEqual({ gegenseitig: true });
+		expect(rufe.find((r) => r.method === 'POST')!.body.brauche_schluessel).toBe(true);
+		expect(await zeile('styr')).toMatchObject({ schluessel: EIGENER, geliehen: false, gegenseitig: true, ueberId: vermittler.id });
+	});
+	it('scheitert das Vermitteln, bleibt der eigene Schlüssel statt des geliehenen', async () => {
+		const VON_HA = 'styr_' + 'h'.repeat(32);
+		const nein = (): [number, object] => [422, { fehler: 'Unter dieser Adresse antwortet kein Pleje.' }];
+		const vermitteln = () => melden({ app: 'styr', url: STYR, schluessel: VON_HA, leihweise: true });
+		const { styr_keys } = welt({ styr: { verbund: nein } });
+		styr_keys.add(VON_HA);
+		// Erst einseitig verbunden, dann beidseitig: Beide Male kommt Styr beim Vermitteln nicht zurück.
+		await styr.verbinden({ url: STYR, schluessel: STYR_KEY });
+		expect((await vermitteln()).daten.gegenseitig).toBe(false);
+		expect(await zeile('styr')).toMatchObject({ schluessel: STYR_KEY, geliehen: false, gegenseitig: false });
+		await db.update(zugang).set({ gegenseitig: true });
+		expect((await vermitteln()).daten.gegenseitig).toBe(false);
+		expect(await zeile('styr')).toMatchObject({ schluessel: STYR_KEY, geliehen: false, gegenseitig: true });
+		// Gilt der eigene nicht mehr, ist der geliehene besser als keiner.
+		styr_keys.delete(STYR_KEY);
+		expect((await vermitteln()).daten.gegenseitig).toBe(false);
+		expect(await zeile('styr')).toMatchObject({ schluessel: VON_HA, geliehen: true });
+	});
+	it('kam beim Vermitteln ein anderes Styr dran, kommt das alte danach nicht zurück', async () => {
+		welt();
+		await db.insert(zugang).values({ dienst: 'styr', url: 'http://alt.test', schluessel: 'alt', instanzId: 'anderes' });
+		expect((await melden({ app: 'styr', url: STYR, schluessel: STYR_KEY, leihweise: true, ersetzen: true })).daten.gegenseitig).toBe(false);
+		expect(await zeile('styr')).toMatchObject({ url: STYR, schluessel: STYR_KEY, geliehen: true });
+	});
+	it('Styr steht nur in der Umgebung, Home Assistant kennt es unter einer anderen Adresse: Es ist dasselbe', async () => {
+		umgebung.styr = { url: 'http://styr.innen:3000', schluessel: STYR_KEY };
+		welt({ styr: { verbund: ja, auch: 'http://styr.innen:3000' } });
+		const r = await melden({ app: 'styr', url: STYR, schluessel: STYR_KEY, leihweise: true });
+		expect([r.status, r.daten.gegenseitig]).toEqual([200, true]);
+		expect(await zeile('styr')).toMatchObject({ url: STYR, schluessel: EIGENER, gegenseitig: true });
+	});
+	it('scheitert dann das Vermitteln, gilt wieder die Umgebung', async () => {
+		umgebung.styr = { url: 'http://styr.innen:3000', schluessel: STYR_KEY };
+		welt({ styr: { auch: 'http://styr.innen:3000' } });
+		expect((await melden({ app: 'styr', url: STYR, schluessel: STYR_KEY, leihweise: true })).daten.gegenseitig).toBe(false);
+		expect(await zeile('styr')).toBeUndefined();
+		expect(await styr.lesen()).toEqual(umgebung.styr);
+	});
+	it('meldet sich Home Assistant unter einer neuen Adresse, fragt Pleje mit dem alten Token nirgends nach', async () => {
+		const { rufe } = welt();
+		await db.insert(zugang).values({ dienst: 'ha', url: 'http://ha.alt:8123', schluessel: 'alter Token' });
+		expect((await melden({ app: 'home_assistant', url: HA, schluessel: TOKEN })).status).toBe(409);
+		expect(rufe.map((r) => r.auth)).toEqual([`Bearer ${TOKEN}`]);
+	});
+	it('steht in der Umgebung ein anderes Styr oder antwortet es nicht, bleibt es beim Konflikt', async () => {
+		umgebung.styr = { url: 'http://styr.innen:3000', schluessel: STYR_KEY };
+		const { aus } = welt({ styr: { verbund: ja, auch: 'http://styr.innen:3000', auch_instanz: 'anderes' } });
+		expect((await melden({ app: 'styr', url: STYR, schluessel: STYR_KEY, leihweise: true })).status).toBe(409);
+		aus.add('http://styr.innen:3000');
+		expect((await melden({ app: 'styr', url: STYR, schluessel: STYR_KEY, leihweise: true })).status).toBe(409);
+		expect(await zeile('styr')).toBeUndefined();
 	});
 	it('Vermitteln scheitert zuerst: Beim Nachholen tauscht Pleje den geliehenen Schlüssel', async () => {
 		welt({ styr: { verbund: () => [500, { fehler: 'kaputt' }] } });
@@ -119,7 +260,9 @@ describe('POST /api/v1/verbund', () => {
 	});
 	it('Home Assistant gibt Pleje einen Zugang', async () => {
 		welt();
-		expect((await melden({ app: 'home_assistant', url: `${HA}/`, schluessel: TOKEN })).status).toBe(200);
+		const r = await melden({ app: 'home_assistant', url: `${HA}/`, schluessel: TOKEN });
+		expect(r.status).toBe(200);
+		expect(r.daten).toMatchObject({ app: 'pleje', gegenseitig: true });
 		expect(await zeile('ha')).toMatchObject({ url: HA, schluessel: TOKEN });
 	});
 	it('falscher Schlüssel oder niemand da: 422, nichts gespeichert', async () => {
@@ -138,6 +281,15 @@ describe('POST /api/v1/verbund', () => {
 		expect((await zeile('styr'))!.url).toBe('http://alt.test');
 		expect((await melden({ app: 'styr', url: STYR, schluessel: STYR_KEY, ersetzen: true })).status).toBe(200);
 	});
+	it('ersetzt ein anderes Styr das eingetragene, endet der Schlüssel des alten, nicht der des neuen', async () => {
+		const { rufe } = welt({ styr: { verbund: ja, auch: 'http://styr2.test:3000', auch_instanz: 'styr-2' } });
+		await styr.verbinden({ url: STYR, schluessel: STYR_KEY });
+		await anmelden_bei('styr');
+		const seiner = rufe.find((r) => r.url.endsWith('/verbund'))!.body.schluessel;
+		const neu = (await schluessel_anlegen({ name: 'Styr', fuer: 'styr' })).klartext;
+		expect((await melden({ app: 'styr', url: 'http://styr2.test:3000', schluessel: STYR_KEY, ersetzen: true }, neu)).status).toBe(200);
+		expect([(await rufen('GET', '/api/v1/info', { token: seiner })).status, (await rufen('GET', '/api/v1/info', { token: neu })).status]).toEqual([401, 200]);
+	});
 	it('dasselbe Styr unter neuer Adresse geht ohne Nachfrage', async () => {
 		welt();
 		await db.insert(zugang).values({ dienst: 'styr', url: 'http://alt.test', schluessel: 'alt', instanzId: 'styr-1' });
@@ -148,7 +300,7 @@ describe('POST /api/v1/verbund', () => {
 		const { klartext } = await schluessel_anlegen({ name: 'X' });
 		await melden({ app: 'home_assistant', url: HA, schluessel: TOKEN }, klartext);
 		const g = await rufen('GET', '/api/v1/verbund', { token: klartext });
-		expect(g.daten).toMatchObject({ home_assistant: { stand: 'verbunden', url: HA }, styr: { stand: 'aus', url: null } });
+		expect(g.daten).toMatchObject({ home_assistant: { stand: 'verbunden', url: HA, fest: false }, styr: { stand: 'aus', url: null } });
 		expect(JSON.stringify(g.daten)).not.toContain(TOKEN);
 	});
 });
@@ -332,6 +484,62 @@ describe('Gleichzeitig', () => {
 	});
 });
 
+describe('Wie Styr die Verbindung sieht', () => {
+	const verbunden = async (sicht?: string) => {
+		const w = welt({ styr: { verbund: ja, sicht } });
+		await styr.verbinden({ url: STYR, schluessel: STYR_KEY });
+		await anmelden_bei('styr');
+		w.rufe.length = 0;
+		return w;
+	};
+	it.each([['verbunden', true], ['aus', false], ['fehler', false], [undefined, true]])('sagt Styr „%s“, steht in den Einstellungen gegenseitig: %s', async (sicht, gegenseitig) => {
+		await verbunden(sicht);
+		expect(await einstellungen_laden({ locals: {}, url: new URL(PLEJE) } as never)).toMatchObject({ styr: { stand: 'verbunden', gegenseitig } });
+		expect(await zeile('styr')).toMatchObject({ gegenseitig: true });
+	});
+	it('die Schnittstelle fragt dafür nirgends weiter, sonst fragten sich beide im Kreis', async () => {
+		const { rufe } = await verbunden('aus');
+		const { klartext } = await schluessel_anlegen({ name: 'Styr' });
+		expect((await rufen('GET', '/api/v1/verbund', { token: klartext })).daten.styr).toMatchObject({ stand: 'verbunden', gegenseitig: true });
+		expect(rufe.filter((r) => r.url.endsWith('/api/v1/verbund'))).toEqual([]);
+	});
+	it('erreicht Styr Pleje nach einem Umzug nicht mehr, meldet sich Pleje mit der neuen Adresse an', async () => {
+		const { rufe } = await verbunden('fehler');
+		direkte_origin_setzen('https://pleje.neu.example.net');
+		await verbund_nachholen();
+		expect(rufe.find((r) => r.method === 'POST')!.body).toMatchObject({ app: 'pleje', url: 'https://pleje.neu.example.net' });
+		expect(await zeile('styr')).toMatchObject({ gegenseitig: true });
+	});
+	it('auch bei Vink', async () => {
+		const { rufe } = welt({ vink: { sicht: 'fehler' } });
+		await vink.verbinden({ url: VINK, schluessel: VINK_KEY });
+		await anmelden_bei('vink');
+		rufe.length = 0;
+		direkte_origin_setzen('https://pleje.neu.example.net');
+		await verbund_nachholen();
+		expect(rufe.find((r) => r.method === 'POST')!.body).toMatchObject({ app: 'pleje', url: 'https://pleje.neu.example.net' });
+	});
+	it('meldet sich dasselbe Styr, während jemand hier „Verbinden“ tippt, ist das kein Konflikt, und sein neuer Schlüssel gilt', async () => {
+		const o: NonNullable<Parameters<typeof welt>[0]>['styr'] = { verbund: ja };
+		const { styr_keys } = welt({ styr: o });
+		await styr.verbinden({ url: STYR, schluessel: STYR_KEY });
+		await anmelden_bei('styr');
+		styr_keys.add('styr_neu').add(EIGENER);
+		const { klartext } = await schluessel_anlegen({ name: 'Styr', fuer: 'styr' });
+		o.bei_info = () => rufen('POST', '/api/v1/verbund', { token: klartext, body: { app: 'styr', url: STYR, schluessel: 'styr_neu' } });
+		await styr.verbinden({ url: STYR, schluessel: null });
+		expect(await styr.lesen()).toEqual({ url: STYR, schluessel: 'styr_neu' });
+		// Steht dort inzwischen ein anderes, bleibt es beim Nein.
+		o.bei_info = () => db.update(zugang).set({ url: 'http://anderes.test', schluessel: 'x', instanzId: 'styr-2' });
+		await expect(styr.verbinden({ url: STYR, schluessel: null })).rejects.toMatchObject({ status: 409 });
+	});
+	it.each(['aus', 'verbunden', undefined])('sagt Styr „%s“, bleibt es dabei', async (sicht) => {
+		const { rufe } = await verbunden(sicht);
+		await verbund_nachholen();
+		expect(rufe.filter((r) => r.method !== 'GET')).toEqual([]);
+	});
+});
+
 describe('Trennen', () => {
 	it('mit einem anderen Schlüssel erfährt es Styr trotzdem', async () => {
 		const { rufe } = welt({ styr: { verbund: ja } });
@@ -349,6 +557,72 @@ describe('Trennen', () => {
 		expect(rufe.at(-1)).toMatchObject({ method: 'DELETE', url: `${STYR}/api/v1/verbund/pleje` });
 		expect(await fuer_styr()).toEqual([]);
 		expect(await styr.bereit()).toBe(false);
+	});
+	it('meldet sich ein anderes Styr ab, das Pleje nie angenommen hat, bleibt die Verbindung', async () => {
+		const { rufe } = welt({ styr: { verbund: ja } });
+		await styr.verbinden({ url: STYR, schluessel: STYR_KEY });
+		await anmelden_bei('styr');
+		const { klartext } = await schluessel_anlegen({ name: 'Zweites Styr' });
+		const abmelden = (instanz: string) => rufen('DELETE', '/api/v1/verbund/styr', { token: klartext, kopf: { 'x-instanz': instanz } });
+		await abmelden('styr-2');
+		expect(rufe.some((r) => r.method === 'DELETE')).toBe(false);
+		expect(await zeile('styr')).toMatchObject({ url: STYR, gegenseitig: true });
+		expect(await fuer_styr()).toHaveLength(1);
+		await abmelden('styr-1');
+		expect(await styr.bereit()).toBe(false);
+		// Auch Pleje sagt dazu, wer sich abmeldet.
+		expect(rufe.at(-1)).toMatchObject({ method: 'DELETE', instanz: (await rufen('GET', '/api/v1/info', { token: klartext })).daten.instanz_id });
+	});
+	it('ein anderes Styr eingetragen: Was das alte bekommen hat, gilt nicht mehr, auch wenn der Rückweg fehlt', async () => {
+		const alt = welt({ styr: { verbund: ja } });
+		await styr.verbinden({ url: STYR, schluessel: STYR_KEY });
+		await anmelden_bei('styr');
+		const seiner = alt.rufe.find((r) => r.url.endsWith('/verbund'))!.body.schluessel;
+		welt({ styr: { auch: 'http://styr2.test:3000', auch_instanz: 'styr-2' } });
+		await styr.verbinden({ url: 'http://styr2.test:3000', schluessel: STYR_KEY });
+		expect((await rufen('GET', '/api/v1/heute', { token: seiner })).status).toBe(401);
+		expect(await zeile('styr')).toMatchObject({ url: 'http://styr2.test:3000', gegenseitig: false });
+	});
+	it('dasselbe Styr nach einem Umzug behält seinen Schlüssel', async () => {
+		const alt = welt({ styr: { verbund: ja } });
+		await styr.verbinden({ url: STYR, schluessel: STYR_KEY });
+		await anmelden_bei('styr');
+		const seiner = alt.rufe.find((r) => r.url.endsWith('/verbund'))!.body.schluessel;
+		welt({ styr: { auch: 'http://styr.neu:3000' } });
+		await styr.verbinden({ url: 'http://styr.neu:3000', schluessel: STYR_KEY });
+		expect((await rufen('GET', '/api/v1/info', { token: seiner })).status).toBe(200);
+	});
+	it('ist Styr gerade aus, sagt Pleje, dass es dort noch steht', async () => {
+		const { aus } = welt({ styr: { verbund: ja } });
+		const weg = async () => (await einstellungen.styr_trennen({ request: new Request(PLEJE, { method: 'POST' }), locals: {}, url: new URL(PLEJE) } as never)) as { ok: boolean; grund: string | null };
+		await styr.verbinden({ url: STYR, schluessel: STYR_KEY });
+		await anmelden_bei('styr');
+		expect(await weg()).toEqual({ ok: true, grund: null });
+		await styr.verbinden({ url: STYR, schluessel: STYR_KEY });
+		aus.add(STYR);
+		expect((await weg()).grund).toContain('Trenne dort auch');
+		expect(await styr.bereit()).toBe(false);
+	});
+	it.each([
+		['ein Proxy leitet um', [301, {}]],
+		['der Proxy findet Styr nicht', [404, { fehler: '404' }]],
+		['es antwortet eine Anmeldeseite', [200, {}]],
+		['davor steht ein Kennwort', [401, {}]]
+	] as [string, [number, object]][])('auch wenn etwas antwortet, zählt nur eine Bestätigung: %s', async (_, statt_trennen) => {
+		welt({ styr: { verbund: ja, statt_trennen } });
+		await styr.verbinden({ url: STYR, schluessel: STYR_KEY });
+		await anmelden_bei('styr');
+		expect(await trennen('styr')).toBe(false);
+		expect(await styr.bereit()).toBe(false);
+	});
+	it.each([
+		['dort ist schon getrennt', 401],
+		['der Schlüssel durfte nur lesen, und Styr kannte Pleje nie', 403]
+	])('auch ein Nein von Styr selbst genügt: %s', async (_, status) => {
+		welt({ styr: { verbund: ja, statt_trennen: [status, { fehler: 'Dieser Schlüssel gilt nicht (mehr).' }] } });
+		await styr.verbinden({ url: STYR, schluessel: STYR_KEY });
+		await anmelden_bei('styr');
+		expect(await trennen('styr')).toBe(true);
 	});
 	it('kommt es von Styr, gibt es keinen Rückruf', async () => {
 		const { rufe } = welt({ styr: { verbund: ja } });

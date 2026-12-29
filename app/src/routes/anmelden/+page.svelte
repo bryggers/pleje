@@ -2,11 +2,14 @@
 	/**
 	 * Anmelden mit Benutzername und Passwort (lokale Konten). Ist OIDC
 	 * eingerichtet, steht darunter der Knopf dafür. Gibt es nur OIDC,
-	 * kommt niemand hierher: Der Server leitet gleich weiter.
+	 * kommt niemand hierher: Der Server leitet gleich weiter. In der
+	 * Seitenleiste landet hier nur, wessen Konto aus Home Assistant keinen
+	 * Zugang hat.
 	 */
 	import { enhance } from '$app/forms';
 	import { eingabe } from '#lib/eingabe';
 	import { befristen } from '#lib/frist';
+	import { kein_zugang } from '#lib/ha_app';
 	import { am_netz, keine_verbindung } from '#lib/netz';
 	import Anmeldeseite from '#lib/components/Anmeldeseite.svelte';
 	import Feld from '#lib/components/Feld.svelte';
@@ -15,23 +18,16 @@
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let sendet = $state(false);
+	const zu = $derived(data.imIngress ? kein_zugang(data) : null);
 </script>
 
 {#if data.nurIngress}
 	<Anmeldeseite
-		titel="Anmelden"
-		text={data.imIngress
-			? 'Für dein Home-Assistant-Konto gibt es noch keinen Zugang zu Pleje. Bitte in den App-Einstellungen unter „Konten aus Home Assistant“ alle zulassen oder eine Einladung annehmen.'
-			: 'Öffne Pleje über die Seitenleiste von Home Assistant. Direkte Anmeldung mit Passwort oder SSO ist für diese Instanz ausgeschaltet.'}
+		titel={zu?.titel ?? 'Anmelden'}
+		text={zu?.text ?? 'Öffne Pleje über die Seitenleiste von Home Assistant. Direkte Anmeldung mit Passwort oder SSO ist für diese Instanz ausgeschaltet.'}
 	/>
 {:else}
-	<!-- In der Seitenleiste landet hier nur, wessen Konto dort (noch) keinen Zugang hat. -->
-	<Anmeldeseite
-		titel={data.imIngress ? 'Noch kein Zugang' : 'Anmelden'}
-		text={data.imIngress
-			? 'Dein Konto aus Home Assistant ist hier nicht freigeschaltet. Das geht in den App-Einstellungen unter „Konten aus Home Assistant“, oder du meldest dich mit einem Konto von Pleje an.'
-			: null}
-	>
+	<Anmeldeseite titel={zu?.titel ?? 'Anmelden'} text={zu?.text}>
 		{#if data.lokal}
 			<form
 				method="POST"

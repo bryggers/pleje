@@ -39,8 +39,22 @@ Segment, weil es sechs Rhythmen gibt. Bei Wochen kommt der Wochentag dazu, „eg
 rechnet ab dem letzten Mal. Den Wert aus Home Assistant sucht man wie
 in der Suche von iOS: tippen, Treffer mit heutigem Stand antippen.
 
-**In Home Assistant** (Ingress) fehlen Mitteilungen und Abmelden: Beides geht
-dort nicht oder gehört Home Assistant.
+**In Home Assistant** (Ingress) fehlen Mitteilungen und „Abmelden“: Beides geht
+dort nicht oder gehört Home Assistant. Nur wer sich in der Seitenleiste mit einem
+Konto von Pleje angemeldet hat, kann sich auch abmelden. Danach gilt wieder sein
+Konto aus Home Assistant.
+
+**Wer nicht hineinkommt,** liest, woran es liegt und wo man es ändert:
+
+- **Falsche Adresse** (`AdressHinweis.svelte`): Passt `ORIGIN` nicht zur Adresse im
+  Browser, lehnt Pleje jedes Formular ab. Das steht auf den Seiten vor der Anmeldung
+  und auf der Fehlerseite nach einem 403, mit der Zeile für die `.env` oder, bei der
+  App in Home Assistant, mit deren Einstellung. In der Seitenleiste steht es nie.
+- **„Noch kein Zugang“** in der Seitenleiste nennt die Einstellung der App, wie sie in
+  Home Assistant heißt (`lib/ha_app.ts`). Um eine Einladung zu bitten, hülfe nicht:
+  Ihr Link führt an die eigene Adresse von Pleje, und in der Seitenleiste bliebe es
+  dabei. Wurde die Person aus dem Haushalt entfernt, steht dort stattdessen, dass
+  jemand sie zurückholen kann.
 
 **Heute noch offen** (`OffenBlatt`): geht nach einem Tipp auf die Abendmitteilung auf.
 Je Aufgabe eine Zeile mit Kreis wie in Erinnerungen: Ein Tipp hakt ab, noch einer nimmt
