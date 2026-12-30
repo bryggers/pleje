@@ -10,7 +10,7 @@ import { ha_anlegen, ha_gefunden, ha_uebersicht, ha_zuruecknehmen } from '#lib/s
 import { aufgaben_mit_stand, erledigen } from '#lib/server/pflege';
 import { staende_nachziehen } from '#lib/server/staende';
 import { werte_filtern } from '#lib/server/werte';
-import { MELDUNG, faelligkeit, heute, wert_text } from '#lib/faellig';
+import { MELDUNG, faelligkeit, heute, plus, wert_text } from '#lib/faellig';
 import { geraet_neu, leeren } from './hilfe';
 import { HA, TOKEN, welt } from './falsche_welt';
 
@@ -41,7 +41,7 @@ const REGISTER = {
 	raeume: [{ area_id: 'wohnen', name: 'Wohnzimmer' }, { area_id: 'kueche', name: 'Küche' }]
 };
 const verbinden = async () => {
-	const morgen = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+	const morgen = plus(heute(), 1, 'tage');
 	const mehr = structuredClone(ZUSTAENDE);
 	const w = welt({ mehr, register: structuredClone(REGISTER), kalender: { 'calendar.abfuhr': [{ summary: 'Restmüll', start: { date: morgen } }] } });
 	await ha.verbinden({ url: HA, schluessel: TOKEN });

@@ -46,6 +46,8 @@ afterEach(() => {
 });
 const in_ha = (anmeldung: 'eingeladen' | 'alle') => ingress_konfig_setzen({ aktiv: true, vertraut: [SUPERVISOR], anmeldung });
 
+const quelle = (datei: string) => readFileSync(`src/${datei}`, 'utf8');
+
 describe('Falsche Adresse', () => {
 	const vorlage = readFileSync('src/app.html', 'utf8');
 	/** Was die Seite dem Browser über die Adresse sagt. */
@@ -59,7 +61,6 @@ describe('Falsche Adresse', () => {
 		expect(await auf_der_seite()).toEqual(['http://pleje.test', '']);
 	});
 	it('steht vor der Anmeldung auf jeder Seite und dort, wo ein abgelehntes Formular landet', () => {
-		const quelle = (datei: string) => readFileSync(`src/${datei}`, 'utf8');
 		expect(quelle('lib/components/Anmeldeseite.svelte')).toContain('<AdressHinweis />');
 		for (const seite of ['einrichten', 'anmelden', 'einladung/[token]', 'passwort/[token]']) expect(quelle(`routes/${seite}/+page.svelte`), seite).toContain('<Anmeldeseite');
 		expect(quelle('routes/+error.svelte')).toContain('{#if abgelehnt}<AdressHinweis />{/if}');
@@ -88,12 +89,14 @@ describe('Falsche Adresse', () => {
 		expect(await auf_der_seite()).toEqual(['http://pleje.test', 'eingestellt']);
 	});
 	it('und schickt dorthin, wo man sie einträgt', () => {
-		expect(adresse_eintragen('http://192.168.1.20:3100', 'https://pleje.example.net')).toBe(
-			'Pleje ist auf https://pleje.example.net eingestellt, du hast http://192.168.1.20:3100 geöffnet. Unter dieser Adresse klappt das Anmelden nicht. Trag http://192.168.1.20:3100 in Home Assistant in den Einstellungen der App Pleje unter „Öffentliche Adresse (ORIGIN, optional)“ ein und starte die App neu.'
+		expect(adresse_eintragen('https://neu.example.net', 'https://pleje.example.net')).toBe(
+			'Pleje ist auf https://pleje.example.net eingestellt, du hast https://neu.example.net geöffnet. Unter dieser Adresse klappt das Anmelden nicht. Trag https://neu.example.net in Home Assistant in den Einstellungen der App Pleje unter „Öffentliche Adresse (ORIGIN, optional)“ ein und starte die App neu.'
 		);
 		expect(adresse_eintragen('http://192.168.1.20:3100', null)).toBe(
 			'Unter http://192.168.1.20:3100 klappt das Anmelden noch nicht. Trag diese Adresse in Home Assistant in den Einstellungen der App Pleje unter „Öffentliche Adresse (ORIGIN, optional)“ ein und starte die App neu. Das Feld erscheint dort erst mit „Nicht verwendete optionale Konfigurationsoptionen einblenden“.'
 		);
+		// Auf HTTPS eingestellt und ohne geöffnet: Wer dann umstellt, macht ohne HTTPS weiter.
+		expect(quelle('lib/components/AdressHinweis.svelte')).toMatch(/falsch\.ha_app !== 'leer' && dort_oeffnen\(falsch\.erwartet, falsch\.hier\)[^]*Öffne stattdessen <a href=\{falsch\.erwartet\}>/);
 	});
 });
 

@@ -43,6 +43,12 @@ export function adresse_glatt(roh: string): string | null {
 	return u && !seitenleiste(u) ? u.origin : null;
 }
 
+/** Findet ein Browser diese Adresse? Namen aus dem Docker-Netz wie `vink` oder `58ade7f9-pleje` kennt er nicht, und im Heimnetz hieße vielleicht etwas anderes so. */
+export function im_browser_erreichbar(adresse: string): boolean {
+	const name = new URL(adresse).hostname;
+	return name === 'localhost' || /[.:]/.test(name);
+}
+
 /**
  * Ein Link, wie ihn eine andere App nennt: Er landet später in einem
  * `href`, deshalb nur http und https. Mit Pfad, denn in Home Assistant

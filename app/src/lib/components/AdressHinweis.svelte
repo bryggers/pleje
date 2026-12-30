@@ -10,6 +10,7 @@
 	 * Anmeldung und auf der Fehlerseite, auf der ein abgelehntes Formular
 	 * landet. Ohne Abweichung nichts.
 	 */
+	import { dort_oeffnen } from '#lib/adresse';
 	import { adresse_eintragen } from '#lib/ha_app';
 
 	let falsch = $state<{ erwartet: string; hier: string; ha_app?: string } | null>(null);
@@ -23,7 +24,10 @@
 
 {#if falsch}
 	<p class="warnung" role="alert">
-		{#if falsch.ha_app}
+		{#if falsch.ha_app !== 'leer' && dort_oeffnen(falsch.erwartet, falsch.hier)}
+			Pleje ist auf {falsch.erwartet} eingestellt, du hast {falsch.hier} geöffnet. Unter dieser Adresse
+			klappt das Anmelden nicht. Öffne stattdessen <a href={falsch.erwartet}>{falsch.erwartet}</a>.
+		{:else if falsch.ha_app}
 			{adresse_eintragen(falsch.hier, falsch.ha_app === 'leer' ? null : falsch.erwartet)}
 		{:else}
 			Pleje ist auf {falsch.erwartet} eingestellt, du hast {falsch.hier} geöffnet. Unter dieser Adresse

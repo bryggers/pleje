@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adresse_glatt, ha_deuten, host_glatt, link_glatt, styr_deuten } from '../src/lib/zugang';
+import { adresse_glatt, ha_deuten, host_glatt, im_browser_erreichbar, link_glatt, styr_deuten } from '../src/lib/zugang';
 
 describe('Adresse', () => {
 	it('ergänzt https und lässt den Pfad weg', () => {
@@ -18,6 +18,10 @@ describe('Adresse', () => {
 	it('nimmt für Home Assistant selbst auch einen Link aus der Seitenleiste', () => {
 		for (const pfad of ['', '/app/abc_styr', '/caed59fb_styr', '/api/hassio_ingress/sitzung/heute']) expect(host_glatt('https://ha.example.net' + pfad), pfad).toBe('https://ha.example.net');
 		expect(host_glatt('https://a:b@ha.example.net')).toBeNull();
+	});
+	it('führt nicht auf Namen, die nur das Docker-Netz kennt', () => {
+		for (const x of ['http://styr:3000', 'http://58ade7f9-pleje:3000', 'http://homeassistant:8123']) expect(im_browser_erreichbar(x), x).toBe(false);
+		for (const x of ['https://styr.example.net', 'http://192.168.1.20:3000', 'http://localhost:3000', 'http://[fd00::1]:3000', 'http://nas.local:3000']) expect(im_browser_erreichbar(x), x).toBe(true);
 	});
 	it('nimmt nur http ohne Zugangsdaten', () => {
 		for (const t of ['', 'zwei worte', 'ftp://styr', 'javascript://x', 'https://a:b@styr.example.net']) expect(adresse_glatt(t)).toBeNull();

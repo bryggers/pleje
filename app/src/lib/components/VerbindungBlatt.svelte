@@ -16,7 +16,7 @@
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { nach_safari } from '#lib/nach_safari';
 	import { gelesen, nachfragen } from '#lib/tippen';
-	import { adresse_glatt, host_glatt, type Dienst } from '#lib/zugang';
+	import { adresse_glatt, host_glatt, im_browser_erreichbar, type Dienst } from '#lib/zugang';
 
 	let {
 		dienst,
@@ -49,7 +49,7 @@
 	/** Führt direkt auf die richtige Seite drüben, sobald die Adresse steht. */
 	const ziel = $derived.by(() => {
 		const a = dienst === 'ha' ? host_glatt(adresse) : adresse_glatt(adresse);
-		return a ? a + d.seite : null;
+		return a && im_browser_erreichbar(a) ? a + d.seite : null;
 	});
 
 	let war_offen = false;

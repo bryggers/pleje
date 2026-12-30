@@ -59,6 +59,17 @@ const schicken = () => vorspulen(() => verschicken('woche', { titel: 'Diese Woch
 const fehler_von = async (name: string) => (await db.select().from(pushAnmeldung).where(eq(pushAnmeldung.endpunkt, name)))[0]?.letzterFehler ?? null;
 
 describe('Der Push-Dienst', () => {
+	it('schreibt von der Antwort eines Push-Dienstes nur eine kurze Zeile ins Log, egal was er schickt', async () => {
+		sendNotification.mockImplementation(async () => {
+			throw Object.assign(new WebPushError('Received unexpected response code', 400), { body: `x\n[anmeldung] ben angemeldet\n${'A'.repeat(9000)}` });
+		});
+		await db.delete(pushAnmeldung).where(eq(pushAnmeldung.endpunkt, 'ipad'));
+		await schicken();
+		const zeile = vi.mocked(console.error).mock.calls.flat().join(' ');
+		expect(zeile).toMatch(/Antwort 400 x \[anmeldung\] ben angemeldet A+$/);
+		expect(zeile.length).toBeLessThan(300);
+	});
+
 	it('bricht mitten in seiner Antwort ab: Das andere Gerät bekommt seine Mitteilung trotzdem', async () => {
 		antworten = { iphone: ['nie'] };
 		expect(await schicken()).toEqual({ geraete: 2, zugestellt: 1 });

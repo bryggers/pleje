@@ -5,7 +5,7 @@ import { db } from '#lib/server/db';
 import { benutzer, sitzung } from '#lib/server/db/schema';
 import { konfig_bilden, konfig_setzen } from '#lib/server/anmeldung_konfig';
 import { schluessel_anlegen, schluessel_widerrufen } from '#lib/server/api_schluessel';
-import { ansprueche_lesen, sitzung_anlegen, sitzung_beenden, sitzung_pruefen, weiter_lesen } from '#lib/server/auth';
+import { ansprueche_lesen, SITZUNGSDAUER_MS, sitzung_anlegen, sitzung_beenden, sitzung_pruefen, weiter_lesen } from '#lib/server/auth';
 import { einladung_anlegen } from '#lib/server/einladung';
 import { antwort_fuer_ingress, ingress_konfig_setzen, ingress_pfad_pruefen } from '#lib/server/ingress';
 import { erstes_konto_anlegen, konto_mit_einladung, oidc_zulassen, KontoFehler } from '#lib/server/konten';
@@ -163,6 +163,17 @@ describe('Lokale Konten', () => {
 		await sitzung_beenden(id);
 		expect(await db.select().from(sitzung)).toEqual([]);
 	});
+	it('die 90 Tage zählen ab dem letzten Öffnen', async () => {
+		const a = await erstes_konto_anlegen(ANNA);
+		const { id } = await sitzung_anlegen(a.id);
+		expect((await sitzung_pruefen(id))?.verlaengert_bis).toBeUndefined();
+		await db.update(sitzung).set({ laeuftAbAm: new Date(Date.now() + SITZUNGSDAUER_MS - 2 * 86_400_000) });
+		// Lässt sich das gerade nicht eintragen, gilt die Anmeldung trotzdem.
+		vi.spyOn(db, 'update').mockImplementationOnce(() => ({ set: () => ({ where: () => Promise.reject(new Error('No space left on device')) }) }) as never);
+		expect(await sitzung_pruefen(id)).toEqual({ benutzer: expect.objectContaining({ id: a.id }) });
+		expect((await sitzung_pruefen(id))?.verlaengert_bis?.getTime()).toBeGreaterThan(Date.now() + SITZUNGSDAUER_MS - 60_000);
+	});
+
 	it('ein leeres Pleje schickt zum Einrichten nur über die Anmeldung, nie an der Sperre vorbei', async () => {
 		expect((await rufen('GET', '/geraete')).kopf.get('location')).toBe('/anmelden?weiter=%2Fgeraete');
 		expect(['//boese.test', '/\\boese.test', '/\t/boese.test', '/\n/boese.test', 'https://boese.test', '/geraete/7'].map((w) => weiter_lesen(w))).toEqual(['/', '/', '/', '/', '/', '/geraete/7']);

@@ -2,6 +2,7 @@
  * Der Kontakt für den Push-Dienst (lib/server/push.ts). `web-push` prüft hier wirklich, nur verschickt wird nichts:
  * Mit einem Kontakt, den es nicht nimmt, scheiterte jede Mitteilung.
  */
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const { schluessel, umgebung, setVapidDetails, sendNotification } = vi.hoisted(() => {
@@ -86,12 +87,12 @@ it.each(['Anna', 'pleje.example.net', 'http://pleje.example.net', 'https://local
 	}
 );
 
-it('die Vorgabe ist die eigene Adresse, wenn sie mit https beginnt, wie in start.sh', async () => {
-	vi.stubEnv('ORIGIN', 'https://pleje.example.net/');
-	expect((await mit('Anna')).kontakt).toBe('https://pleje.example.net');
-	vi.resetModules();
-	vi.stubEnv('ORIGIN', 'http://192.168.1.20:3100');
+it('die eigene Adresse geht nie an den Push-Dienst: Apple lehnt Namen ab, die es nur zu Hause gibt', async () => {
+	vi.stubEnv('ORIGIN', 'https://nas.local:3100');
 	expect((await mit('Anna')).kontakt).toBe(PROJEKT);
+	const start = readFileSync(new URL('../start.sh', import.meta.url), 'utf8');
+	expect(start).toContain(`export VAPID_SUBJECT=${PROJEKT}\n`);
+	expect(start).not.toMatch(/VAPID_SUBJECT=\S*ORIGIN/);
 });
 
 it('mit unbrauchbaren Schlüsseln gibt es keine Mitteilungen, aber auch keinen Fehler bei jedem Versuch', async () => {

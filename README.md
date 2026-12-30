@@ -74,16 +74,16 @@ Wie die Apps zusammenarbeiten, steht bei [Bryggers](https://github.com/bryggers)
 
 **In Home Assistant OS** läuft Pleje als App mit eigener Datenbank und ist sofort mit Home Assistant verbunden. Wie das geht, steht in [pleje-homeassistant](https://github.com/bryggers/pleje-homeassistant).
 
-**Mit Docker**, auf amd64 und arm64:
+**Mit Docker** ab 24 und Compose ab 2.20, auf amd64 und arm64:
 
 ```sh
+mkdir -p pleje/sicherungen && cd pleje
 curl -LO https://raw.githubusercontent.com/bryggers/pleje/main/docker/docker-compose.yml
+echo 'ORIGIN=http://192.168.1.20:3100' >> .env   # Adresse dieses Rechners
 docker compose up -d
 ```
 
-Danach http://localhost:3100 öffnen und das erste Konto anlegen.
-
-Öffnest du Pleje von einem anderen Gerät aus, schreib vorher die Adresse des Servers in eine `.env` neben der Compose-Datei, etwa `ORIGIN=http://192.168.1.20:3100`. Sonst klappt das Anmelden nicht.
+Danach diese Adresse öffnen und das erste Konto anlegen. Stimmt `ORIGIN` nicht mit ihr überein, klappt das Anmelden nicht. Auf demselben Rechner ist es `http://localhost:3100`.
 
 Die App auf dem Home-Bildschirm und die Mitteilungen brauchen [HTTPS](docs/installation.md#https).
 

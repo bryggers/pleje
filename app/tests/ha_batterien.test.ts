@@ -540,7 +540,7 @@ describe('Auf der Seite', () => {
 		const w = await verbinden([NOTES, sensor('tuer', '40'), sensor('melder', 'on', null)], [['tuer', 'Haustür'], ['melder', 'Melder']]);
 		await ha_option_setzen('batterien_alle', 'an');
 		await ha_option_setzen('batterien_melden', 'an');
-		const am = new Date().toISOString().slice(0, 10);
+		const am = heute();
 		expect(await batterie_gewechselt({ id: 'melder', am, benutzer_id: null })).toMatchObject({ name: 'Melder', hinweise: [] });
 		expect(w.rufe.filter((r) => r.url.includes('battery_notes'))).toEqual([]);
 		// Meldet noch „leer“ von vorhin: Gewechselt gilt.

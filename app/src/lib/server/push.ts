@@ -11,10 +11,10 @@ import { VAPID_PRIVATE_KEY, VAPID_SUBJECT } from '$app/env/private';
 import { VAPID_PUBLIC_KEY } from '$app/env/public';
 import { db } from './db';
 import { pushAnmeldung, type PushAnmeldung } from './db/schema';
-import { direkte_origin_lesen } from './ingress';
 import { grund } from './log';
 import { fertig, gemeldet, geraet_weg, type Fertig } from './zuletzt';
 
+const PROJEKT = 'https://github.com/bryggers/pleje';
 /** Als Kontakt gilt eine E-Mail-Adresse mit `mailto:` oder eine Adresse mit https (RFC 8292). Eine auf localhost lehnt Apple ab. */
 const taugt = (k: string) => /^mailto:[^\s<>@]+@[^\s<>@]+\.[^\s<>@.]+$/i.test(k) || (/^https:\/\/\S+$/i.test(k) && URL.canParse(k) && new URL(k).hostname !== 'localhost');
 
@@ -25,10 +25,8 @@ const taugt = (k: string) => /^mailto:[^\s<>@]+@[^\s<>@]+\.[^\s<>@.]+$/i.test(k)
 function kontakt(angabe: string): string {
 	const k = /^[^\s:<>@]+@[^\s:<>@]+$/.test(angabe) ? `mailto:${angabe}` : angabe;
 	if (taugt(k)) return k;
-	const eigene = direkte_origin_lesen();
-	const vorgabe = eigene && taugt(eigene) ? eigene : 'https://github.com/bryggers/pleje';
-	console.warn(`Pleje: VAPID_SUBJECT taugt nicht als Kontakt für den Push-Dienst, es gilt ${vorgabe}. Gebraucht wird eine E-Mail-Adresse oder eine Adresse mit https.`);
-	return vorgabe;
+	console.warn(`Pleje: VAPID_SUBJECT taugt nicht als Kontakt für den Push-Dienst, es gilt ${PROJEKT}. Gebraucht wird eine E-Mail-Adresse oder eine Adresse mit https.`);
+	return PROJEKT;
 }
 
 let eingerichtet: boolean | undefined;
@@ -102,7 +100,8 @@ async function an_geraet(g: PushAnmeldung, m: Fertig, gilt_stunden: number): Pro
 			geraet_weg(g.endpunkt);
 			console.warn(`Pleje: Push-Anmeldung ${g.geraetename ?? g.id} ist abgelaufen, entfernt.`);
 		} else {
-			const text = fehler instanceof Error ? fehler.message : String(fehler);
+			// `web-push` sagt nur „unexpected response code“. Woran es lag, steht in der Antwort, bei Apple etwa BadJwtToken.
+			const text = fehler instanceof WebPushError ? `Antwort ${code} ${String(fehler.body ?? '').replace(/[\p{C}\s]+/gu, ' ').slice(0, 200)}`.trim() : fehler instanceof Error ? fehler.message : String(fehler);
 			console.error(`Pleje: Push an ${g.geraetename ?? g.id} fehlgeschlagen:`, text);
 			await db
 				.update(pushAnmeldung)

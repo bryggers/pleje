@@ -37,14 +37,11 @@ if [ -z "${VAPID_PUBLIC_KEY:-}" ] || [ -z "${VAPID_PRIVATE_KEY:-}" ]; then
 	fi
 fi
 
-# Web Push braucht eine Kontaktadresse. Ohne eigene nimmt Pleje die
-# eigene Adresse, wenn sie https ist, sonst die Projektseite.
+# Der Push-Dienst verlangt eine Kontaktadresse. Ohne eigene nennt Pleje die
+# Projektseite. Mit ORIGIN nähme Apple keine Mitteilung an, wenn es den Namen
+# nur zu Hause gibt (haus.lan, nas.local), und es verriete, wo Pleje läuft.
 if [ -n "${VAPID_PUBLIC_KEY:-}" ] && [ -z "${VAPID_SUBJECT:-}" ]; then
-	case "${ORIGIN:-}" in
-		https://*) VAPID_SUBJECT=$ORIGIN ;;
-		*) VAPID_SUBJECT=https://github.com/bryggers/pleje ;;
-	esac
-	export VAPID_SUBJECT
+	export VAPID_SUBJECT=https://github.com/bryggers/pleje
 fi
 
 echo "Pleje: Migrationen einspielen …"

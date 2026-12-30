@@ -165,7 +165,7 @@ export const variables = defineEnvVars({
 	VAPID_PRIVATE_KEY: { description: 'Privater VAPID-Schlüssel. Leer = keine Mitteilungen.', schema: freiwillig },
 	VAPID_SUBJECT: {
 		description:
-			'Kontakt für den Push-Dienst: eine E-Mail-Adresse, z. B. mailto:admin@example.net, oder eine Adresse mit https. Taugt er nicht, gilt ORIGIN, wenn es mit https beginnt, sonst die Projektseite.',
+			'Kontakt für den Push-Dienst: eine E-Mail-Adresse, z. B. mailto:admin@example.net, oder eine Adresse mit https. Fehlt er oder taugt er nicht, nimmt das Abbild die Projektseite. Ohne Docker gibt es ohne ihn keine Mitteilungen.',
 		schema: freiwillig
 	},
 
