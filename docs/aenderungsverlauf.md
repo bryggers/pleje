@@ -2,7 +2,7 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
-- 2026-12-30: **Nach einem Neustart von Home Assistant stimmt dort gleich wieder alles.** Noch in keiner Fassung.
+- 2026-12-30: **0.5.2 · Nach einem Neustart von Home Assistant stimmt dort gleich wieder alles.** Als Fassung und als Abbild.
   - Leere Batterien standen in Home Assistant danach bis zu eine halbe Stunde auf „unbekannt“, und manche Aufgabe mit
     einem Zähler von dort fehlte so lange. Die Integration fragt gleich beim Start, da kennt Pleje die Werte noch nicht.
     Jetzt sieht Pleje alle halbe Minute nach und sagt Bescheid, sobald es wieder geht. An der Integration ändert sich
