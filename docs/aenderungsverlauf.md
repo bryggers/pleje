@@ -2,6 +2,11 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-30: **Nach einem Neustart von Home Assistant stimmt dort gleich wieder alles.** Noch in keiner Fassung.
+  - Leere Batterien standen in Home Assistant danach bis zu eine halbe Stunde auf „unbekannt“, und manche Aufgabe mit
+    einem Zähler von dort fehlte so lange. Die Integration fragt gleich beim Start, da kennt Pleje die Werte noch nicht.
+    Jetzt sieht Pleje alle halbe Minute nach und sagt Bescheid, sobald es wieder geht. An der Integration ändert sich
+    nichts.
 - 2026-12-30: **0.5.1 · Sichern, umziehen und wieder hineinkommen.** Als Fassung und als Abbild.
   - Wer die Compose-Datei neu lädt, bekommt eine bessere Sicherung:
     - Sie gehört, wem der Ordner `sicherungen` gehört. Bisher gehörte sie root und ließ sich ohne `sudo` nicht kopieren.

@@ -9,6 +9,7 @@
  */
 import { HA_APP_SLUG, HA_TOKEN, HA_URL } from '$app/env/private';
 import { gemerkt, json_holen } from './abruf';
+import { geaendert } from './ereignisse';
 import { kopf, verbindung } from './zugang';
 import { aufzaehlen } from '#lib/aufzaehlen';
 import { ha_deuten } from '#lib/zugang';
@@ -37,15 +38,52 @@ export type HaZustand = {
 class StartetGerade extends Error {}
 export const ha_schweigt = (e: unknown) => (e instanceof StartetGerade ? 'Home Assistant startet gerade.' : 'Home Assistant antwortet gerade nicht.');
 
+const MINUTE = 60_000;
+/** Seit wann Home Assistant nicht antwortet, `null`, solange es geht. */
+let weg_seit: number | null = null;
+let nachsehen: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Startet Home Assistant neu, fragt seine Integration sofort nach, und Pleje
+ * kennt von dort noch nichts: Batterien stehen auf „unbekannt“, und Aufgaben
+ * mit einem Zähler von dort können fehlen. Von selbst fragt sie erst nach einer
+ * halben Stunde wieder. Also sieht Pleje nach und sagt Bescheid, sobald es geht.
+ */
+function ha_antwortet(ja: boolean) {
+	if (!ja) {
+		weg_seit ??= Date.now();
+		// Meist startet es nur neu. Nach zehn Minuten genügt, dass Pleje ohnehin alle fünf liest.
+		if (nachsehen || Date.now() - weg_seit > 10 * MINUTE) return;
+		nachsehen = setTimeout(() => {
+			nachsehen = undefined;
+			void ha_zustaende().catch(() => undefined);
+		}, MINUTE / 2);
+		nachsehen.unref();
+	} else if (weg_seit !== null) {
+		clearTimeout(nachsehen);
+		nachsehen = undefined;
+		weg_seit = null;
+		geaendert('pflege', 'batterien');
+		// Gleich nach dem Start schweigen manche Geräte noch einen Moment.
+		setTimeout(() => geaendert('pflege', 'batterien'), 2 * MINUTE).unref();
+	}
+}
+
 /** Alle Zustände, nach Entity-ID. */
 export function ha_zustaende(): Promise<Map<string, HaZustand>> {
 	return gemerkt('ha:states', async () => {
 		const z = await ha.noetig();
-		// Beim Hochfahren antwortet Home Assistant schon, aber die Hälfte der Entities fehlt noch. Dann lieber wie „nicht erreichbar“.
-		const { state } = await json_holen<{ state?: string }>(`${z.url}/api/config`, { headers: kopf(z) });
-		if (state !== undefined && state !== 'RUNNING') throw new StartetGerade('Home Assistant startet gerade.');
-		const liste = await json_holen<HaZustand[]>(`${z.url}/api/states`, { headers: kopf(z) });
-		return new Map(liste.map((z) => [z.entity_id, z]));
+		try {
+			// Beim Hochfahren antwortet Home Assistant schon, aber die Hälfte der Entities fehlt noch. Dann lieber wie „nicht erreichbar“.
+			const { state } = await json_holen<{ state?: string }>(`${z.url}/api/config`, { headers: kopf(z) });
+			if (state !== undefined && state !== 'RUNNING') throw new StartetGerade('Home Assistant startet gerade.');
+			const liste = await json_holen<HaZustand[]>(`${z.url}/api/states`, { headers: kopf(z) });
+			ha_antwortet(true);
+			return new Map(liste.map((z) => [z.entity_id, z]));
+		} catch (e) {
+			ha_antwortet(false);
+			throw e;
+		}
 	});
 }
 

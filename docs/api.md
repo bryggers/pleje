@@ -121,8 +121,8 @@ Eine Aufgabe:
 
 | Ereignis | Nutzlast | Wann |
 |---|---|---|
-| `pflege` | `{}` | Aufgaben, Geräte oder Erledigtes haben sich geändert |
-| `batterien` | `{}` | Wechsel eingetragen oder zurückgenommen |
+| `pflege` | `{}` | Aufgaben, Geräte oder Erledigtes haben sich geändert, oder Home Assistant antwortet wieder |
+| `batterien` | `{}` | Wechsel eingetragen oder zurückgenommen, oder Home Assistant antwortet wieder |
 | `material` | `{}` | Bestand oder Bestellung geändert |
 | `verbund` | `{}` | eine Verbindung zu Home Assistant, Styr oder Vink ist dazugekommen, weg oder geändert |
 | `aufgabe_faellig` | `{aufgabe_id, titel, geraet, raum, stand, wichtig, faellig_am, text}` | eine Aufgabe wird `woche` oder `ueberfaellig` |

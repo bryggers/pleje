@@ -6,7 +6,7 @@ import { aufgabe, erledigt, material, zugang } from '#lib/server/db/schema';
 import { vergessen } from '#lib/server/abruf';
 import { aufgabe_sichern_aktion, geraet_entfernen_aktion } from '#lib/server/bearbeiten';
 import { zuhoeren, type Ereignis } from '#lib/server/ereignisse';
-import { aufgaben_mit_stand, erledigen } from '#lib/server/pflege';
+import { aufgaben_mit_stand, batterien_mit_stand, erledigen } from '#lib/server/pflege';
 import { staende_nachziehen } from '#lib/server/staende';
 import { faellige_melden, vergessen_alles } from '#lib/server/waechter';
 import { heute, plus } from '#lib/faellig';
@@ -242,6 +242,64 @@ describe('Ereignis „wird fällig“', () => {
 		}
 		weg();
 		expect(gehoert).toEqual([]);
+	});
+});
+
+describe('Home Assistant startet neu, und seine Integration fragt sofort nach', () => {
+	const MINUTE = 60_000;
+	const echte_uhr = setTimeout;
+	let gehoert: string[], still: () => void;
+	beforeEach(async () => {
+		// Was ein Test davor offen ließ, zählt hier nicht.
+		await batterien_mit_stand();
+		vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+		gehoert = [];
+		still = zuhoeren((e) => gehoert.push(e.art));
+	});
+	afterEach(() => still());
+	/** Wie die Integration: liest beides, Batterien und Aufgaben. */
+	const fragen = async () => (vergessen('ha:'), await aufgaben_mit_stand(), (await batterien_mit_stand()).ok);
+	/** Die Datenbank rechnet in echter Zeit, also nach jeder halben Minute kurz warten. */
+	const warten = async (minuten: number) => {
+		for (let i = 0; i < minuten * 2; i++) {
+			await vi.advanceTimersByTimeAsync(MINUTE / 2);
+			await new Promise((r) => echte_uhr(r, 10));
+		}
+	};
+
+	it('sie hört, sobald Pleje es wieder lesen kann, und kurz darauf noch einmal', async () => {
+		w.ha.state = 'STARTING';
+		expect(await fragen()).toBe(false);
+		await warten(2);
+		expect(gehoert).toEqual([]);
+		w.ha.state = 'RUNNING';
+		await warten(0.5);
+		expect(gehoert).toEqual(['pflege', 'batterien']);
+		expect(await fragen()).toBe(true);
+		await warten(2);
+		expect(gehoert).toEqual(['pflege', 'batterien', 'pflege', 'batterien']);
+		for (let i = 0; i < 6; i++) {
+			await warten(5);
+			await fragen();
+		}
+		expect(gehoert).toHaveLength(4);
+	});
+	it('ist es lange weg, fragt Pleje nicht alle halbe Minute, und sagt trotzdem Bescheid', async () => {
+		w.aus.add(HA);
+		expect(await fragen()).toBe(false);
+		await warten(11);
+		expect(vi.getTimerCount()).toBe(0);
+		w.aus.clear();
+		await warten(20);
+		expect(gehoert).toEqual([]);
+		expect(await fragen()).toBe(true);
+		expect(gehoert).toEqual(['pflege', 'batterien']);
+	});
+	it('war es nie weg oder ist es gar nicht verbunden, bleibt es still', async () => {
+		expect(await fragen()).toBe(true);
+		await db.delete(zugang);
+		expect(await fragen()).toBe(false);
+		expect({ gehoert, uhren: vi.getTimerCount() }).toEqual({ gehoert: [], uhren: 0 });
 	});
 });
 
