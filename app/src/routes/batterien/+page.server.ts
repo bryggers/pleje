@@ -1,12 +1,13 @@
 import type { Actions, PageServerLoad } from './$types';
 import { batterie_gewechselt, batterien_mit_stand, batteriewechsel_loeschen } from '#lib/server/pflege';
 import { datum_feld, falsch, text_feld, zahl_feld } from '#lib/server/formular';
+import { ha } from '#lib/server/ha';
 import { batterie_ausblenden } from '#lib/server/quelle';
 import { auf_die_liste, styr, zellvorrat } from '#lib/server/styr';
 
 export const load: PageServerLoad = async ({ depends }) => {
 	depends('app:pflege');
-	return await batterien_mit_stand();
+	return { ...(await batterien_mit_stand()), verbunden: await ha.bereit() };
 };
 
 export const actions: Actions = {

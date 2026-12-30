@@ -196,8 +196,8 @@ export const actions: Actions = {
 		return { name: (await person_entfernen(await kennung(e), von)).anzeigename };
 	}),
 	person_zurueck: als_aktion(async (e) => {
-		ich(e);
-		return { name: (await person_zurueckholen(await kennung(e))).anzeigename };
+		const von = ich(e).id;
+		return { name: (await person_zurueckholen(await kennung(e), von)).anzeigename };
 	}),
 	/** Link zum neuen Passwort für ein lokales Konto: einmal, 24 Stunden. */
 	person_passwort: als_aktion(async (e) => {
@@ -208,7 +208,8 @@ export const actions: Actions = {
 	}),
 	passwort: als_aktion(async (e) => {
 		const form = await e.request.formData();
-		const beendet = await passwort_aendern(ich(e), String(form.get('alt') ?? ''), String(form.get('neu') ?? ''), e.cookies.get(SITZUNGS_COOKIE));
+		const feld = (name: string) => String(form.get(name) ?? '');
+		const beendet = await passwort_aendern(ich(e), feld('alt'), feld('neu'), e.cookies.get(SITZUNGS_COOKIE), feld('endpunkt'));
 		return { beendet };
 	})
 };

@@ -80,6 +80,7 @@ Wie die Apps zusammenarbeiten, steht bei [Bryggers](https://github.com/bryggers)
 mkdir -p pleje/sicherungen && cd pleje
 curl -LO https://raw.githubusercontent.com/bryggers/pleje/main/docker/docker-compose.yml
 echo 'ORIGIN=http://192.168.1.20:3100' >> .env   # Adresse dieses Rechners
+chmod 600 .env
 docker compose up -d
 ```
 

@@ -6,7 +6,7 @@
  * `POST /api/v1/verbund` schicken.
  */
 import { EIGENE_ADRESSE } from '$app/env/private';
-import { gemerkt } from './abruf';
+import { gut_gemerkt } from './abruf';
 import { aeltere_loeschen, schluessel_anlegen, schluessel_da, schluessel_fuer_loeschen, schluessel_verwerfen, verbund_schluessel_aufraeumen, verbund_sperren, type Treffer, type Tx } from './api_schluessel';
 import { db } from './db';
 import { einstellung_setzen } from './einstellung';
@@ -123,8 +123,9 @@ async function absagen(app: Partner, z: Zugang): Promise<boolean> {
 		console.warn(`Pleje: ${dienst.name} weiß nichts vom Trennen:`, grund_von(e))
 	);
 	const d = r && (await kurz_lesen(r).catch(() => null));
-	// Auch ein Proxy oder eine Anmeldeseite davor antwortet. Ein Nein mit einem Satz sagt die App selbst: Dort ist schon getrennt, oder der Schlüssel durfte nur lesen oder melden, und sie kannte Pleje nie.
-	const weiss_es = Boolean((r?.ok && d?.getrennt === true) || ((r?.status === 401 || r?.status === 403) && typeof d?.fehler === 'string'));
+	// Auch ein Proxy oder eine Anmeldeseite davor antwortet. Ein Nein mit einem Satz sagt die App selbst: Dort ist schon getrennt, oder der Schlüssel durfte nur lesen oder melden. Dann kennt sie Pleje nur, wenn es dort jemand von Hand eingetragen hat.
+	const nein = typeof d?.fehler === 'string' && r?.status;
+	const weiss_es = Boolean(r?.ok && d?.getrennt === true) || nein === 401 || (nein === 403 && ['aus', null].includes(await sicht_von(app, z)));
 	const da = await dienst.lesen();
 	if (da?.url !== z.url || (await dienst.pruefen(da)).stand === 'verbunden') return weiss_es;
 	await wegnehmen(app, async (tx) => (await dienst.lesen(tx))?.schluessel === da.schluessel);
@@ -365,8 +366,8 @@ async function loesen(app: VerbundApp, mit?: Treffer | null, nur?: Welche, insta
  * Wie die andere App diese Verbindung sieht; `null`, wenn sie es nicht sagt. Pleje kennt nur, was zuletzt vereinbart war: Trennt sie,
  * während Pleje aus ist, widerruft dort jemand den Schlüssel, oder erreicht sie Pleje nach einem Umzug nicht mehr, steht es nur dort.
  */
-async function sicht_von(app: Partner): Promise<string | null> {
-	const z = await DIENSTE[app].lesen();
+async function sicht_von(app: Partner, ueber?: Zugang): Promise<string | null> {
+	const z = ueber ?? (await DIENSTE[app].lesen());
 	if (!z) return null;
 	// Sie fragt dafür selbst bei Pleje nach, Styr bis zu sechs Sekunden, Vink bis zu sieben. Gerade nach einem Umzug dauert das, denn unter der alten Adresse antwortet niemand.
 	const r = await fetch(`${z.url}/api/v1/verbund`, { headers: kopf(z), redirect: 'manual', signal: AbortSignal.timeout(8000) }).catch(() => null);
@@ -384,8 +385,8 @@ async function sicht_von(app: Partner): Promise<string | null> {
 export async function stand_beidseitig(app: Partner) {
 	const s = await DIENSTE[app].stand();
 	if (s.stand !== 'verbunden' || !s.gegenseitig) return s;
-	const sicht = await gemerkt(`${app}:sicht`, () => sicht_von(app));
-	return { ...s, gegenseitig: sicht !== 'aus' && sicht !== 'fehler' };
+	const kennt_uns = (sicht: string | null) => sicht !== 'aus' && sicht !== 'fehler';
+	return { ...s, gegenseitig: kennt_uns(await gut_gemerkt(`${app}:sicht`, () => sicht_von(app), kennt_uns)) };
 }
 
 /**

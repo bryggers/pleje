@@ -29,6 +29,7 @@ import { db_schliessen } from '#lib/server/db';
 import { metriken_starten } from '#lib/server/metriken';
 import { push_bereit } from '#lib/server/push';
 import { staende_nachziehen } from '#lib/server/staende';
+import { zu_gross } from '#lib/server/zu_gross';
 import { verbund_nachholen } from '#lib/server/verbund';
 import { alarme_melden, vink_starten } from '#lib/server/vink';
 import { faellige_melden } from '#lib/server/waechter';
@@ -203,6 +204,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (event.request.headers.get('x-sveltekit-action')) return json({ fehler: 'Nicht angemeldet.' }, { status: 401 });
 		redirect(303, pfad_mit_basis(basis, `/anmelden?weiter=${encodeURIComponent(pfad + event.url.search)}`));
 	}
+	const nein = event.locals.benutzer ? null : await zu_gross(event);
+	if (nein) return fertigen(nein);
 
 	/*
 	 * Unter welcher Adresse Pleje sich kennt, für AdressHinweis.svelte. Leer, wo keine andere hülfe: in der Seitenleiste, und wenn man

@@ -100,6 +100,18 @@ describe('Falsche Adresse', () => {
 	});
 });
 
+describe('Ohne Anmeldung', () => {
+	it.each(['/anmelden', '/einrichten', '/passwort/abc', '/api/v1/anklopfen'])('nimmt %s nur kurze Anfragen an', async (weg) => {
+		const status = async (laenge: number) => (await rufen('POST', weg, { body: { name: 'x'.repeat(laenge) } })).status;
+		expect(await status(200)).not.toBe(413);
+		expect(await status(200_000)).toBe(413);
+	});
+	it('wer aus Home Assistant kommt, ist angemeldet und darf mehr schicken', async () => {
+		in_ha('alle');
+		expect((await rufen('POST', '/geraete', { ip: SUPERVISOR, kopf: kopf('anna'), body: { name: 'x'.repeat(200_000) } })).status).toBe(200);
+	});
+});
+
 describe('Ein abgelehntes Formular', () => {
 	const antwort = (kopf: Record<string, string> = {}, pfad = '/faellig', basis = '') =>
 		formular_ablehnen(new Request(`http://nas.local:3100${pfad}`, { method: 'POST', headers: { origin: 'http://nas.local:3100', ...kopf } }), pfad, basis);

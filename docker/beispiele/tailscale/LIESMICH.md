@@ -1,164 +1,110 @@
-# Pleje im Tailnet
+# Pleje mit eigenem Namen im Tailnet
 
-Pleje mit HTTPS, ohne Reverse-Proxy und ohne offenen Port: Ein
-Tailscale-Container meldet sich als eigener Knoten im Tailnet an, holt
-das Zertifikat und reicht die Anfragen an Pleje weiter. Pleje hängt an
-seinem Netz-Namensraum (`network_mode: service:pleje-ts`). Erreichbar ist
-es dann für alle Geräte im Tailnet unter
-`https://<TS_HOSTNAME>.<tailnet>.ts.net`, auch als App auf dem
-Home-Bildschirm mit Mitteilungen.
+Neben Pleje läuft ein kleiner Container mit Tailscale. Er meldet sich als eigenes
+Gerät an, holt das Zertifikat und reicht jede Anfrage an Pleje weiter. Danach
+öffnest du `https://pleje.<dein Tailnet>.ts.net`, von jedem Gerät in deinem
+Tailnet, ohne Proxy und ohne offenen Port. Auch die App auf dem Home-Bildschirm und
+die Mitteilungen gehen so.
 
-| Container | Was |
-|---|---|
-| `pleje-ts` | Tailscale-Sidecar mit `tailscale serve` auf Port 443 |
-| `pleje` | Die Anwendung, Port 3000 im Namensraum des Sidecars |
-| `pleje-db` | PostgreSQL 18, kein Port nach außen |
+Stört dich ein Port in der Adresse nicht, ist [Tailscale auf dem Rechner
+selbst](https://github.com/bryggers/.github/blob/main/ZUSAMMEN.md#https)
+einfacher: ein Gerät für alle Apps.
 
 ## Einrichten
 
-Auf einem Linux-Host mit Docker Engine ab 24 und Compose ab 2.20, hier in
-`/opt/pleje`. In der Admin-Konsole von Tailscale müssen MagicDNS und
-HTTPS-Zertifikate eingeschaltet sein (unter „DNS“).
+Auf einem Linux-Rechner mit Docker Engine ab 24 und Compose ab 2.20. Schalte in der
+Verwaltung von Tailscale unter **DNS** MagicDNS und HTTPS-Zertifikate ein. Dort steht
+auch der Name deines Tailnets.
+
+Führe den Block in einem leeren Ordner aus, oder in dem, in dem Pleje schon läuft,
+auch nach der gemeinsamen Anleitung. Was du eingetragen hast, bleibt. Gibt es bei dir
+schon den Container `pleje-ts`, [steigst du stattdessen um](ALTE-FASSUNG.md#umsteigen).
 
 ```bash
-git clone --depth 1 https://github.com/bryggers/pleje.git pleje-quelle
-mkdir -p /opt/pleje/ts-state
-cp pleje-quelle/docker/beispiele/tailscale/* /opt/pleje/
-cd /opt/pleje
-cp serve.json.example serve.json
-cp env.example .env && chmod 600 .env   # TS_HOSTNAME und ORIGIN eintragen
+{
+umask 077
+read -rp 'Name deines Tailnets, etwa tail1234.ts.net: ' TAILNET
+docker network inspect bryggers >/dev/null 2>&1 || docker network create bryggers
+mkdir -p sicherungen
+test -e docker-compose.yml || curl -fsSLO https://raw.githubusercontent.com/bryggers/pleje/main/docker/docker-compose.yml
+test -e docker-compose.override.yml || printf 'services:\n  pleje:\n    networks: [default, bryggers]\nnetworks:\n  bryggers:\n    external: true\n' > docker-compose.override.yml
+cat > tailscale.yml <<'ENDE'
+services:
+  tailscale:
+    image: tailscale/tailscale:latest
+    restart: unless-stopped
+    environment:
+      TS_HOSTNAME: pleje
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale:/var/lib/tailscale
+      # z: Mit SELinux, etwa auf Fedora, darf der Container sonst nicht hinein.
+      - ./serve.json:/config/serve.json:ro,z
+volumes:
+  tailscale:
+ENDE
+cat > serve.json <<'ENDE'
+{
+  "TCP": { "443": { "HTTPS": true } },
+  "Web": { "${TS_CERT_DOMAIN}:443": { "Handlers": { "/": { "Proxy": "http://pleje:3000" } } } }
+}
+ENDE
+touch .env
+fehlt() { grep -q "^$1=." .env || echo "$1=$2" >> .env; }
+sed -i -e '/^ORIGIN=/d' -e '$a\' .env
+echo "ORIGIN=https://pleje.$TAILNET" >> .env
+fehlt PLEJE_PORT 127.0.0.1:3100
+fehlt ADDRESS_HEADER x-forwarded-for
+fehlt EIGENE_ADRESSE http://pleje:3000
+fehlt COMPOSE_FILE docker-compose.yml:docker-compose.override.yml:tailscale.yml
+}
 ```
 
-Den Knoten einmal von Hand anmelden. So liegt kein Auth-Key im Klartext
-auf der Platte:
+Melde den Container an. Der Befehl nennt eine Adresse. Öffne sie, lass das Gerät zu,
+dann endet er von selbst:
 
 ```bash
-docker run -d --name pleje-ts-init \
-  --device /dev/net/tun --cap-add NET_ADMIN --cap-add NET_RAW \
-  -v /opt/pleje/ts-state:/var/lib/tailscale \
-  --entrypoint tailscaled tailscale/tailscale:latest \
-  --state=/var/lib/tailscale/tailscaled.state --socket=/var/run/tailscale/tailscaled.sock
-docker exec -d pleje-ts-init tailscale up --hostname=pleje --accept-dns=false
-docker exec    pleje-ts-init tailscale status   # zeigt die Anmelde-Adresse
+docker compose run --rm --entrypoint sh tailscale -c '
+  tailscaled --tun=userspace-networking --statedir=$TS_STATE_DIR >/dev/null 2>&1 & sleep 2
+  tailscale up --hostname=$TS_HOSTNAME --accept-dns=false && tailscale status'
 ```
 
-Öffne die Adresse und melde den Knoten an. Fehlt sie noch, wiederhole den letzten
-Befehl. Nach der Anmeldung nennt er statt der Adresse den Knoten. Entferne den
-Init-Container erst dann, sonst war die Anmeldung umsonst:
-
-```bash
-docker rm -f pleje-ts-init
-```
-
-`--hostname` muss zu `TS_HOSTNAME` passen. In der Admin-Konsole danach
-„Disable key expiry“ für den Knoten, sonst fällt er nach 180 Tagen aus
-dem Tailnet. Wer lieber einen Auth-Key nimmt, trägt `TS_AUTHKEY` in
-`.env` ein und lässt den Init-Container weg.
-
-Dann starten:
+Schalte in der Verwaltung unter **Machines** für dieses Gerät „Disable key expiry“ ein,
+sonst fällt es nach 180 Tagen aus dem Tailnet. Dann starten:
 
 ```bash
 docker compose up -d
-curl -s https://pleje.tailnet-name.ts.net/gesundheit   # ok
 ```
 
-Fehlt die Anmeldung noch, steht ein neuer Link in `docker compose logs pleje-ts`.
+Öffne `https://pleje.<dein Tailnet>.ts.net`. Beim ersten Mal dauert es etwas, bis das
+Zertifikat da ist. Wie es mit einem neuen Pleje weitergeht, steht in der
+[Anleitung](../../../docs/installation.md).
 
-Beim ersten Start legt der Datenbank-Dienst ein Passwort in
-`./geheim/db_passwort`, Pleje seine VAPID-Schlüssel in
-`./geheim/vapid.json`. `./geheim` gehört danach uid 1001 und Gruppe 70,
-`./postgres` uid 70. Kein `chown -R` über `/opt/pleje`: Gehört
-`./postgres` danach jemand anderem, nimmt Postgres keine neuen
-Verbindungen mehr an.
-
-Die Migrationen laufen bei jedem Start von Pleje, vor dem Server.
+Lief Pleje schon, gilt die alte Adresse nicht mehr. Trag die neue überall ein, wo die
+alte steht: in Home Assistant, in Styr und Vink, wenn du Pleje dort von Hand eingetragen hast, und beim OIDC-Anbieter.
+Auf dem Home-Bildschirm fügst du Pleje neu hinzu.
 
 ## Mit den anderen Apps verbinden
 
-Der Sidecar holt nur Anfragen herein. Nach draußen geht Pleje über das
-Docker-Netz und den DNS des Rechners und kennt die Namen aus dem Tailnet
-deshalb meist nicht. Laufen Styr oder Vink nach demselben Beispiel auf diesem
-Rechner, hilft ein gemeinsames Docker-Netz. Lege neben `docker-compose.yml`
-eine `docker-compose.override.yml` an.
+Das geht wie in der
+[gemeinsamen Anleitung](https://github.com/bryggers/.github/blob/main/ZUSAMMEN.md#verbinden).
+Alle Apps im Docker-Netz `bryggers` finden sich unter **Gefunden**. Ob eine davon
+einen eigenen Namen im Tailnet hat, spielt dafür keine Rolle.
 
-```yaml
-services:
-  pleje-ts:
-    networks: [default, bryggers]
-networks:
-  bryggers:
-    external: true
-```
+Hinaus geht Pleje über den Rechner und kennt das Tailnet deshalb nicht.
+Steht dein Home Assistant nur im Tailnet, nimmst du in Pleje seine Adresse im Heimnetz.
 
-In `.env` kommt der Name des Sidecars in diesem Netz dazu:
+## Sichern und aktualisieren
 
-```env
-EIGENE_ADRESSE=http://pleje-ts:3000
-```
+Beides steht in der [Anleitung](../../../docs/installation.md#sicherung).
+`docker compose pull && docker compose up -d` erneuert auch den Container mit Tailscale.
+Für einen neuen Rechner kopierst du `tailscale.yml` und `serve.json` mit, löschst das
+alte Gerät in der Verwaltung, sonst heißt das neue `pleje-1`, und meldest den Container
+noch einmal an.
 
-Dann das Netz anlegen und neu starten:
+## Installationen mit `pleje-ts`
 
-```bash
-docker network inspect bryggers >/dev/null 2>&1 || docker network create bryggers
-docker compose up -d
-```
-
-Mach dasselbe in den anderen Ordnern mit `styr-ts` und `vink-ts`. In Pleje stehen
-die Apps danach unter **Gefunden**, etwa mit `styr-ts:3000`.
-
-Compose legt den Sidecar dabei neu an. Ist Pleje danach nicht erreichbar, hilft ein
-Neustart, siehe [Wenn der Sidecar neu startet](#wenn-der-sidecar-neu-startet).
-
-## Neue Fassung
-
-```bash
-sudo bash backup_run.sh &&
-docker compose pull pleje && docker compose up -d pleje
-```
-
-Wer selbst baut, legt die Quellen nach `./app`, schaltet `build: ./app`
-in der Compose-Datei ein und nimmt `docker compose up -d --build pleje`.
-
-## Wenn der Sidecar neu startet
-
-Startet `pleje-ts` neu (Host-Neustart, Update), bleibt `pleje` im alten
-Namensraum hängen: Beide melden `Up`, Pleje ist trotzdem nicht erreichbar.
-`docker compose restart pleje` behebt das. [sidecar_waechter.sh](sidecar_waechter.sh)
-erledigt das per Cron alle fünf Minuten von selbst:
-
-```
-*/5 * * * * root /opt/pleje/sidecar_waechter.sh
-```
-
-## Sicherung
-
-[backup_run.sh](backup_run.sh) schreibt täglich einen geprüften
-`pg_dump` nach `./backup` (oder `PLEJE_BACKUP_ZIEL`), dazu `./geheim`,
-`.env` und die Compose-Dateien, und hält 30 Tage vor.
-[push_backup_metrics.sh](push_backup_metrics.sh) meldet das Alter der
-jüngsten Sicherung als `pleje_backup_age_seconds` an eine
-Prometheus-kompatible Adresse. Einstellungen stehen jeweils im Kopf der
-Skripte.
-
-```
-10 3 * * * root bash /opt/pleje/backup_run.sh
-0  * * * * root PLEJE_BACKUP_METRIK_URL=http://victoriametrics:8428/api/v1/import/prometheus bash /opt/pleje/push_backup_metrics.sh
-```
-
-Zurückspielen in einem leeren Ordner, neben den Compose-Dateien, `serve.json` und der
-gesicherten `.env`. Läuft Pleje auf diesem Rechner noch, hältst du es vorher in seinem
-Ordner mit `docker compose down` an. Zum Ausprobieren taugt das nicht: Der neue Ordner
-nimmt ihm die Container weg, und was jemand einträgt, landet dort. Kopier auch
-`ts-state` mit, dann bleibt es derselbe Knoten. Gibt es den Ordner nicht mehr, löschst
-du den alten Knoten in der Admin-Konsole, sonst heißt der neue `pleje-1`, und öffnest
-nach dem letzten Befehl den Link aus `docker compose logs pleje-ts`. Steht in der
-`docker-compose.override.yml` das Netz `bryggers`, legst du es vorher mit
-`docker network create bryggers` an. Zuerst kommt `geheim`, dann nur die Datenbank, dann
-der Rest:
-
-```sh
-sudo tar xzf geheim-….tar.gz &&
-docker compose up -d --wait pleje-db &&
-gunzip -c pleje-db-….sql.gz | docker compose exec -T pleje-db psql -q -U pleje -d pleje &&
-docker compose up -d
-```
+Bis 0.5.2 stand hier ein anderer Aufbau mit den Containern `pleje-ts` und `pleje-db`.
+Er läuft weiter. Nach einem Stromausfall bleibt Pleje darin aber manchmal aus.
+[Was dann hilft, und wie du umsteigst](ALTE-FASSUNG.md)

@@ -23,7 +23,7 @@
  */
 import { METRIK_URL } from '$app/env/private';
 import { aufgaben_mit_stand, batterien_mit_stand, type AufgabeMitStand, type BatterieMitStand } from './pflege';
-import { gemerkt } from './abruf';
+import { gemerkt, mit_zugang } from './abruf';
 import { grund } from './log';
 
 /** Für `# HELP`. Alles sind Momentwerte (`gauge`). */
@@ -104,8 +104,10 @@ export const metriken_abholen = () => gemerkt('metriken', metriken_text, 60_000)
 async function schicken() {
 	if (!METRIK_URL) return;
 	try {
-		const antwort = await fetch(METRIK_URL, {
+		const { url, kopf } = mit_zugang(METRIK_URL);
+		const antwort = await fetch(url, {
 			method: 'POST',
+			headers: kopf,
 			body: await metriken_text(),
 			signal: AbortSignal.timeout(10_000)
 		});

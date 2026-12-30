@@ -305,7 +305,7 @@ export function offene_termine(termine: Termin[], regel: { vorlauf: number; gede
 export const termin_als_zahl = (d: string) => tage_zwischen('1970-01-01', d);
 export const zahl_als_termin = (n: number) => plus('1970-01-01', n, 'tage');
 
-/** „Biomüll am Mittwoch“, weiter weg „Altpapier am 29. Januar“. */
+/** „Biomüll am Mittwoch“, weiter weg „Altpapier am 9. März“. */
 export function termin_text(t: Termin, h: string): string {
 	return `${t.was} am\u00a0${tage_zwischen(h, t.tag) < 7 ? WOCHENTAGE_LANG[tag(t.tag).getUTCDay()] : datum_lesbar(t.tag, h)}`;
 }

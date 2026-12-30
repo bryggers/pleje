@@ -3,6 +3,7 @@
 	import Formblatt from './Formblatt.svelte';
 	import { aktion } from '#lib/aktion';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
+	import { endpunkt_hier } from '#lib/push';
 
 	let { offen, benutzername, onschliessen }: { offen: boolean; benutzername: string; onschliessen: () => void } = $props();
 
@@ -25,7 +26,7 @@
 		e.preventDefault();
 		if (sendet) return;
 		sendet = true;
-		const r = await aktion<{ beendet: number }>('/einstellungen?/passwort', { alt, neu });
+		const r = await aktion<{ beendet: number }>('/einstellungen?/passwort', { alt, neu, endpunkt: await endpunkt_hier() });
 		sendet = false;
 		if (!r.ok) {
 			fehler = r.fehler;
@@ -60,7 +61,7 @@
 		{#if fehler}
 			<p class="blatt-fussnote blatt-fehler" role="alert">{fehler}</p>
 		{:else}
-			<p class="blatt-fussnote">Mindestens 10&nbsp;Zeichen. Alle anderen Geräte werden dabei abgemeldet.</p>
+			<p class="blatt-fussnote">Mindestens 10&nbsp;Zeichen. Alle anderen Geräte werden dabei abgemeldet und bekommen keine Mitteilungen mehr.</p>
 		{/if}
 	</form>
 </Formblatt>

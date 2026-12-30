@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('$app/env/private', () => ({}));
 vi.mock('#lib/server/db', () => ({ db: {} }));
 const { als_text, ohne_ersatz, zeilen } = await import('#lib/server/metriken');
+const { json_holen, mit_zugang } = await import('#lib/server/abruf');
 
 const leer = (zelltyp: string, anzahl = 1) => ({ leer: true, zelltyp, anzahl });
 
@@ -76,4 +77,13 @@ describe('Zeilen für VictoriaMetrics', () => {
 		expect(z).toContain('pleje_quelle_ok{quelle="ha"} 0');
 		expect(z.at(-1)).toBe('pleje_metriken_zeitstempel 100');
 	});
+});
+
+it('METRIK_URL und VM_URL mit Zugangsdaten: Sie gehen als Kopfzeile mit und stehen in keiner Adresse', async () => {
+	expect(mit_zugang('http://schreiber:ge%20heim@vm:8428/api/v1/import/prometheus')).toEqual({ url: 'http://vm:8428/api/v1/import/prometheus', kopf: { authorization: `Basic ${Buffer.from('schreiber:ge heim').toString('base64')}` } });
+	expect(mit_zugang('http://vm:8428/x')).toEqual({ url: 'http://vm:8428/x', kopf: {} });
+	const geholt = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{}'));
+	await json_holen('http://leser:geheim@vm:8428/api/v1/query?query=up', { headers: { accept: 'application/json' } });
+	expect(geholt.mock.calls[0]).toMatchObject(['http://vm:8428/api/v1/query?query=up', { headers: { accept: 'application/json', authorization: `Basic ${Buffer.from('leser:geheim').toString('base64')}` } }]);
+	geholt.mockRestore();
 });

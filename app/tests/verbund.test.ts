@@ -497,6 +497,23 @@ describe('Wie Styr die Verbindung sieht', () => {
 		expect(await einstellungen_laden({ locals: {}, url: new URL(PLEJE) } as never)).toMatchObject({ styr: { stand: 'verbunden', gegenseitig } });
 		expect(await zeile('styr')).toMatchObject({ gegenseitig: true });
 	});
+	it('wer Styr wieder startet oder dort verbindet und neu lädt, sieht es gleich. Nur was geht, merkt sich Pleje einen Moment', async () => {
+		const o: NonNullable<Parameters<typeof welt>[0]>['styr'] = { verbund: ja, sicht: 'aus' };
+		const { aus, rufe } = welt({ styr: o });
+		await styr.verbinden({ url: STYR, schluessel: STYR_KEY });
+		await anmelden_bei('styr');
+		const steht = async () => (({ stand, gegenseitig }) => ({ stand, gegenseitig }))(((await einstellungen_laden({ locals: {}, url: new URL(PLEJE) } as never)) as { styr: { stand: string; gegenseitig: boolean } }).styr);
+		vergessen('styr:');
+		aus.add(STYR);
+		expect(await steht()).toEqual({ stand: 'fehler', gegenseitig: true });
+		aus.delete(STYR);
+		expect(await steht()).toEqual({ stand: 'verbunden', gegenseitig: false });
+		o.sicht = 'verbunden';
+		expect(await steht()).toEqual({ stand: 'verbunden', gegenseitig: true });
+		rufe.length = 0;
+		await steht();
+		expect(rufe.filter((r) => r.url.startsWith(STYR))).toEqual([]);
+	});
 	it('die Schnittstelle fragt dafür nirgends weiter, sonst fragten sich beide im Kreis', async () => {
 		const { rufe } = await verbunden('aus');
 		const { klartext } = await schluessel_anlegen({ name: 'Styr' });
@@ -616,13 +633,16 @@ describe('Trennen', () => {
 		expect(await styr.bereit()).toBe(false);
 	});
 	it.each([
-		['dort ist schon getrennt', 401],
-		['der Schlüssel durfte nur lesen, und Styr kannte Pleje nie', 403]
-	])('auch ein Nein von Styr selbst genügt: %s', async (_, status) => {
-		welt({ styr: { verbund: ja, statt_trennen: [status, { fehler: 'Dieser Schlüssel gilt nicht (mehr).' }] } });
+		['dort ist schon getrennt', 401, undefined, true],
+		['der Schlüssel durfte nur lesen, und Styr kannte Pleje nie', 403, 'aus', true],
+		['der Schlüssel durfte nur lesen, und Styr sagt nicht, ob es Pleje kennt', 403, undefined, true],
+		['der Schlüssel durfte nur lesen, und in Styr steht Pleje von Hand', 403, 'verbunden', false],
+		['ebenso, und Styr kommt damit gerade nicht herein', 403, 'fehler', false]
+	])('ein Nein von Styr selbst genügt, solange Pleje dort nicht mehr steht: %s', async (_, status, sicht, weiss_es) => {
+		welt({ styr: { verbund: ja, sicht, statt_trennen: [status, { fehler: 'Dieser Schlüssel gilt nicht (mehr).' }] } });
 		await styr.verbinden({ url: STYR, schluessel: STYR_KEY });
 		await anmelden_bei('styr');
-		expect(await trennen('styr')).toBe(true);
+		expect(await trennen('styr')).toBe(weiss_es);
 	});
 	it('kommt es von Styr, gibt es keinen Rückruf', async () => {
 		const { rufe } = welt({ styr: { verbund: ja } });

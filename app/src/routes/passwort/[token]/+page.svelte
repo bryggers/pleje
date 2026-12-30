@@ -4,21 +4,25 @@
 	 * Das versteckte Feld mit dem Benutzernamen ist für Passwortmanager:
 	 * So speichert der Schlüsselbund das neue Passwort beim richtigen Konto.
 	 */
+	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { befristen } from '#lib/frist';
 	import { am_netz, keine_verbindung } from '#lib/netz';
 	import Anmeldeseite from '#lib/components/Anmeldeseite.svelte';
 	import Feld from '#lib/components/Feld.svelte';
+	import { endpunkt_hier } from '#lib/push';
 	import { pfad } from '#lib/pfad';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let sendet = $state(false);
+	let endpunkt = $state('');
+	onMount(async () => (endpunkt = await endpunkt_hier()));
 
 	const zeit = new Intl.DateTimeFormat('de-DE', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
 	const text = $derived(
 		data.person && data.bis
-			? `${data.von ? `${data.von} hat diesen Link erzeugt. Er` : 'Der Link'} gilt einmal und bis ${zeit.format(new Date(data.bis))}\u00a0Uhr. Danach bist du auf allen anderen Geräten abgemeldet.`
+			? `${data.von ? `${data.von} hat diesen Link erzeugt. Er` : 'Der Link'} gilt einmal und bis ${zeit.format(new Date(data.bis))}\u00a0Uhr. Danach bist du auf allen anderen Geräten abgemeldet und bekommst dort keine Mitteilungen mehr.`
 			: ''
 	);
 </script>
@@ -45,6 +49,7 @@
 			}}
 		>
 			<input type="text" name="benutzername" value={data.person.benutzername} autocomplete="username" hidden readonly />
+			<input type="hidden" name="endpunkt" value={endpunkt} />
 			<Feld
 				label="Neues Passwort"
 				name="passwort"

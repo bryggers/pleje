@@ -33,10 +33,10 @@ export const PROBE_LAEUFE: Record<string, number> = {
 	'sensor.waschmaschine_zyklen': 12
 };
 
-/** Eine Müllabfuhr: morgen, in vier Tagen und dann jede Woche. */
+/** Eine Müllabfuhr: morgen, in sechs Tagen und dann alle paar Tage. */
 export const PROBE_KALENDER = [{ entity: 'calendar.muellabfuhr', name: 'Müllabfuhr' }, { entity: 'calendar.familie', name: 'Familie' }];
 export const probe_termine = (): Termin[] =>
-	([[1, 'Biomüll'], [4, 'Altpapier'], [8, 'Restmüll'], [10, 'Gelbe Säcke'], [15, 'Biomüll'], [22, 'Restmüll und Weihnachtsbäume'], [24, 'Gelbe Säcke'], [32, 'Altpapier']] as const).map(([in_tagen, was]) => ({ tag: plus(heute(), in_tagen, 'tage'), was, bis: '12:00' }));
+	([[1, 'Restmüll'], [6, 'Altpapier'], [9, 'Biomüll'], [12, 'Gelbe Säcke'], [15, 'Restmüll'], [20, 'Biomüll und Gartenabfälle'], [29, 'Restmüll'], [34, 'Altpapier']] as const).map(([in_tagen, was]) => ({ tag: plus(heute(), in_tagen, 'tage'), was, bis: '12:00' }));
 
 const vor_tagen = (n: number) => new Date(Date.now() - n * 24 * 3600 * 1000).toISOString().slice(0, 10);
 const still = (tage: number) => new Date(Date.now() - tage * 86400e3).toISOString();

@@ -62,7 +62,7 @@ select 'https://pleje.example.net/passwort/' || t from t, l"
 Der Link gilt einmal und eine Stunde. Hatte jemand die Person entfernt, ist sie
 damit wieder da. Bleibt die Ausgabe leer, stimmt der Benutzername nicht, oder die
 Person hat kein Passwort. Ist OIDC eingerichtet, gilt der Link nur mit
-`LOKALE_KONTEN=an` in der `.env`. Im Tailscale-Beispiel heißt `db` dort `pleje-db`.
+`LOKALE_KONTEN=an` in der `.env`. Im alten Aufbau mit `pleje-ts` heißt `db` dort `pleje-db`.
 Welche Namen es gibt, zeigt
 
 ```sh
@@ -87,6 +87,9 @@ select 'https://pleje.example.net/einladung/' || t from t, e"
 Unter dem Link legst du ein Konto mit Passwort an. Das alte entfernst du danach unter
 **Einstellungen › Personen**.
 
+Heißt es dort „Diesen Benutzernamen gibt es schon“, gehört der Name deinem früheren Konto mit
+Passwort. Der erste Befehl oben holt es zurück.
+
 ## HTTPS
 
 Für die App auf dem Home-Bildschirm und die Mitteilungen braucht das
@@ -106,11 +109,23 @@ Hinter einem Proxy außerdem `ADDRESS_HEADER=x-forwarded-for` setzen. Sonst sieh
 Pleje nur dessen Adresse, und zwanzig falsche Passwörter von einem Gerät sperren
 die Anmeldung für alle. Ohne Proxy weglassen, denn dann könnte jeder eine Adresse
 erfinden. Aus demselben Grund den Port nur für den Proxy öffnen, wenn er auf
-demselben Rechner läuft: `PLEJE_PORT=127.0.0.1:3100`. Läuft er in einem Container,
-hängst du ihn und Pleje in ein gemeinsames Docker-Netz und leitest an
-`http://pleje:3000` weiter. Die Zeile mit `PLEJE_PORT` bleibt auch dann stehen, sonst ist
-der Port im ganzen Heimnetz offen. Stehen zwei Proxys hintereinander, zusätzlich
-`XFF_DEPTH=2`.
+demselben Rechner läuft: `PLEJE_PORT=127.0.0.1:3100`. Stehen zwei Proxys hintereinander,
+zusätzlich `XFF_DEPTH=2`.
+
+**Proxy in einem Container:** Er leitet an `http://pleje:3000` weiter und braucht dafür
+Plejes Docker-Netz. Das kommt in seine Compose-Datei, bei Caddy so:
+
+```yaml
+services:
+  caddy:
+    networks: [default, pleje_default]
+networks:
+  pleje_default:
+    external: true
+```
+
+Die Zeile mit `PLEJE_PORT` bleibt auch dann stehen, sonst ist der Port im ganzen Heimnetz
+offen.
 
 **Nur im Heimnetz:** Zeigt der Name auf eine Adresse wie `192.168.1.20`, bekommt
 Caddy das Zertifikat nur über die
@@ -131,8 +146,9 @@ Dein bisheriger Eintrag bleibt erhalten. Prüfe Anmeldung und Mitteilungen im ne
 
 ## Anmeldung über OpenID Connect
 
-Geht mit jedem Anbieter (Authentik, Keycloak, Pocket ID). Rückruf-Adresse
-dort: `https://pleje.example.net/anmelden/rueckruf`.
+Geht mit jedem Anbieter (Authentik, Authelia, Keycloak, Pocket ID). Rückruf-Adresse
+dort: `https://pleje.example.net/anmelden/rueckruf`. Erlaube dem Client die Scopes `openid`,
+`profile`, `email` und `offline_access`, für `OIDC_GRUPPEN` auch `groups`.
 
 ```sh
 OIDC_ISSUER=https://auth.example.net/application/o/pleje/
@@ -145,7 +161,13 @@ Diese Werte kommen in die `.env` neben der Compose-Datei. Enthält einer `$` ode
 ein Leerzeichen mit `#`, setzt du ihn in einfache Anführungszeichen. Mit OIDC ist die
 Anmeldung mit Passwort aus, `LOKALE_KONTEN=an` lässt beides zu. Wer sich
 anmelden darf, ohne eingeladen zu sein, regeln `OIDC_GRUPPEN`, `OIDC_EMAILS`
-oder `OIDC_ANMELDUNG=alle`.
+oder `OIDC_ANMELDUNG=alle`. Die erste Anmeldung in einem leeren Pleje legt immer das erste
+Konto an, auch ohne passende Gruppe. Melde dich also gleich nach dem Start selbst an.
+
+Wer beim Anbieter gesperrt wird oder aus der Gruppe fällt, bleibt in Pleje angemeldet. Sofort
+beendet das nur **Entfernen** unter **Einstellungen › Personen**. Umgekehrt gilt **Abmelden** nur
+für Pleje: Beim Anbieter bleibst du angemeldet, und wer Pleje auf diesem Gerät wieder öffnet, ist
+je nach Anbieter ohne Passwort als du drin.
 
 **Gibt es schon Konten mit Passwort,** ordnet Pleje sie dem Anbieter nicht zu.
 Wer sich darüber anmeldet, bekommt ein neues Konto. So steigt ihr um:
@@ -160,6 +182,25 @@ Wer sich darüber anmeldet, bekommt ein neues Konto. So steigt ihr um:
 4. Sind alle drin, entfernst du die alten Konten und nimmst `LOKALE_KONTEN=an`
    wieder heraus. Hatte ein altes Konto Styr oder Vink verbunden, verbindest du
    danach neu.
+
+## Eigene Zertifizierungsstelle
+
+Kommen die Zertifikate im Haus aus einer eigenen Stelle, etwa von Caddy mit `tls internal`,
+kennt Pleje sie nicht und erreicht nichts, was dahinter liegt: Home Assistant, den Anbieter für
+die Anmeldung und die anderen Apps. Lege ihr Stammzertifikat als `ca.crt` neben die
+Compose-Datei (bei Caddy liegt es unter `/data/caddy/pki/authorities/local/root.crt`) und führe
+dort aus:
+
+```sh
+chmod 644 ca.crt
+docker compose cp ca.crt pleje:/geheim/ca.crt
+printf '\nNODE_EXTRA_CA_CERTS=/geheim/ca.crt\n' >> .env
+docker compose up -d
+```
+
+Die Sicherung spielt `ca.crt` nicht zurück. Nach einem Umzug auf einen neuen Rechner führst du
+dort die Zeile mit `docker compose cp` und danach `docker compose restart pleje` noch einmal
+aus.
 
 ## Alle Einstellungen
 
@@ -198,8 +239,8 @@ In ihr steckt die nächtliche Sicherung, und das Aktualisieren ändert sie nicht
 Eigene Änderungen daran kommen vorher in die `.env` oder in eine
 `docker-compose.override.yml`.
 
-**Nur für die Standarddatei.** Hast du das [Beispiel mit
-Tailscale](../docker/beispiele/tailscale/LIESMICH.md) genommen, bleibst du bei
+**Nur für die Standarddatei.** Läuft Pleje im
+[alten Aufbau mit `pleje-ts`](../docker/beispiele/tailscale/ALTE-FASSUNG.md), bleibst du bei
 dessen Datei und aktualisierst, wie es dort steht. Sonst im Ordner mit der
 `docker-compose.yml`:
 
@@ -346,6 +387,7 @@ schaltet jede Person unter der neuen Adresse wieder ein. Umgekehrt geht es nicht
 3. Dort die Daten einspielen und Pleje starten:
 
    ```sh
+   umask 077
    tar -xOf Backup.tar 58ade7f9_pleje.tar.gz | tar -xzO data/backup/pleje.dump > pleje.dump &&
    docker compose up -d --wait db &&
    docker compose exec -T db pg_restore -U pleje -d pleje --exit-on-error --single-transaction --no-owner --no-acl < pleje.dump &&
@@ -372,7 +414,8 @@ schaltet jede Person unter der neuen Adresse wieder ein. Umgekehrt geht es nicht
 ## Alternative mit eigener Sicherung
 
 ```sh
-docker compose exec db pg_dump -U pleje pleje | gzip > pleje-$(date +%F).sql.gz
+umask 077
+docker compose exec -T db pg_dump -U pleje pleje | gzip > pleje-$(date +%F).sql.gz
 ```
 
 Zurückspielen. Was jetzt in Pleje steht, ist danach weg:
@@ -385,5 +428,6 @@ gunzip -c pleje-2026-12-22.sql.gz | docker compose exec -T db psql -U pleje plej
 docker compose start pleje
 ```
 
-Für das Beispiel mit Tailscale gibt es [backup_run.sh](../docker/beispiele/tailscale/backup_run.sh). Es sucht den
+Für den [alten Aufbau mit `pleje-ts`](../docker/beispiele/tailscale/ALTE-FASSUNG.md#sicherung) gibt es
+[backup_run.sh](../docker/beispiele/tailscale/backup_run.sh). Es sucht den
 Container `pleje-db` und den Ordner `geheim`, beides gibt es nur dort.

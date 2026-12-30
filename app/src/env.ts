@@ -94,7 +94,7 @@ export const variables = defineEnvVars({
 	},
 	OIDC_NAME: { description: 'Beschriftung des Knopfs „Mit … anmelden“. Standard: SSO.', schema: (wert) => wert?.trim() || 'SSO' },
 	OIDC_SCOPES: {
-		description: 'Scopes, durch Leerzeichen getrennt. Leer = "openid profile email", dazu offline_access, wenn der Anbieter es anbietet.',
+		description: 'Scopes, durch Leerzeichen getrennt. Leer = "openid profile email", dazu offline_access und bei OIDC_GRUPPEN groups, wenn der Anbieter es anbietet.',
 		schema: (wert) => {
 			const teile = (wert ?? '').split(/[\s,]+/).filter(Boolean);
 			if (teile.length === 0) return undefined;

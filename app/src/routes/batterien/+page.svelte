@@ -140,7 +140,9 @@
 <Seite titel="Batterien">
 	{#snippet rechts()}<EinstellungenKnopf />{/snippet}
 
-	{#if !data.ok || (data.unklar && !data.liste.length)}
+	{#if !data.verbunden && !data.liste.length}
+		<Leer symbol="batterien" titel="Keine Batterien" text="Wie voll sie sind, weiß Pleje aus Home Assistant. Verbinden lässt es sich unter Einstellungen." />
+	{:else if !data.ok || (data.unklar && !data.liste.length)}
 		<p class="band">Home Assistant liefert gerade keine Batteriestände.</p>
 	{:else if !data.liste.length}
 		<Leer symbol="batterien" titel="Keine Batterien" text={data.ausgeblendet ? 'Alle sind ausgeblendet.' : 'In Home Assistant meldet kein Gerät, wie voll seine Batterie ist.'}>

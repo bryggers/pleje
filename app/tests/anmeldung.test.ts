@@ -9,7 +9,7 @@ import { ansprueche_lesen, SITZUNGSDAUER_MS, sitzung_anlegen, sitzung_beenden, s
 import { einladung_anlegen } from '#lib/server/einladung';
 import { antwort_fuer_ingress, ingress_konfig_setzen, ingress_pfad_pruefen } from '#lib/server/ingress';
 import { erstes_konto_anlegen, konto_mit_einladung, oidc_zulassen, KontoFehler } from '#lib/server/konten';
-import { bremse_zuruecksetzen, lokal_anmelden, passwort_hashen } from '#lib/server/passwort';
+import { bremse_groesse, bremse_zuruecksetzen, lokal_anmelden, passwort_hashen } from '#lib/server/passwort';
 import { passwort_link_anlegen, passwort_link_lesen, passwort_neu_setzen, person_entfernen } from '#lib/server/personen';
 import { passwort_aendern } from '#lib/server/profil';
 import { load as einladung_laden } from '../src/routes/einladung/[token]/+page.server';
@@ -52,10 +52,10 @@ describe('Lokale Konten', () => {
 		expect(r.filter((x) => x.status === 'fulfilled').length).toBe(1);
 		expect((await db.select().from(benutzer)).length).toBe(1);
 	});
-	it('nach fünf Fehlversuchen ist Pause, auch mit dem richtigen Passwort', async () => {
+	it('nach fünf Fehlversuchen ist dort Pause, auch mit dem richtigen Passwort', async () => {
 		await erstes_konto_anlegen(ANNA);
 		for (let i = 0; i < 5; i++) await lokal_anmelden('anna', 'falsch', '1');
-		expect(await lokal_anmelden('anna', ANNA.passwort, '2')).toMatchObject({ ok: false, grund: 'gesperrt' });
+		expect(await lokal_anmelden('anna', ANNA.passwort, '1')).toMatchObject({ ok: false, grund: 'gesperrt' });
 	});
 	it('kurze Passwörter und doppelte Namen gehen nicht', async () => {
 		await expect(erstes_konto_anlegen({ ...ANNA, passwort: 'kurz' })).rejects.toThrow('mindestens 10');
@@ -264,7 +264,7 @@ describe('Home Assistant Ingress', () => {
 describe('Härtung', () => {
 	it('wer von außen rät, sperrt nicht den, der drinnen sein Passwort ändert', async () => {
 		const a = await erstes_konto_anlegen(ANNA);
-		for (let i = 0; i < 6; i++) await lokal_anmelden('anna', `geraten-${i}-xxxx`, `10.0.0.${i}`);
+		for (let i = 0; i < 50; i++) await lokal_anmelden('anna', `geraten-${i}-xxxx`, `10.0.0.${i}`);
 		expect(await lokal_anmelden('anna', ANNA.passwort, '10.0.0.99')).toMatchObject({ ok: false, grund: 'gesperrt' });
 		expect(await passwort_aendern(a, ANNA.passwort, 'ganz-neues-passwort', undefined)).toBe(0);
 	});
@@ -284,5 +284,38 @@ describe('Härtung', () => {
 	it('eine einzelne Gruppe kommt bei manchen Anbietern als Text', () => {
 		const g = (groups: unknown) => ansprueche_lesen({ sub: 's', groups }).gruppen;
 		expect([g(['a', 'b']), g('a'), g(''), g(undefined), g({ a: 1 }), g(7)]).toEqual([['a', 'b'], ['a'], [], [], [], []]);
+	});
+});
+
+it('wer nur den Namen kennt, sperrt niemanden zu Hause aus, und wer von überall her rät, hört nach fünfzig auf', async () => {
+	await erstes_konto_anlegen(ANNA);
+	for (let i = 0; i < 7; i++) await lokal_anmelden('anna', 'geraten-geraten', '203.0.113.9');
+	expect(await lokal_anmelden('anna', ANNA.passwort, '203.0.113.9')).toMatchObject({ ok: false, grund: 'gesperrt' });
+	expect(await lokal_anmelden('anna', ANNA.passwort, '192.0.2.50')).toMatchObject({ ok: true });
+	let geprueft = 0;
+	for (let i = 0; i < 60; i++) if (((await lokal_anmelden('anna', 'geraten-geraten', `198.51.100.${i}`)) as { grund?: string }).grund === 'falsch') geprueft++;
+	expect(geprueft).toBe(49);
+	expect(await lokal_anmelden('anna', ANNA.passwort, '192.0.2.50')).toMatchObject({ ok: false, grund: 'gesperrt' });
+});
+
+describe('Die Bremse füllt den Speicher nicht', () => {
+	it('ein Benutzername von einem Megabyte ist keiner, und sie merkt ihn sich nicht', async () => {
+		for (let i = 0; i < 25; i++) expect(await lokal_anmelden('x'.repeat(1_000_000) + i, 'falsch-falsch', 'fremd')).toEqual({ ok: false, grund: 'falsch' });
+		expect(bremse_groesse()).toBe(0);
+	});
+	it('mit immer neuen Namen und Adressen wächst sie nicht weiter, und eine Sperre überlebt das', async () => {
+		const t = Date.now();
+		for (let i = 0; i < 5; i++) await lokal_anmelden('berta', 'falsch-falsch', 'drinnen', t);
+		// Ohne Datenbank kostet kein Versuch einen Hash. Gemerkt wird er trotzdem.
+		vi.spyOn(db, 'select').mockImplementation(() => { throw new Error('Datenbank weg'); });
+		for (let i = 0; i < 3400; i++) await lokal_anmelden(`name-${i}`, 'falsch-falsch', `2001:db8:0:${i.toString(16)}::1`, t).catch(() => {});
+		expect(bremse_groesse()).toBe(10_000);
+		expect(await lokal_anmelden('berta', 'egal-egal-egal', 'drinnen', t)).toMatchObject({ ok: false, grund: 'gesperrt' });
+		vi.restoreAllMocks();
+	});
+	it('wer sich bei IPv6 für jeden Versuch eine neue Adresse nimmt, bleibt derselbe', async () => {
+		for (let i = 0; i < 20; i++) await lokal_anmelden(`name-${i}`, 'falsch-falsch', `2001:db8:1:2::${i.toString(16)}`);
+		expect(await lokal_anmelden('noch-einer', 'falsch-falsch', '2001:db8:1:2:ffff::1')).toMatchObject({ ok: false, grund: 'gesperrt' });
+		expect(await lokal_anmelden('noch-einer', 'falsch-falsch', '2001:db8:1:3::1')).toEqual({ ok: false, grund: 'falsch' });
 	});
 });

@@ -9,10 +9,11 @@ import { and, eq } from 'drizzle-orm';
 import { schluessel_fuer_loeschen, verbund_sperren, type Tx } from './api_schluessel';
 import { db } from './db';
 import { zugang as tabelle } from './db/schema';
-import { gemerkt, vergessen } from './abruf';
+import { gut_gemerkt, vergessen } from './abruf';
 import { alle_stroeme_schliessen, geaendert } from './ereignisse';
 import { EingabeFehler } from './fehler';
 import { kurz_lesen } from './kurz';
+import { keine_antwort } from './woran';
 import { grund } from './log';
 import { adresse_glatt, host_glatt, ist_seitenleiste, link_glatt, type Dienst, type Stand } from '#lib/zugang';
 
@@ -67,7 +68,7 @@ export function verbindung(v: {
 			return v.deuten(r.status, await kurz_lesen(r).catch(() => null));
 		} catch (e) {
 			console.warn(`Pleje: ${v.name} nicht erreichbar:`, grund(e));
-			return { stand: 'fehler', fehler: 'Unter dieser Adresse antwortet niemand.' };
+			return { stand: 'fehler', fehler: keine_antwort(e) };
 		}
 	}
 
@@ -75,7 +76,8 @@ export function verbindung(v: {
 	async function stand(): Promise<Stand & { url: string | null; gegenseitig: boolean; fest: boolean }> {
 		const [z, gesichert] = [await lesen(), await zeile()];
 		if (!z) return { stand: 'aus', url: null, gegenseitig: false, fest: false };
-		return { ...(await gemerkt(`${v.dienst}:stand`, () => pruefen(z))), url: z.url, gegenseitig: gesichert?.gegenseitig ?? false, fest: !gesichert && (v.fest?.() ?? false) };
+		const s = await gut_gemerkt(`${v.dienst}:stand`, () => pruefen(z), (s) => s.stand === 'verbunden');
+		return { ...s, url: z.url, gegenseitig: gesichert?.gegenseitig ?? false, fest: !gesichert && (v.fest?.() ?? false) };
 	}
 
 	function server_adresse(roh: string): string {

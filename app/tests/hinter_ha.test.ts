@@ -4,7 +4,7 @@ import { db } from '#lib/server/db';
 import { benutzer } from '#lib/server/db/schema';
 import { konfig_setzen } from '#lib/server/anmeldung_konfig';
 import { erstes_konto_anlegen, oidc_zulassen } from '#lib/server/konten';
-import { antwort_fuer_ingress, browser_ueber_https, csrf_erlaubt, ha_benutzer_lesen, ingress_konfig_setzen } from '#lib/server/ingress';
+import { antwort_fuer_ingress, browser_ueber_https, csrf_erlaubt, ha_benutzer_lesen, ingress_konfig_setzen, peer_ip_lesen } from '#lib/server/ingress';
 import { POST as push_abmelden } from '../src/routes/push/abmelden/+server';
 import { POST as push_anmelden } from '../src/routes/push/anmelden/+server';
 import { leeren, rufen } from './hilfe';
@@ -41,6 +41,10 @@ describe('Formulare aus der Seitenleiste', () => {
 		expect([erlaubt({ origin: 'null' }), erlaubt({ origin: 'null', 'sec-fetch-site': 'same-origin' })]).toEqual([true, true]);
 		// Von einer fremden Seite, nicht über den Supervisor oder ohne Sitzungspfad gilt das nicht.
 		expect([erlaubt({ origin: 'null', 'sec-fetch-site': 'cross-site' }), erlaubt({ origin: 'null' }, { vertraut: false }), erlaubt({ origin: 'null' }, { basis: '' })]).toEqual([false, false, false]);
+	});
+	it('kommen von keiner fremden Seite, auch nicht über einen Verweis mit `ping`', () => {
+		const fremd = { origin: 'https://boese.example' };
+		for (const art of ['application/x-www-form-urlencoded', 'multipart/form-data; boundary=x', 'text/plain', 'text/ping', 'Text/Ping; charset=utf-8']) expect(erlaubt({ ...fremd, 'content-type': art }), art).toBe(false);
 	});
 	it('gehen auch hinter einem Proxy, der den Namen ohne Port weiterreicht', () => {
 		expect(erlaubt({ origin: 'https://haus.example.com:8443' })).toBe(true);
@@ -133,4 +137,13 @@ describe('Push-Anmeldung', () => {
 		];
 		expect(status.filter((x) => x >= 500)).toEqual([]);
 	});
+});
+
+describe('Wer am anderen Ende sitzt', () => {
+	const kopfzeile = () => '172.30.32.2';
+	it('sagt der Socket. Hat er keine Adresse mehr, ist es niemand Vertrautes, auch wenn eine Kopfzeile das behauptet', () => {
+		expect(peer_ip_lesen({ platform: { req: { socket: { remoteAddress: '192.0.2.7' } } }, getClientAddress: kopfzeile })).toBe('192.0.2.7');
+		for (const req of [{ socket: { remoteAddress: undefined } }, { socket: undefined }, {}]) expect(peer_ip_lesen({ platform: { req }, getClientAddress: kopfzeile })).toBeNull();
+	});
+	it('ohne Socket, in der Entwicklung und in Tests, sagt es SvelteKit', () => expect(peer_ip_lesen({ getClientAddress: kopfzeile })).toBe('172.30.32.2'));
 });

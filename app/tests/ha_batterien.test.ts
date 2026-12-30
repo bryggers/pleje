@@ -14,6 +14,7 @@ import { heute, plus } from '#lib/faellig';
 import type { HaEntity, HaGeraet } from '#lib/ha_geraete';
 import { leeren } from './hilfe';
 import { HA, TOKEN, welt } from './falsche_welt';
+import { load as batterien_laden } from '../src/routes/batterien/+page.server';
 
 type E = Partial<HaEntity> & { entity: string };
 const geraet = (name: string, ...entities: E[]): HaGeraet => ({
@@ -120,6 +121,13 @@ describe('Auf der Seite', () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
+	});
+
+	it('sagt der Seite, ob Home Assistant überhaupt verbunden ist: Ohne ist es keine Störung', async () => {
+		const seite = async () => (await batterien_laden({ depends: () => {} } as never)) as { verbunden: boolean };
+		expect(await seite()).toMatchObject({ verbunden: false, liste: [] });
+		await verbinden([], []);
+		expect(await seite()).toMatchObject({ verbunden: true });
 	});
 
 	it('ohne Battery Notes stehen da, was die Geräte selbst melden', async () => {

@@ -10,8 +10,10 @@ const args = process.argv.slice(2);
 const pruefen = args[0] === '--pruefen';
 if (pruefen) args.shift();
 const dateien = [
-	'src/lib/adresse.ts', 'src/lib/nachbar.ts', 'src/lib/server/klopfen.ts', 'src/lib/server/kurz.ts',
-	'tests/adresse.test.ts', 'tests/nachbar.test.ts', 'tests/klopfen_gemeinsam.ts', 'tests/gemeinsam.test.ts'
+	'src/lib/adresse.ts', 'src/lib/nachbar.ts',
+	'src/lib/server/absender.ts', 'src/lib/server/anbieter.ts', 'src/lib/server/bild_abruf.ts',
+	'src/lib/server/klopfen.ts', 'src/lib/server/kurz.ts', 'src/lib/server/zu_gross.ts', 'src/lib/server/woran.ts',
+	'tests/absender.test.ts', 'tests/adresse.test.ts', 'tests/bild_abruf.test.ts', 'tests/oidc_anbieter.test.ts', 'tests/nachbar.test.ts', 'tests/klopfen_gemeinsam.ts', 'tests/zu_gross.test.ts', 'tests/gemeinsam.test.ts'
 ];
 const inhalt = new Map(dateien.map((pfad) => [pfad, readFileSync(resolve(hier, pfad))]));
 const sha256 = Object.fromEntries([...inhalt].map(([pfad, daten]) =>
@@ -26,9 +28,16 @@ const skript = readFileSync(resolve(hier, 'werkzeuge/sicherung.sh'), 'utf8').tri
 const sicherung = createHash('sha256').update(skript).digest('hex');
 inhalt.set('gemeinsam.json', Buffer.from(JSON.stringify({ quelle, sha256, sicherung }, null, 2) + '\n'));
 
-for (const ziel of [hier, ...args.map((ordner) => resolve(ordner, 'app'))]) {
+const ziele = [hier, ...args.map((ordner) => resolve(ordner, 'app'))];
+for (const ziel of ziele) {
 	const { name } = JSON.parse(readFileSync(resolve(ziel, 'package.json'), 'utf8'));
 	if (ziel !== hier && !['kvit', 'vink', 'styr'].includes(name)) throw Error('Unbekanntes Ziel: ' + ziel);
+	// Kommt eine Datei neu dazu und die andere App hat schon eine mit dem Namen, ist es ihre eigene.
+	const { sha256: bisher } = JSON.parse(readFileSync(resolve(ziel, 'gemeinsam.json'), 'utf8'));
+	const eigene = ziel === hier || pruefen ? undefined : dateien.find((pfad) => !(pfad in bisher) && existsSync(resolve(ziel, pfad)));
+	if (eigene) throw Error(resolve(ziel, eigene) + ' gehört der App. Der gemeinsamen Datei einen anderen Namen geben.');
+}
+for (const ziel of ziele) {
 	for (const [pfad, daten] of inhalt) {
 		const ort = resolve(ziel, pfad);
 		if (ziel === hier && pfad !== 'gemeinsam.json') continue;
@@ -37,7 +46,7 @@ for (const ziel of [hier, ...args.map((ordner) => resolve(ordner, 'app'))]) {
 	}
 }
 
-const compose = [hier, ...args.map((ordner) => resolve(ordner, 'app'))].flatMap((ziel) =>
+const compose = ziele.flatMap((ziel) =>
 	['docker/docker-compose.yml', 'docker/beispiele/komplett/docker-compose.yml'].map((pfad) => resolve(ziel, '..', pfad)));
 for (const pfad of compose.filter(existsSync)) {
 	const alt = readFileSync(pfad, 'utf8');

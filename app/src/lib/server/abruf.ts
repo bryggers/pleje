@@ -8,8 +8,19 @@ const ZEITLIMIT_MS = 8000;
 const SPEICHER_MS = 30_000;
 const speicher = new Map<string, { bis: number; wert: Promise<unknown> }>();
 
-export async function json_holen<T>(url: string, init: RequestInit = {}): Promise<T> {
-	const antwort = await fetch(url, { ...init, signal: AbortSignal.timeout(ZEITLIMIT_MS) });
+/** `http://name:passwort@server/…` nimmt `fetch` nicht an, etwa bei VM_URL und METRIK_URL. Dann gehen Name und Passwort in die Kopfzeile. */
+export function mit_zugang(adresse: string): { url: string; kopf: Record<string, string> } {
+	const u = new URL(adresse);
+	if (!u.username && !u.password) return { url: adresse, kopf: {} };
+	// Ein loses % ist keine Kodierung, dann gilt es, wie es dasteht.
+	const wer = [u.username, u.password].map((s) => (/%(?![\da-f]{2})/i.test(s) ? s : decodeURIComponent(s))).join(':');
+	u.username = u.password = '';
+	return { url: u.href, kopf: { authorization: `Basic ${Buffer.from(wer).toString('base64')}` } };
+}
+
+export async function json_holen<T>(adresse: string, init: RequestInit = {}): Promise<T> {
+	const { url, kopf } = mit_zugang(adresse);
+	const antwort = await fetch(url, { ...init, headers: { ...kopf, ...(init.headers as Record<string, string>) }, signal: AbortSignal.timeout(ZEITLIMIT_MS) });
 	if (!antwort.ok) {
 		const text = await antwort.text().catch(() => '');
 		throw Object.assign(new Error(`${antwort.status} von ${new URL(url).host}: ${text.slice(0, 200)}`), { status: antwort.status });
@@ -26,6 +37,13 @@ export function gemerkt<T>(schluessel: string, holen: () => Promise<T>, ms = SPE
 	speicher.set(schluessel, { bis: jetzt + ms, wert });
 	wert.catch(() => speicher.delete(schluessel));
 	if (speicher.size > 500) for (const [k, v] of speicher) if (v.bis <= jetzt) speicher.delete(k);
+	return wert;
+}
+
+/** Wie `gemerkt()`, aber nur, was `gut` ist: Wer gerade etwas repariert, lädt neu und soll es gleich sehen. */
+export async function gut_gemerkt<T>(schluessel: string, holen: () => Promise<T>, gut: (wert: T) => boolean): Promise<T> {
+	const wert = await gemerkt(schluessel, holen);
+	if (!gut(wert)) vergessen(schluessel);
 	return wert;
 }
 
