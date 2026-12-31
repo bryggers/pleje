@@ -17,9 +17,14 @@ dasselbe ist. Sonst wählst du es unter **Einstellungen › Raum › Gerät › 
 
 **Einmal genügt.** Bei Styr und Vink stellt Pleje der anderen App gleich einen
 eigenen Schlüssel aus und meldet sich dort an. Du musst drüben nichts mehr
-eintragen. Trennen wirkt ebenfalls auf beiden Seiten.
+eintragen. Trennen wirkt auf beiden Seiten. Auch bei offenen Einstellungen erscheint die andere App wieder unter **Gefunden**.
 
 ## Am einfachsten: anklopfen
+
+Öffne dein Profilbild und tippe unter **Gefunden** bei Styr oder Vink auf
+**Verbinden**. Vergleiche die Adresse und die Zahl in der anderen App. Tippe
+dort auf **Erlauben**, wenn die Zahlen übereinstimmen. Fehlt die App beim
+ersten Öffnen, öffne die Einstellungen erneut, sobald beide Apps laufen.
 
 **Auf demselben Home Assistant** finden sich Pleje ab 0.5.4 und
 [Vink ab 0.6.5](https://github.com/bryggers/vink-homeassistant) direkt.

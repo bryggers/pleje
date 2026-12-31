@@ -4,14 +4,15 @@
 	 * deshalb da, egal wo man Pleje öffnet, meist nach einem Tipp auf die Mitteilung. Wer sie beiseite legt, wird zu dieser Zahl nicht
 	 * noch einmal gefragt.
 	 *
-	 * Sonst hält Pleje keine Leitung offen und frischt nur beim Öffnen und Wiederkommen auf. Solange es klopfen könnte (`moeglich`), hält
-	 * es eine: Wer beide Apps nebeneinander hat, sieht die Frage kommen und auch wieder gehen.
+	 * Bei offenen Einstellungen bleibt die Leitung auch dann stehen, wenn schon alle verbunden sind.
+	 * Sonst sähe man das Trennen in der anderen App erst nach einem Wechsel des Fensters.
 	 */
+	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import Klopfblatt from './Klopfblatt.svelte';
 	import { aktion } from '#lib/aktion';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
-	import { ERLAUBT, TEXTE } from '#lib/klopfen';
+	import { VERBUND, TEXTE } from '#lib/klopfen';
 	import { NAMEN } from '#lib/nachbar';
 	import { laden } from '#lib/nachlesen';
 	import { pfad } from '#lib/pfad';
@@ -46,7 +47,8 @@
 	});
 
 	/** Als eigener Wert: Die Daten sind nach jedem Auffrischen neu, die Leitung bleibt dabei stehen. */
-	const halten = $derived(moeglich);
+	const einstellungen = $derived(!!page.state.einstellungen || page.route.id === '/einstellungen');
+	const halten = $derived(moeglich || einstellungen);
 	$effect(() => {
 		if (!halten) return;
 		let leitung: EventSource | undefined;
@@ -54,7 +56,10 @@
 			leitung?.close();
 			leitung = document.visibilityState === 'visible' ? new EventSource(pfad('/api/v1/ereignisse')) : undefined;
 			// Auch wenn sie steht: Vielleicht klopfte es, bevor sie stand.
-			for (const art of ['open', 'verbund']) leitung?.addEventListener(art, () => void laden());
+			for (const art of ['open', 'verbund']) leitung?.addEventListener(art, () => {
+				if (einstellungen) window.dispatchEvent(new Event(VERBUND));
+				else void laden();
+			});
 		};
 		sicht();
 		document.addEventListener('visibilitychange', sicht);
@@ -86,7 +91,7 @@
 		else schliessen();
 		// Ging es nicht, bleibt die Frage, solange der Server sie noch hat. „Fertig“ wartet darauf nicht.
 		await laden();
-		if (r.ok && was === 'erlauben') window.dispatchEvent(new Event(ERLAUBT));
+		if (r.ok && was === 'erlauben') window.dispatchEvent(new Event(VERBUND));
 	}
 	function schliessen() {
 		if (sendet) return;

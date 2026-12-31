@@ -22,7 +22,7 @@
 	import SchluesselBlatt from './SchluesselBlatt.svelte';
 	import PersonenBlatt from './PersonenBlatt.svelte';
 	import PasswortBlatt from './PasswortBlatt.svelte';
-	import { ERLAUBT, type Partner } from '#lib/klopfen';
+	import { VERBUND, type Partner } from '#lib/klopfen';
 	import { NAMEN } from '#lib/nachbar';
 	import type { Dienst } from '#lib/zugang';
 	import { abmelden, als_app_installiert, anmelden, arten_lesen, ohne_https, probe_senden, vom_konto_abmelden, zustand_lesen, zustand_vermutet } from '#lib/push';
@@ -126,8 +126,16 @@
 	}
 	onMount(() => {
 		const neu = () => void geaendert();
-		window.addEventListener(ERLAUBT, neu);
-		return () => window.removeEventListener(ERLAUBT, neu);
+		// Nach dem Wechsel in die andere App kann dort schon jemand getrennt haben.
+		const wieder_da = () => {
+			if (document.visibilityState === 'visible' && !klopft_an) neu();
+		};
+		window.addEventListener(VERBUND, neu);
+		window.addEventListener('focus', wieder_da);
+		return () => {
+			window.removeEventListener(VERBUND, neu);
+			window.removeEventListener('focus', wieder_da);
+		};
 	});
 	let klopft_an = $state<(typeof gefunden)[number] | null>(null);
 	let welche_offen = $state(false);
