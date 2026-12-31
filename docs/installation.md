@@ -19,12 +19,15 @@ heißt es „no configuration file provided: not found“. Alle
 Einstellungen gehören in die `.env` neben der Compose-Datei. Statt der Befehlszeile
 gehen auch [Portainer oder Dockge](https://github.com/bryggers/.github/blob/main/ZUSAMMEN.md#mit-portainer-oder-dockge).
 
+Ersetze `192.168.1.20` durch die Adresse deines Servers. Der letzte Befehl
+wartet, bis die App bereit ist.
+
 ```sh
 mkdir -p pleje/sicherungen && cd pleje
 curl -LO https://raw.githubusercontent.com/bryggers/pleje/main/docker/docker-compose.yml
 echo 'ORIGIN=http://192.168.1.20:3100' >> .env   # Adresse dieses Rechners
 chmod 600 .env
-docker compose up -d
+docker compose up -d --wait
 ```
 
 `ORIGIN` ist die Adresse, unter der du Pleje im Browser öffnest. Stimmt sie nicht,

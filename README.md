@@ -74,17 +74,23 @@ Wie die Apps zusammenarbeiten, steht bei [Bryggers](https://github.com/bryggers)
 
 **In Home Assistant OS** läuft Pleje als App mit eigener Datenbank und ist sofort mit Home Assistant verbunden. Wie das geht, steht in [pleje-homeassistant](https://github.com/bryggers/pleje-homeassistant).
 
-**Mit Docker** ab 24 und Compose ab 2.20, auf amd64 und arm64:
+**Mit Docker** ab 24 und Compose ab 2.20, auf amd64 und arm64.
+Ersetze vor dem Kopieren `192.168.1.20` durch die Adresse des Rechners, auf dem Docker läuft. Öffnest du Pleje dort, kannst du `localhost` nehmen.
 
 ```sh
 mkdir -p pleje/sicherungen && cd pleje
 curl -LO https://raw.githubusercontent.com/bryggers/pleje/main/docker/docker-compose.yml
 echo 'ORIGIN=http://192.168.1.20:3100' >> .env   # Adresse dieses Rechners
 chmod 600 .env
-docker compose up -d
+docker compose up -d --wait
 ```
 
-Danach diese Adresse öffnen und das erste Konto anlegen. Stimmt `ORIGIN` nicht mit ihr überein, klappt das Anmelden nicht. Auf demselben Rechner ist es `http://localhost:3100`.
+Öffne genau die Adresse hinter `ORIGIN=` und lege das erste Konto an.
+
+Tippe auf **Aus Vorlagen wählen › Spülmaschine › Ein Gerät anlegen**.
+Öffne die Spülmaschine unter **Geräte**, tippe auf **Sieb reinigen** und
+trage das Datum der letzten Reinigung ein. Nach **Sichern** siehst du,
+wann das Sieb wieder dran ist. Dafür brauchst du kein Home Assistant.
 
 Die App auf dem Home-Bildschirm und die Mitteilungen brauchen [HTTPS](docs/installation.md#https).
 
