@@ -2,6 +2,12 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-31: **0.5.4 · Vink in Home Assistant ohne Kopieren verbinden.**
+  Laufen beide Apps auf demselben Home Assistant, erkennt Pleje jetzt Vink ab
+  0.6.5. Tippe in Vink unter **Profilbild › Apps** bei Pleje auf **Verbinden**.
+  Zeigen beide Apps dieselbe Zahl, tippe in Pleje auf **Erlauben**. Dann tauschen
+  die Apps die Schlüssel selbst aus. Bestehende Verbindungen bleiben erhalten.
+
 - 2026-12-31: **Werkzeuge für Datenbankmigrationen.** Beim Erzeugen von Migrationen
   nutzt der TypeScript-Lader dieselbe esbuild-Version wie Vite. Das betrifft nur
   die Entwicklung. Wer Pleje betreibt, muss nichts ändern.

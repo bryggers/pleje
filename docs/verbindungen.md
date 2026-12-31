@@ -21,7 +21,14 @@ eintragen. Trennen wirkt ebenfalls auf beiden Seiten.
 
 ## Am einfachsten: anklopfen
 
-Auf einem Rechner genügt ein gemeinsamer Hostname
+**Auf demselben Home Assistant** finden sich Pleje ab 0.5.4 und
+[Vink ab 0.6.5](https://github.com/bryggers/vink-homeassistant) direkt.
+Öffne in Vink **Profilbild › Apps**. Tippe unter **Gefunden** bei Pleje
+auf **Verbinden**. Öffne Pleje in der Seitenleiste von Home Assistant.
+Zeigen beide Apps dieselbe zweistellige Zahl, tippe in Pleje auf **Erlauben**.
+Die Apps tauschen ihre Schlüssel selbst aus. Der Pleje-Port kann geschlossen bleiben.
+
+**Mit Docker** genügt auf einem Rechner ein gemeinsamer Hostname
 oder eine IP mit den Standardports (Styr 3000, Pleje 3100, Vink 3300, Kvit 3400).
 Auch getrennte Namen wie `pleje.example.net` und `vink.example.net` gehen.
 Beide Adressen müssen aus den Containern erreichbar sein. Dann finden sich die Apps selbst:

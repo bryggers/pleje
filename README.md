@@ -74,6 +74,7 @@ Wie die Apps zusammenarbeiten, steht bei [Bryggers](https://github.com/bryggers)
 ## Installieren
 
 **In Home Assistant OS** läuft Pleje als App mit eigener Datenbank und ist sofort mit Home Assistant verbunden. Wie das geht, steht in [pleje-homeassistant](https://github.com/bryggers/pleje-homeassistant).
+Läuft Vink auf demselben Gerät, kannst du [beide Apps mit einer Zahl verbinden](docs/verbindungen.md#am-einfachsten-anklopfen).
 
 **Mit Docker** ab 24 und Compose ab 2.20, auf amd64 und arm64.
 Ersetze vor dem Kopieren `192.168.1.20` durch die Adresse des Rechners, auf dem Docker läuft. Öffnest du Pleje dort, kannst du `localhost` nehmen.

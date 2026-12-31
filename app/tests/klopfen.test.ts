@@ -49,6 +49,13 @@ klopf_tests({
 describe('Nur in Pleje', () => {
 	const [PLEJE, STYR, VINK] = ['https://pleje.example.net', 'https://styr.example.net', 'https://vink.example.net'];
 	const klopft = (app: 'styr' | 'vink', zahl: string, mehr: object = {}) => rufen('POST', '/api/v1/anklopfen', { body: { app, url: `https://${app}.example.net`, schluessel: seine(app).KLOPF, zahl, ...mehr } });
+	it('erkennt die Vink-App auf demselben Home Assistant ohne freigegebenen Pleje-Port', async () => {
+		direkte_origin_setzen(null);
+		umgebung.eigene = 'http://58ade7f9-pleje:3000';
+		const karte = async (von: string) => (await rufen('GET', `/api/v1/anklopfen?von=${encodeURIComponent(von)}`)).daten;
+		expect(await karte('http://fd31855b-vink:3000')).toEqual({ app: 'pleje', nachbar: true });
+		expect(await karte('http://58ade7f9-vink:3000')).toEqual({ app: 'pleje', nachbar: false });
+	});
 	it('Klopfen Styr und Vink, stehen beide da, eine Antwort gilt nur der einen, und jede hat ihre eigenen zehn Versuche', async () => {
 		nebenan();
 		const [anna] = await db.select().from(benutzer);
