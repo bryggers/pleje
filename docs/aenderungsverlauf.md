@@ -2,6 +2,10 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-31: **Werkzeuge für Datenbankmigrationen.** Beim Erzeugen von Migrationen
+  nutzt der TypeScript-Lader dieselbe esbuild-Version wie Vite. Das betrifft nur
+  die Entwicklung. Wer Pleje betreibt, muss nichts ändern.
+
 - 2026-12-30: **0.5.3 · Anmeldedienste, eigene Zertifikate und mehr Schutz.** Als Fassung und als Abbild.
   - Stand eine Verbindung auf „keine Verbindung“ oder „einseitig“, merkte sich Pleje das eine halbe Minute. Wer in der
     Zeit etwas repariert hatte und neu lud, sah weiter den Fehler. Jetzt merkt es sich nur noch, was geht.
