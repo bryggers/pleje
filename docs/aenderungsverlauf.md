@@ -2,6 +2,11 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2026-12-31: **0.5.5 · Vink trennen und wieder verbinden.** Wenn du in Vink
+  trennst, sendet Pleje keine Entwarnung mehr mit dem gerade widerrufenen
+  Schlüssel. Das verhindert eine falsche Warnung in Vink. In den Einstellungen
+  sucht Pleje nach dem Trennen sofort wieder nach der anderen App.
+
 - 2026-12-31: **0.5.4 · Vink in Home Assistant ohne Kopieren verbinden.**
   Laufen beide Apps auf demselben Home Assistant, erkennt Pleje jetzt Vink ab
   0.6.5. Tippe in Vink unter **Profilbild › Apps** bei Pleje auf **Verbinden**.

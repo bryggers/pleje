@@ -12,7 +12,7 @@
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
 	import { am_netz, keine_verbindung } from '#lib/netz';
 	import { page } from '$app/state';
-	import { onMount, untrack } from 'svelte';
+	import { getAbortSignal, onMount, untrack } from 'svelte';
 	import Aktionsblatt from './Aktionsblatt.svelte';
 	import Anklopfen from './Anklopfen.svelte';
 	import Plakette from './Plakette.svelte';
@@ -112,10 +112,18 @@
 	/** Wer unter einer Nachbaradresse antwortet (lib/server/klopfen.ts). Kommt nach: Die Einstellungen warten nicht darauf. */
 	let gefunden = $state<{ app: Partner; url: string; klopfen: boolean }[]>([]);
 	const nebenan = $derived(gefunden.filter((n) => data[n.app].stand === 'aus'));
-	onMount(async () => {
-		const r = await fetch(pfad('/einstellungen/klopfen')).catch(() => null);
-		if (r?.ok) gefunden = (await r.json()).gefunden;
+	// Auch nach dem Trennen suchen, solange die Seite offen ist.
+	const frei = $derived((['styr', 'vink'] as const).filter((app) => data[app].stand === 'aus').join(','));
+	$effect(() => {
+		if (frei) void suchen(getAbortSignal());
+		else gefunden = [];
 	});
+
+	async function suchen(signal: AbortSignal) {
+		const r = await fetch(pfad('/einstellungen/klopfen'), { signal }).catch(() => null);
+		const daten = r?.ok && (await r.json().catch(() => null));
+		if (!signal.aborted) gefunden = daten?.gefunden ?? [];
+	}
 	onMount(() => {
 		const neu = () => void geaendert();
 		window.addEventListener(ERLAUBT, neu);
