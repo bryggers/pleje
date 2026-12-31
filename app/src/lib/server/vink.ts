@@ -75,6 +75,8 @@ let geschickt: string | null = null;
 let gestoert = false;
 /** Unter diesem Zugang steht in Vink etwas von Pleje. Bekommt Pleje einen anderen oder meldet nicht mehr, wird es dort zurückgenommen, notfalls beim nächsten Mal. */
 let offen_bei: Zugang | null = null;
+/** Eine Antwort auf eine frühere Meldung darf den getrennten Zugang nicht wieder vormerken. */
+let verbindungsstand = 0;
 /** So lange wartet Pleje nach dem Start auf ein vollständiges Bild, bevor es das Unvollständige meldet. */
 const GEDULD_MS = 15 * 60_000;
 let seit = Date.now();
@@ -141,6 +143,7 @@ export function alarme_melden(o: { nur_neues?: boolean } = {}): Promise<Alarm[] 
 }
 
 async function melden({ nur_neues = false }: { nur_neues?: boolean }): Promise<Alarm[] | null> {
+	const stand = verbindungsstand;
 	const jetzt_z = (await vink_meldet()) ? await vink.lesen() : null;
 	if (offen_bei && (offen_bei.url !== jetzt_z?.url || offen_bei.schluessel !== jetzt_z.schluessel)) await alarme_zuruecknehmen(offen_bei);
 	if (!jetzt_z) return null;
@@ -153,22 +156,32 @@ async function melden({ nur_neues = false }: { nur_neues?: boolean }): Promise<A
 	if (nur_neues && jetzt === geschickt) return liste;
 	// Das Sammeln kann dauern. Hat inzwischen jemand getrennt oder ausgeschaltet, ist in Vink schon alles zurückgenommen.
 	const z = await vink.lesen();
-	if (!z || !(await vink_meldet())) return null;
+	if (!z || !(await vink_meldet()) || stand !== verbindungsstand) return null;
 	try {
 		await schicken(z, liste);
+		if (stand !== verbindungsstand) return null;
 		geschickt = jetzt;
 		offen_bei = liste.length ? z : null;
 		if (gestoert) console.log('Pleje: Vink nimmt wieder an.');
 		gestoert = false;
 	} catch (e) {
+		if (stand !== verbindungsstand) return null;
 		if (!gestoert) console.warn('Pleje: Vink nimmt die Alarme nicht an:', grund(e));
 		gestoert = true;
 	}
 	return liste;
 }
 
+/** Trennt Vink selbst, hat es seine Alarme schon beendet und den Schlüssel widerrufen. */
+export async function vink_getrennt(z: Zugang, von_vink: boolean) {
+	verbindungsstand++;
+	if (!von_vink && (await vink_meldet())) return alarme_zuruecknehmen(z);
+	if (von_vink && offen_bei?.url === z.url && offen_bei.schluessel === z.schluessel) offen_bei = null;
+	geschickt = null;
+}
+
 /** Nach dem Trennen oder Ausschalten: Was Pleje gemeldet hat, soll in Vink nicht stehen bleiben. */
-export async function alarme_zuruecknehmen(z: Zugang | null) {
+async function alarme_zuruecknehmen(z: Zugang | null) {
 	if (z) {
 		try {
 			await schicken(z, []);

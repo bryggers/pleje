@@ -295,6 +295,58 @@ describe('Vink im Verbund', () => {
 		expect((await schluessel_liste()).filter((s) => s.fuer === 'vink')).toEqual([]);
 	});
 
+	it.each(['Verbund', 'von Hand'])('trennt Vink selbst, meldet Pleje keine Alarme mehr mit dem alten Schlüssel (%s)', async (art) => {
+		await haus();
+		const { rufe } = welt({ vink: {} });
+		await verbinden();
+		await anmelden_bei('vink');
+		await alarme_melden();
+		expect(gemeldet(rufe).at(-1)).toHaveLength(1);
+		const token = art === 'Verbund'
+			? rufe.find((r) => r.url === `${VINK}/api/v1/verbund`)!.body.schluessel
+			: (await schluessel_anlegen({ name: 'Vink' })).klartext;
+		const vorher = gemeldet(rufe).length;
+		const r = await rufen('DELETE', '/api/v1/verbund/vink', { token, kopf: { 'x-instanz': 'vink-1' } });
+		expect(r.daten.getrennt).toBe(true);
+		expect(await alarme_melden()).toBeNull();
+		expect(gemeldet(rufe)).toHaveLength(vorher);
+	});
+
+	it('eine späte Antwort von Vink löst nach dem Trennen keine weitere Meldung aus', async () => {
+		await haus();
+		const { rufe } = welt({ vink: {} });
+		await verbinden();
+		await anmelden_bei('vink');
+		const token = rufe.find((r) => r.url === `${VINK}/api/v1/verbund`)!.body.schluessel;
+		const senden = fetch;
+		const antwort = Promise.withResolvers<void>();
+		vi.stubGlobal('fetch', async (ziel: string, init?: RequestInit) => {
+			const r = await senden(ziel, init);
+			if (init?.method === 'PUT') await antwort.promise;
+			return r;
+		});
+		const laeuft = alarme_melden();
+		await vi.waitFor(() => expect(gemeldet(rufe)).toHaveLength(1));
+		try {
+			await rufen('DELETE', '/api/v1/verbund/vink', { token });
+		} finally {
+			antwort.resolve();
+		}
+		await laeuft;
+		await alarme_melden();
+		expect(gemeldet(rufe)).toHaveLength(1);
+	});
+
+	it('trennt Home Assistant, nimmt Pleje die Alarme in Vink zurück', async () => {
+		await haus();
+		const { rufe } = welt({ vink: {} });
+		await verbinden();
+		await alarme_melden();
+		const { klartext } = await schluessel_anlegen({ name: 'Home Assistant' });
+		await rufen('DELETE', '/api/v1/verbund/vink', { token: klartext });
+		expect(gemeldet(rufe).at(-1)).toEqual([]);
+	});
+
 	it('sagt, was mit Adresse oder Schlüssel nicht stimmt', () => {
 		expect(vink_deuten(401, null)).toMatchObject({ fehler: expect.stringContaining('kennt diesen Schlüssel nicht') });
 		expect(vink_deuten(200, { app: 'styr' })).toMatchObject({ fehler: 'Unter dieser Adresse antwortet kein Vink.' });

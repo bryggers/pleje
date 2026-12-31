@@ -17,7 +17,7 @@ import { haushalt_lesen, instanz_info } from './haushalt';
 import { direkte_origin_lesen } from './ingress';
 import { grund as grund_von } from './log';
 import { styr } from './styr';
-import { alarme_melden, alarme_zuruecknehmen, vink, vink_meldet } from './vink';
+import { alarme_melden, vink, vink_getrennt } from './vink';
 import type { Einlass, Welche } from './klopfen';
 import { kurz_lesen, kurzer_satz } from './kurz';
 import { andere_instanz, kopf, type Herkunft, type Werte, type Zugang } from './zugang';
@@ -343,6 +343,7 @@ export function trennen(app: VerbundApp, mit?: Treffer | null, nur?: Welche, ins
 
 async function loesen(app: VerbundApp, mit?: Treffer | null, nur?: Welche, instanz?: string | null): Promise<boolean> {
 	const von_dort = mit?.fuer === app;
+	let vink_hat_getrennt = von_dort;
 	// Ist der Schlüssel schon abgelöst, galt das Trennen der Verbindung davor.
 	const alt = await wegnehmen(app, async (tx) => {
 		if (von_dort && !(await schluessel_da(mit.id, tx))) return false;
@@ -352,13 +353,14 @@ async function loesen(app: VerbundApp, mit?: Treffer | null, nur?: Welche, insta
 			if (von_dort) await schluessel_verwerfen(mit.id, tx);
 			return false;
 		}
+		// Bei einer Kopplung von Hand meldet sich Vink mit einem allgemeinen Schlüssel und seiner gespeicherten Kennung ab.
+		if (app === 'vink' && mit && instanz && verbunden_mit === instanz) vink_hat_getrennt = true;
 		const da = nur && (await DIENSTE[app].lesen(tx));
 		return !nur || (da?.url === nur.url && (!nur.schluessel || da.schluessel === nur.schluessel));
 	});
 	if (!alt) return true;
 	console.log(`Pleje: Verbindung zu ${DIENSTE[app].name} getrennt.`);
-	// Hat Vink getrennt, gilt der Schlüssel dort schon nicht mehr.
-	if (app === 'vink') await alarme_zuruecknehmen(!von_dort && (await vink_meldet()) ? alt : null);
+	if (app === 'vink') await vink_getrennt(alt, vink_hat_getrennt);
 	return ist_partner(app) && !von_dort ? absagen(app, alt) : true;
 }
 
