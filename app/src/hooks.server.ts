@@ -144,9 +144,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	 */
 	const ist_api = pfad.startsWith('/api/');
 	const ist_metrics = pfad === '/metrics';
-	const bearer = ist_api || ist_metrics ? event.request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i) : null;
-	if (bearer) {
-		const s = await schluessel_aufloesen(bearer[1], { probe: pfad === '/api/v1/info' });
+	const auth = ist_api || ist_metrics ? event.request.headers.get('authorization') : null;
+	if (auth && /^Bearer\b/i.test(auth)) {
+		const token = auth.match(/^Bearer\s+(\S+)$/i)?.[1];
+		const s = token && (await schluessel_aufloesen(token, { probe: pfad === '/api/v1/info' }));
 		if (!s) return json({ fehler: 'Dieser Schlüssel gilt nicht (mehr).' }, { status: 401 });
 		if (s.bereich === 'klopfen' && !['GET /api/v1/info', 'POST /api/v1/verbund', `DELETE /api/v1/verbund/${s.fuer}`].includes(`${event.request.method} ${pfad}`)) {
 			return json({ fehler: 'Dieser Schlüssel taugt nur zum Verbinden.' }, { status: 403 });

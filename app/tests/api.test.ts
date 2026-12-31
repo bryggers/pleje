@@ -33,6 +33,13 @@ describe('Einlass', () => {
 		await schluessel_widerrufen(s.id);
 		expect((await rufen('GET', '/api/v1/info', { token })).status).toBe(401);
 	});
+	it('ein ungültiger Bearer fällt auch mit gültiger Sitzung nicht auf die Person zurück', async () => {
+		const [b] = await db.insert(benutzer).values({ benutzername: 'anna', anzeigename: 'Anna' }).returning();
+		const cookies = { pleje_sitzung: (await sitzung_anlegen(b.id)).id };
+		for (const authorization of ['Bearer', 'Bearer zwei Teile', 'Bearer pleje_falsch']) {
+			expect((await rufen('GET', '/api/v1/info', { cookies, kopf: { authorization } })).status).toBe(401);
+		}
+	});
 	it('„lesen“ darf nur GET', async () => {
 		const lesen = (await schluessel_anlegen({ name: 'Anzeige', bereich: 'lesen' })).klartext;
 		expect((await rufen('GET', '/api/v1/heute', { token: lesen })).status).toBe(200);
