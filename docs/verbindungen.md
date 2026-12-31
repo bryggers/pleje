@@ -63,8 +63,9 @@ muss jeder Server den anderen direkt erreichen, auch für den Rückweg.
   Styr in Pleje über diese Adresse. Für den Rückweg muss die Styr-App
   Pleje unter dessen `ORIGIN` oder `EIGENE_ADRESSE` erreichen. `PLEJE_PORT` darf
   dafür nicht nur an `127.0.0.1` gebunden sein.
-- **Beide als Apps auf demselben Home Assistant.** Nutze die Integrationen
-  und bestätige das Verbinden. Dafür brauchst du keine zusätzlichen Ports.
+- **Beide als Apps auf demselben Home Assistant.** Tippe unter **Gefunden**
+  bei Styr oder Vink auf **Verbinden**. Vergleiche die Zahl in beiden Apps und
+  bestätige die Verbindung. Dafür brauchst du keine zusätzlichen Ports.
 
 Gib Ports nur im eigenen Netz oder für den Reverse-Proxy frei. Nach der
 gemeinsamen Anleitung lauschen die Docker-Dienste nur auf `127.0.0.1`.
