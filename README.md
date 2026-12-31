@@ -67,6 +67,7 @@ Bei uns läuft sie seit Dezember 2026. Ein fertiges Produkt ist sie nicht, und d
 | [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) in Home Assistant | welche Zelle in ein Gerät gehört, wann sie zuletzt gewechselt wurde und was zu besorgen ist. Ohne steht da, wie voll sie ist, und die Zelle nur, wenn das Gerät sie selbst nennt |
 | [Styr](https://github.com/sty-re/styr) | zeigt, wie viele Batterien noch da sind. Fehlende Batterien und Material mit „Erinnern ab“ kommen per Tipp auf die Einkaufsliste |
 | [Vink](https://github.com/bryggers/vink) | wichtiges Überfälliges als Alarm aufs Handy, abhaken geht gleich dort |
+| [Hus](https://github.com/bryggers/hus) mit der [Pleje-Integration für Home Assistant](https://github.com/bryggers/pleje-homeassistant) | zeigt auf der Seite des Geräts, was zu tun ist. Dort kannst du die Aufgabe auch abhaken |
 
 Wie die Apps zusammenarbeiten, steht bei [Bryggers](https://github.com/bryggers).
 

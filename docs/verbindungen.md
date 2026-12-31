@@ -1,13 +1,19 @@
 # Pleje verbinden
 
-Alle Verbindungen stehen unter **Profilbild › Verbindungen** und sind
-freiwillig: Aufgaben nach Datum laufen immer.
+Unter **Profilbild › Verbindungen** verbindest du Pleje mit Home Assistant, Styr
+und Vink. Aufgaben nach Datum laufen auch ohne Verbindung.
 
 | Verbindung | Pleje bekommt | Die andere Seite bekommt |
 |---|---|---|
 | Home Assistant | Geräte, Batterien, Zählerstände, Kalender, Wetter, PV-Prognose | Aufgabenliste, Kalender, Sensoren, Ereignisse, Aktionen |
 | Styr | Vorrat an Batterien, was auf der Einkaufsliste steht | per Knopf fehlende Batterien und Tabs auf der Einkaufsliste, eine Kachel „zu pflegen“ auf der Startseite |
 | Vink | gewechselte Batterien und Erledigtes, am Alarm eingetragen | Alarme für wichtige überfällige Aufgaben und Batterien ohne Ersatz, dazu Zelltyp und Vorrat am Alarm |
+| [Hus](https://github.com/bryggers/hus) über Home Assistant | was du in Hus abhakst oder wieder öffnest | Aufgaben und Material auf der Seite des Geräts |
+
+Für Hus genügt die [Pleje-Integration in Home Assistant](https://github.com/bryggers/pleje-homeassistant).
+[Verbinde Hus mit demselben Home Assistant](https://docs.brygge.rs/hus-verbinden/).
+Heißt das Gerät in beiden Apps gleich, fragt Hus auf der Geräteseite, ob es
+dasselbe ist. Sonst wählst du es unter **Einstellungen › Raum › Gerät › Pflege** aus.
 
 **Einmal genügt.** Bei Styr und Vink stellt Pleje der anderen App gleich einen
 eigenen Schlüssel aus und meldet sich dort an. Du musst drüben nichts mehr
