@@ -2,7 +2,7 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
-- 2027-01-01: **Noch nicht veröffentlicht · Freigaben für Home Assistant.** Neue Verbindungen dürfen zunächst lesen. Änderungen, Namen, Kosten und Notizen gibst du einzeln frei. Unter **Einstellungen › Schlüssel** kannst du das später ändern.
+- 2027-01-01: **0.5.8 · Freigaben für Home Assistant.** Neue Verbindungen dürfen zunächst lesen. Änderungen, Namen, Kosten und Notizen gibst du einzeln frei. Unter **Einstellungen › Schlüssel** kannst du das später ändern.
   - Die Integration zeigt heute fällige und erledigte Aufgaben, die nächste Fälligkeit, fehlendes Material, ausstehende Lieferungen, Geräte mit Wartungsbedarf und den Verbindungsstand. Sensoren je Gerät und Aufgabe gibt es auf Wunsch.
   - Assist unterscheidet heute, diese Woche und überfällig. Für Messwerte und Wetter nutzt die Integration auf Wunsch ein eigenes Lesekonto.
 
