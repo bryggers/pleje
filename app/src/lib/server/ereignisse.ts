@@ -19,7 +19,7 @@ export type Ereignis =
 	| { art: 'batterie_gewechselt'; daten: { wechsel_id: number; name: string; zelltyp: string | null; am: string; quelle: string } };
 
 const hoerer = new Set<(e: Ereignis) => void>();
-const stroeme = new Set<() => void>();
+const stroeme = new Map<() => void, string | undefined>();
 
 /** Meldet einen Kanal an und gibt die Abmeldung zurück. */
 export function zuhoeren(fn: (e: Ereignis) => void): () => void {
@@ -43,17 +43,22 @@ export const geaendert = (...bereiche: Bereich[]) => {
 };
 
 /** Offene Ströme, damit der Server beim Beenden nicht auf sie wartet. */
-export function strom_registrieren(schliessen: () => void): () => void {
-	stroeme.add(schliessen);
+export function strom_registrieren(schliessen: () => void, schluessel?: string): () => void {
+	stroeme.set(schliessen, schluessel);
 	return () => stroeme.delete(schliessen);
 }
 
 /**
  * Beim Beenden, und wenn ein Zugang wegfällt (Schlüssel widerrufen, Person
  * entfernt): Alle verbinden sich in Sekunden neu, wer nicht mehr darf,
- * scheitert dabei. So muss niemand Buch führen, welcher Strom wem gehört.
+ * scheitert dabei.
  */
 export function alle_stroeme_schliessen(): void {
-	for (const schliessen of [...stroeme]) schliessen();
+	for (const schliessen of [...stroeme.keys()]) schliessen();
 	stroeme.clear();
+}
+
+/** Nur dieser Zugang muss nach geänderten Freigaben neu anfragen. */
+export function stroeme_schliessen(id: string): void {
+	for (const [schliessen, schluessel] of stroeme) if (schluessel === id) schliessen();
 }

@@ -8,12 +8,13 @@
 	 * Den Namen traegt der Schalter selbst: Sonst laese VoiceOver erst den Text und dann beides.
 	 */
 	let {
+		name,
 		text,
 		neben,
 		checked = $bindable(false),
 		disabled = false,
 		onchange
-	}: { text: string; /** Klein darunter, etwa wann es soweit ist. */ neben?: string; checked?: boolean; disabled?: boolean; onchange?: (an: boolean) => unknown } = $props();
+	}: { name?: string; text: string; /** Klein darunter, etwa wann es soweit ist. */ neben?: string; checked?: boolean; disabled?: boolean; onchange?: (an: boolean) => unknown } = $props();
 
 	async function geaendert() {
 		const an = checked;
@@ -26,7 +27,7 @@
 	<!-- `switch` (Safari 17.4+): der Systemschalter, der auf dem iPhone von
 	     selbst haptisch rückmeldet (playing-haptics.md). Als Spread, weil die
 	     Typen das Attribut noch nicht kennen. -->
-	<input type="checkbox" role="switch" aria-label={neben ? `${text}, ${neben}` : text} {...{ switch: true }} bind:checked {disabled} onchange={() => void geaendert()} />
+	<input {name} value="an" type="checkbox" role="switch" aria-label={neben ? `${text}, ${neben}` : text} {...{ switch: true }} bind:checked {disabled} onchange={() => void geaendert()} />
 </label>
 
 <style>

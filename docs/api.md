@@ -22,6 +22,22 @@ Schlüssel**; Pleje speichert nur den SHA-256 und zeigt den Schlüssel einmal.
   Sitzung darf `/api/v1/` ebenfalls benutzen, `/metrics` nicht.
 - Falsche Eingaben **400**, Unbekanntes **404**, „geht gerade nicht“ **409**.
 
+### Persönliche Angaben für Home Assistant
+
+Die Integration sendet bei jedem Abruf `X-Pleje-Client: home-assistant`, auch
+bei Ereignissen. Die Kopplung speichert die Freigaben am Schlüssel. Sie
+gelten dann auch ohne diesen Header. Für Schlüssel namens „Home Assistant“
+und „Home Assistant (App)“ gelten ohne eigene Auswahl dieselben privaten
+Voreinstellungen. Bei anderen Schlüsseln ohne gespeicherte Freigaben
+aktiviert der Header diese Voreinstellungen nur für die jeweilige Anfrage.
+
+Ohne die jeweilige Freigabe liefert Pleje `wer`, `kosten` und `notiz` als
+`null`. Das gilt auch für Aufgaben in der Tagesübersicht, Antworten nach
+Änderungen und `wer` in `aufgabe_erledigt`. Kalenderbeschreibungen lassen
+Notizen weg. Titel, Gerätenamen, Räume und Anleitungen bleiben sichtbar.
+Änderst du Freigaben, schließt Pleje den Ereigniskanal dieses Schlüssels.
+Beim Wiederverbinden gelten die neuen Rechte.
+
 ## Überblick
 
 **`GET /api/v1/info`**
@@ -42,7 +58,7 @@ antwortet.
 **`GET /api/v1/heute`**
 
 ```json
-{ "heute": "2026-12-22",
+{ "heute": "2026-12-22", "ha_verbunden": true,
   "zahlen": { "ueberfaellig": 1, "woche": 2, "bald": 4, "spaeter": 50, "unbekannt": 1, "jetzt": 3 },
   "wichtig_ueberfaellig": 0,
   "aufgaben": [ "… Aufgaben mit Stand ueberfaellig oder woche, dringend zuerst" ],
@@ -51,6 +67,8 @@ antwortet.
   "material": { "bestellen": 1, "unterwegs": 0 } }
 ```
 
+`ha_verbunden` ist wahr, wenn Pleje Zustände aus Home Assistant abrufen konnte.
+Ohne Verbindung und bei einem Ausfall ist es falsch.
 `jetzt` = `ueberfaellig` + `woche`. `batterien.bekannt` ist falsch, wenn Home
 Assistant nicht verbunden ist oder nicht antwortet; die Zahlen sind dann 0.
 
@@ -107,8 +125,9 @@ Eine Aufgabe:
 
 ## Material
 
-- **`GET /api/v1/material`** → `{ "material": [ { "id", "name", "bestand", "einheit": "Tassen", "geraet": { "id", "name" }, "zaehler": "sensor.…", "erinnern_ab": 10, "auf_der_liste": false, "fehlt": 1, "unterwegs": [ { "id", "menge", "bestellt_am" } ], "aufgaben": [ { "titel", "geraet" } ], "teilenummer", "url" } ] }`, Fehlendes zuerst. `bestand: null` = noch nicht gezählt.
-  `einheit` sagt, worin `bestand`, `fehlt` und `erinnern_ab` zählen, `null` = Stück. `geraet` ist das eingetragene Gerät oder `null`; bei Material einer Aufgabe steht es unter `aufgaben`.
+- **`GET /api/v1/material`** → `{ "material": [ { "id", "name", "bestand", "einheit": "Tassen", "geraet": { "id", "name" }, "zaehler": "sensor.…", "erinnern_ab": 10, "auf_der_liste": false, "fehlt": 1, "fehlt_insgesamt": 2, "unterwegs": [ { "id", "menge", "bestellt_am" } ], "aufgaben": [ { "titel", "geraet" } ], "teilenummer", "url" } ] }`, Fehlendes zuerst. `bestand: null` = noch nicht gezählt.
+  `fehlt_insgesamt` ist der Bedarf abzüglich Bestand. `fehlt` zieht zusätzlich offene Bestellungen ab. Ein Kauf auf Vorrat allein erhöht den Bedarf nicht.
+  `einheit` sagt, worin `bestand`, `fehlt_insgesamt`, `fehlt` und `erinnern_ab` zählen, `null` = Stück. `geraet` ist das eingetragene Gerät oder `null`; bei Material einer Aufgabe steht es unter `aufgaben`.
   `zaehler` ist die Entity, mit deren Läufen der Bestand sinkt, sonst `null`. Sind höchstens noch `erinnern_ab` da und nicht genug unterwegs, ist `fehlt` größer als 0 (so viele, bis es wieder darüber liegt). `auf_der_liste` sagt, ob es in Styr offen auf der Einkaufsliste steht, `null` ohne Styr oder wenn es weder `zaehler` noch `erinnern_ab` hat.
 - **`PATCH /api/v1/material/{id}`** mit `{ "bestand": 3 }` → `{ "id", "name", "bestand" }`. Läufe bis dahin gelten als abgezogen.
 - **`POST /api/v1/material/{id}/bestellen`** mit `{ "menge": 1 }` → `{ "bestellung_id": 4 }`
@@ -124,7 +143,7 @@ Eine Aufgabe:
 | `pflege` | `{}` | Aufgaben, Geräte oder Erledigtes haben sich geändert, oder Home Assistant antwortet wieder |
 | `batterien` | `{}` | Wechsel eingetragen oder zurückgenommen, oder Home Assistant antwortet wieder |
 | `material` | `{}` | Bestand oder Bestellung geändert |
-| `verbund` | `{}` | eine Verbindung zu Home Assistant, Styr oder Vink ist dazugekommen, weg oder geändert |
+| `verbund` | `{}` | eine Verbindung zu Home Assistant, Styr oder Vink hat sich geändert oder der Zustandsabruf ist ausgefallen |
 | `aufgabe_faellig` | `{aufgabe_id, titel, geraet, raum, stand, wichtig, faellig_am, text}` | eine Aufgabe wird `woche` oder `ueberfaellig` |
 | `aufgabe_erledigt` | `{erledigt_id, aufgabe_id, titel, geraet, am, quelle, wer}` | erledigt, von Hand oder von Home Assistant erkannt |
 | `batterie_gewechselt` | `{wechsel_id, name, zelltyp, am, quelle}` | Wechsel eingetragen |
@@ -189,7 +208,9 @@ Sekunden. Nur die Zahl steht im Link `/home-assistant?code=123456`.
 Den Zugriff bestätigt die angemeldete Person in der App.
 
 Mit `{"action":"redeem","app":"pleje","device_code":"…"}` erhält die Integration
-einmalig `api_key` für den Bereich `haushalt`. Bis zur Freigabe antwortet die
+einmalig `api_key` für den Bereich `lesen`. Nur mit **Änderungen in Pleje** gilt
+`haushalt`. Namen, Kosten und Notizen brauchen jeweils eine eigene Freigabe.
+Bis zur Freigabe antwortet die
 App mit 202. Bei fehlender Berechtigung oder vollem Schlüsselspeicher gilt 409,
 bei Ablehnung, Ablauf oder erneutem Abruf 410 und bei zu vielen Starts 429.
 Offene Anfragen verfallen nach fünf Minuten und bei einem Neustart.

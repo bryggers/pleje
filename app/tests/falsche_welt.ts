@@ -131,6 +131,11 @@ export function welt(o: { states?: Record<string, string>; /** Termine je Kalend
 			setTimeout(() => {
 				if (m.type === 'auth') return this.#sagen(m.access_token === TOKEN ? { type: 'auth_ok' } : { type: 'auth_invalid', message: 'nein' });
 				ws.fragen.push(m.type);
+				if (m.type === 'weather/subscribe_forecast' && !ws.ablehnen) {
+					this.#sagen({ id: m.id, type: 'result', success: true });
+					this.#sagen({ id: m.id, type: 'event', event: { type: 'daily', forecast: [{ datetime: '2027-01-03T11:00:00Z', templow: -2 }] } });
+					return;
+				}
 				const f = antworten[m.type];
 				this.#sagen(f && !ws.ablehnen ? { id: m.id, type: 'result', success: true, result: f() } : { id: m.id, type: 'result', success: false, error: { code: ws.ablehnen ?? 'unknown_command' } });
 			});

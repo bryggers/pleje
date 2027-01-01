@@ -4,7 +4,7 @@
  * eines Geräts (Spülmaschinentabs). Rein und getestet; gespeichert wird in
  * lib/server/material.ts. Batterien laufen nicht hierüber, die zählt Styr.
  */
-import { einheit_text, type Faelligkeit } from './faellig.ts';
+import { einheit_text, stand_nach_tagen, type Faelligkeit } from './faellig.ts';
 import { schlicht } from './umbruch.ts';
 
 export type Material = {
@@ -88,6 +88,8 @@ export type Posten = {
 	knapp: boolean;
 	/** Zu bestellen: Bedarf anstehender Aufgaben minus Bestand minus Unterwegs; wenn es knapp ist, was bis über `erinnern_ab` fehlt. */
 	fehlt: number;
+	/** Was heute im Regal fehlt, auch wenn es schon unterwegs ist. */
+	fehlt_insgesamt: number;
 	/** So viele kamen zuletzt dazu, als Vorschlag für das nächste Mal. */
 	zuletzt_dazu: number | null;
 	/** Steht es auf der Einkaufsliste in Styr? null: Styr fehlt, oder es wird nicht auf Vorrat gehalten. */
@@ -103,7 +105,7 @@ type Aufgabe = {
 	id: number;
 	titel: string;
 	art: string;
-	faellig: Pick<Faelligkeit, 'stand'>;
+	faellig: Pick<Faelligkeit, 'stand'> & Partial<Pick<Faelligkeit, 'tage'>>;
 	material: Material | null;
 	anleitung: { teilenummer: string | null; url: string | null };
 	felder: { bezugId: number | null };
@@ -114,8 +116,11 @@ type Aufgabe = {
  * Braucht die Aufgabe ihr Material bald? In den nächsten 30 Tagen, oder
  * sobald ihre Kauf-Aufgabe dran ist (die darf früher mahnen).
  */
-const steht_an = (a: Aufgabe) =>
-	a.faellig.stand === 'ueberfaellig' || a.faellig.stand === 'woche' || (a.art !== 'vorlauf' && a.faellig.stand === 'bald');
+const steht_an = (a: Aufgabe) => {
+	// Auch wenn die Bestellung die Kauf-Aufgabe ruhen lässt, bleibt ihr Bedarf bis zur Lieferung.
+	const stand = a.art === 'vorlauf' && a.faellig.tage != null ? stand_nach_tagen(a.faellig.tage) : a.faellig.stand;
+	return stand === 'ueberfaellig' || stand === 'woche' || (a.art !== 'vorlauf' && stand === 'bald');
+};
 
 export type Lager = Pick<Posten, 'id' | 'name' | 'bestand'> & Partial<Pick<Posten, 'einheit' | 'geraet' | 'zaehler' | 'erinnern_ab' | 'zuletzt_dazu'>>;
 
@@ -150,10 +155,12 @@ export function materialliste(alle: Lager[], offen: (Bestellung & { material_id:
 		const bedarf = new Map<number, number>();
 		for (const a of dazu) if (steht_an(a)) bedarf.set(a.art === 'vorlauf' ? (a.felder.bezugId ?? a.id) : a.id, a.material!.menge);
 		const summe = [...bedarf.values()].reduce((s, n) => s + n, 0);
-		const da = (m.bestand ?? 0) + unterwegs.reduce((s, b) => s + b.menge, 0);
+		const bestand = m.bestand ?? 0;
+		const da = bestand + unterwegs.reduce((s, b) => s + b.menge, 0);
 		const erinnern_ab = m.erinnern_ab ?? null;
 		// Ungezählt weiß niemand, ob es knapp ist.
 		const knapp = erinnern_ab !== null && m.bestand !== null && da <= erinnern_ab;
+		const fehlt = (wert: number) => Math.max(0, summe - wert, erinnern_ab !== null && m.bestand !== null && wert <= erinnern_ab ? erinnern_ab + 1 - wert : 0);
 		// Die Kauf-Aufgabe sagt nichts Neues, wenn die eigentliche dabeisteht.
 		const wofuer = dazu.filter((a) => a.art !== 'vorlauf' || !dazu.some((b) => b.id === a.felder.bezugId));
 		return {
@@ -165,7 +172,8 @@ export function materialliste(alle: Lager[], offen: (Bestellung & { material_id:
 			zaehler: m.zaehler ?? null,
 			erinnern_ab,
 			knapp,
-			fehlt: Math.max(0, summe - da, knapp ? erinnern_ab + 1 - da : 0),
+			fehlt: fehlt(da),
+			fehlt_insgesamt: fehlt(bestand),
 			zuletzt_dazu: m.zuletzt_dazu ?? null,
 			auf_der_liste: auf_vorrat(m) && einkaufsliste ? einkaufsliste.some((n) => gleicher_name(n, m.name)) : null,
 			unterwegs,

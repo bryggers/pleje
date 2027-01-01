@@ -169,6 +169,13 @@
       "when": 1798529871049,
       "tag": "0023_batterie_quelle",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798821088634,
+      "tag": "0024_ha_freigaben",
+      "breakpoints": true
     }
   ]
 }

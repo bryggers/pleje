@@ -10,6 +10,7 @@
 import { HA_APP_SLUG, HA_TOKEN, HA_URL } from '$app/env/private';
 import { gemerkt, json_holen } from './abruf';
 import { geaendert } from './ereignisse';
+import { fragen } from './ha_socket';
 import { kopf, verbindung } from './zugang';
 import { aufzaehlen } from '#lib/aufzaehlen';
 import { ha_deuten } from '#lib/zugang';
@@ -51,7 +52,10 @@ let nachsehen: ReturnType<typeof setTimeout> | undefined;
  */
 function ha_antwortet(ja: boolean) {
 	if (!ja) {
-		weg_seit ??= Date.now();
+		if (weg_seit === null) {
+			weg_seit = Date.now();
+			geaendert('verbund');
+		}
 		// Meist startet es nur neu. Nach zehn Minuten genügt, dass Pleje ohnehin alle fünf liest.
 		if (nachsehen || Date.now() - weg_seit > 10 * MINUTE) return;
 		nachsehen = setTimeout(() => {
@@ -87,6 +91,9 @@ export function ha_zustaende(): Promise<Map<string, HaZustand>> {
 	});
 }
 
+/** Das von der Integration eingerichtete Lesekonto darf keinen Dienst ausführen. */
+export const ha_lesekonto = async () => Boolean((await ha.zeile())?.ueberId);
+
 export async function ha_dienst(domain: string, dienst: string, daten: Record<string, unknown>) {
 	const z = await ha.noetig();
 	return json_holen<unknown>(`${z.url}/api/services/${domain}/${dienst}`, {
@@ -96,12 +103,18 @@ export async function ha_dienst(domain: string, dienst: string, daten: Record<st
 	});
 }
 
-/** Tagesvorhersage einer weather-Entity (liest nur, trotz POST). */
+type Wettertag = { datetime: string; templow?: number; precipitation?: number };
+
+/** Das Lesekonto der Integration abonniert die Vorhersage, ohne einen Gerätedienst aufzurufen. */
 export async function ha_vorhersage(entity: string | null) {
 	if (!entity) return [];
 	const z = await ha.noetig();
+	if (await ha_lesekonto()) {
+		const [tage] = await fragen(z, [{ type: 'weather/subscribe_forecast', entity_id: entity, forecast_type: 'daily' }]);
+		return Array.isArray(tage) ? tage as Wettertag[] : [];
+	}
 	const r = await json_holen<{
-		service_response?: Record<string, { forecast?: { datetime: string; templow?: number; precipitation?: number }[] }>;
+		service_response?: Record<string, { forecast?: Wettertag[] }>;
 	}>(`${z.url}/api/services/weather/get_forecasts?return_response`, {
 		method: 'POST',
 		headers: kopf(z),

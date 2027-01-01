@@ -175,7 +175,9 @@ export function verbindung(v: {
 			// Bei einer unterbrochenen HA-Vermittlung steht noch deren geliehener Schlüssel da.
 			// Erst der erfolgreiche Austausch hebt die Leihe auf. Ihre Herkunft bleibt erhalten.
 			const geliehen = bisher?.geliehen ?? false;
-			const ok = await ersetzen({ url, schluessel }, { ...werte, geliehen }, geliehen ? undefined : herkunft);
+			// Auch ein Lesekonto der Integration bleibt beim Prüfen desselben Tokens ein Lesekonto.
+			const behalten = geliehen || (v.dienst === 'ha' && bisher?.ueberId);
+			const ok = await ersetzen({ url, schluessel }, { ...werte, geliehen }, behalten ? undefined : herkunft);
 			// Hat sich dieselbe App inzwischen selbst gemeldet, ist sie verbunden, und ihr neuer Schlüssel gilt.
 			const da = ok ? null : await zeile();
 			if (!ok && (da?.url !== url || andere_instanz(da, werte))) throw new EingabeFehler(`Die Verbindung zu ${v.name} wurde inzwischen geändert. Bitte noch einmal prüfen.`, 409);

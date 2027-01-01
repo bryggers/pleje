@@ -5,13 +5,13 @@
 	 * Schlüssel, die der Verbund für Styr ausgestellt hat, gehören zur
 	 * Verbindung und gehen mit ihr.
 	 */
+	import { pfad } from '#lib/pfad';
 	import { onDestroy } from 'svelte';
 	import Formblatt from './Formblatt.svelte';
 	import { aktion, kam_an } from '#lib/aktion';
 	import { kopieren } from '#lib/kopieren';
 	import { ansagen } from '#lib/ansage';
 	import { gelesen, nachfragen } from '#lib/tippen';
-	import { EIN_SATZ } from '#lib/vorlesen';
 	import { klaeren } from '#lib/wecken';
 	import type { EinstellungenDaten } from '#lib/einstellungen';
 
@@ -32,7 +32,7 @@
 	} = $props();
 
 	let name = $state('');
-	let bereich = $state('haushalt');
+	let bereich = $state('lesen');
 	let neu = $state<{ name: string; klartext: string } | null>(null);
 	let fehler = $state<string | null>(null);
 	let sendet = $state(false);
@@ -49,7 +49,7 @@
 	$effect(() => {
 		if (offen && !war_offen) {
 			name = schluessel.some((s) => s.name === 'Home Assistant') ? '' : 'Home Assistant';
-			bereich = 'haushalt';
+			bereich = 'lesen';
 			neu = null;
 			fehler = null;
 			sicher = null;
@@ -157,7 +157,7 @@
 				</select>
 			</label>
 		</div>
-		<p class="blatt-fussnote">Für die Integration in Home Assistant „alles“ wählen. Was darüber erledigt wird, steht mit diesem Namen im Verlauf.</p>
+		<p class="blatt-fussnote">Für Home Assistant genügt „nur lesen“. Mit „alles“ kannst du dort auch Aufgaben erledigen und Verbindungen einrichten.</p>
 	</form>
 
 	{#if schluessel.length}
@@ -165,8 +165,11 @@
 		<div class="blatt-karte">
 			{#each schluessel as s (s.id)}
 				<div class="blatt-zeile">
-					<span class="wer" {...EIN_SATZ}>
+					<span class="wer">
 						<span>{s.name}</span>
+						{#if !s.fuer}
+							<a href={pfad('/home-assistant?zugang=' + s.id)} data-sveltekit-reload>Freigaben für Home Assistant</a>
+						{/if}
 						<span class="klein">{s.anfang}…&nbsp;· {s.bereich === 'lesen' ? 'nur lesen' : 'alles'}&nbsp;· {benutzt(s.zuletztBenutztAm)}</span>
 					</span>
 					{#if s.fuer}
@@ -179,6 +182,9 @@
 		</div>
 		<!-- Der Platz ist immer da, sonst läse VoiceOver den Satz nicht vor. -->
 		<div role="status">
+			{#if sicher && schluessel.some((s) => s.id === sicher && s.verbindetHa)}
+				<p class="blatt-fussnote blatt-fehler">Pleje trennt damit auch die Verbindung zu Home Assistant und erhält keine neuen Messwerte mehr.</p>
+			{/if}
 			{#if haengt_daran.length}
 				<p class="blatt-fussnote blatt-fehler">Darüber kam auch {haengt_daran.join(' und ')} herein. Danach dort oder hier einmal neu verbinden.</p>
 			{/if}
@@ -194,6 +200,8 @@
 		user-select: all;
 		-webkit-user-select: all;
 	}
+
+	.wer a { color: var(--akzent); font-size: var(--unterzeile); padding-block: var(--raum-2); }
 
 	.wer {
 		display: flex;

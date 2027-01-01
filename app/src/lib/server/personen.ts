@@ -17,6 +17,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { anmeldung_konfig } from './anmeldung_konfig';
+import { vergessen } from './abruf';
 import { db } from './db';
 import { apiSchluessel, benutzer, einladung, passwortLink, pushAnmeldung, sitzung, zugang, type Benutzer } from './db/schema';
 import { sitzung_beenden_hash } from './auth';
@@ -66,6 +67,7 @@ export async function person_entfernen(id: string, von: string, jetzt = new Date
 		return { b: { ...b, entferntAm: jetzt }, sitzungen, schluessel };
 	});
 	if (!schluessel) return b;
+	if (schluessel.length) vergessen('ha:');
 	// Einzeln beenden, damit die Refresh-Tokens beim Anbieter widerrufen
 	// werden. Schon vorher sperrt `sitzung_pruefen()` jede Sitzung einer
 	// entfernten Person, auch wenn hier etwas schiefgeht.

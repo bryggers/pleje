@@ -123,7 +123,9 @@
 					onchange={batterien_setzen}
 				/>
 			{/if}
-			<Schalter text="Batteriewechsel zurückmelden" checked={o.batterien_melden} onchange={(an) => setzen('batterien_melden', an ? 'an' : 'aus')} />
+			{#if !o.lesekonto}
+				<Schalter text="Batteriewechsel zurückmelden" checked={o.batterien_melden} onchange={(an) => setzen('batterien_melden', an ? 'an' : 'aus')} />
+			{/if}
 		{/if}
 	</div>
 	<div class="blatt-karte" data-sofort>
@@ -132,7 +134,9 @@
 	<p class="blatt-fussnote">
 		Wetter für Aufgaben, die vom Frost oder von trockenen Tagen abhängen, die PV-Prognose (kWh für heute) für solche, die auf Sonne warten.
 		{o.battery_notes
-			? 'Zurückgemeldet setzt Pleje bei einem Wechsel das Datum in Battery Notes.'
+			? o.lesekonto
+				? 'Mit dem Lesekonto sieht Pleje die Angaben aus Battery Notes. Neue Batteriewechsel bleiben in Pleje.'
+				: 'Wenn du die Rückmeldung einschaltest, setzt Pleje das Datum in Battery Notes.'
 			: 'Welche Zelle in ein Gerät gehört, weiß die Integration Battery Notes. Läuft sie in Home Assistant, zeigt Pleje es an.'}
 	</p>
 {/if}

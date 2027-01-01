@@ -4,7 +4,8 @@ import { kopplung, serveradresse } from '#lib/server/ha_kopplung';
 import { integration } from '#lib/server/ha_integration';
 import { db } from '#lib/server/db';
 import { apiSchluessel, benutzer } from '#lib/server/db/schema';
-import { schluessel_aufloesen } from '#lib/server/api_schluessel';
+import { actions } from '../src/routes/home-assistant/+page.server';
+import { schluessel_anlegen, schluessel_aufloesen } from '#lib/server/api_schluessel';
 
 const app = 'pleje';
 const post = (body: object) => new Request('https://haus.test/api/v1/home-assistant', {
@@ -29,7 +30,7 @@ it('erst nach der Bestätigung erhält genau ein Abruf einen gültigen Haushalts
 	const [b] = await db.insert(benutzer).values({ benutzername: 'anna', anzeigename: 'Anna' }).returning();
 	const a = await anmelden();
 	expect((await integration.anfrage(abholen(a.code))).status).toBe(202);
-	expect(integration.entscheiden(a.id, a.zahl, b.id)).toBe(true);
+	expect(integration.entscheiden(a.id, a.zahl, b.id, { aendern: true, daten: { namen: false, kosten: false, notizen: true } })).toBe(true);
 	expect(integration.entscheiden(a.id, a.zahl, b.id)).toBe(false);
 	expect(await db.$count(apiSchluessel)).toBe(0);
 	const antworten = await Promise.all([integration.anfrage(abholen(a.code)), integration.anfrage(abholen(a.code))]);
@@ -37,7 +38,7 @@ it('erst nach der Bestätigung erhält genau ein Abruf einen gültigen Haushalts
 	const r = antworten.find((r) => r.ok)!;
 	expect(r.headers.get('cache-control')).toBe('no-store');
 	const { api_key } = await r.json();
-	expect((await schluessel_aufloesen(api_key))?.bereich).toBe('haushalt');
+	expect(await schluessel_aufloesen(api_key)).toMatchObject({ bereich: 'haushalt', haFreigaben: { namen: false, kosten: false, notizen: true } });
 	expect(await db.$count(apiSchluessel)).toBe(1);
 });
 
@@ -98,4 +99,41 @@ it.each(['127.0.0.1', '127.0.0.2', 'localhost', 'haus.localhost', '[::1]', '0.0.
 
 it('schlägt nur die Basisadresse mit Port vor, ohne Pfad und Zahl', () => {
 	expect(serveradresse(new URL('https://haus.example.net:3100/home-assistant?code=123456'))).toBe('https://haus.example.net:3100');
+});
+
+it('neue Verbindungen dürfen ohne zusätzliche Freigaben nur lesen und niemals persönliche Angaben sehen', async () => {
+	const [b] = await db.insert(benutzer).values({ benutzername: 'alex', anzeigename: 'Alex' }).returning();
+	const a = await anmelden();
+	expect(integration.entscheiden(a.id, a.zahl, b.id)).toBe(true);
+	const { api_key } = await (await integration.anfrage(abholen(a.code))).json();
+	expect(await schluessel_aufloesen(api_key)).toMatchObject({ bereich: 'lesen', haFreigaben: { namen: false, kosten: false, notizen: false } });
+});
+
+const bestaetigen = async (id: string | null, felder: Record<string, string>, zugang?: string) => {
+	const url = new URL('https://haus.test/home-assistant');
+	if (zugang) url.searchParams.set('zugang', zugang);
+	const body = new FormData();
+	for (const [k, v] of Object.entries(felder)) body.set(k, v);
+	const request = new Request(url, { method: 'POST', body });
+	return actions.default({ request, url, locals: { benutzer: id ? { id } : null } } as Parameters<typeof actions.default>[0]);
+};
+
+it('die Bestätigungsseite koppelt ohne Haken nur lesend und speichert spätere Freigaben einzeln', async () => {
+	const [b] = await db.insert(benutzer).values({ benutzername: 'joh', anzeigename: 'Joh' }).returning();
+	const a = await anmelden();
+	const felder = { id: a.id, zahl: a.zahl, wahl: 'ja' };
+	expect(await bestaetigen(null, felder)).toMatchObject({ status: 401 });
+	expect(await bestaetigen(b.id, felder)).toEqual({ erlaubt: true });
+	const { api_key } = await (await integration.anfrage(abholen(a.code))).json();
+	const s = await schluessel_aufloesen(api_key);
+	expect(s).toMatchObject({ bereich: 'lesen', von: b.id, haFreigaben: { namen: false, kosten: false, notizen: false } });
+	const speichern = { id: s!.id, wahl: 'speichern', aendern: 'an', kosten: 'an', namen: 'nein' };
+	expect(await bestaetigen(b.id, speichern, 'anderer')).toMatchObject({ status: 404 });
+	expect(await bestaetigen(b.id, speichern, s!.id)).toEqual({ gespeichert: true });
+	expect(await schluessel_aufloesen(api_key)).toMatchObject({ bereich: 'haushalt', haFreigaben: { namen: false, kosten: true, notizen: false } });
+});
+
+it.each(['Home Assistant', 'Home Assistant (App)'])('auch ohne Client-Kennung bleiben Angaben für %s privat', async (name) => {
+	const { klartext } = await schluessel_anlegen({ name });
+	expect(await schluessel_aufloesen(klartext)).toMatchObject({ haFreigaben: { namen: false, kosten: false, notizen: false } });
 });

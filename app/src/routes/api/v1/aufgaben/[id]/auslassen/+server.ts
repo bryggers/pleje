@@ -8,5 +8,5 @@ export const POST: RequestHandler = antworten(async (e) => {
 	// Einen Körper brauchte es hier nie. Was nicht zu lesen ist, stört deshalb nicht.
 	const { termin }: { termin?: unknown } = await koerper(e.request).catch(() => ({}));
 	const erledigt_id = await auslassen(id, wer(e), tag_feld(termin, 'termin'));
-	return { erledigt_id, aufgabe: aufgabe_json(await aufgabe_lesen(id)) };
+	return { erledigt_id, aufgabe: aufgabe_json(await aufgabe_lesen(id), e.locals.schluessel?.haFreigaben) };
 });

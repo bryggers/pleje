@@ -1,3 +1,4 @@
+import { PRIVAT } from '#lib/ha_freigaben';
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import { json, redirect } from '@sveltejs/kit';
 import { dev } from '$app/env';
@@ -156,7 +157,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (s.bereich === 'lesen' && event.request.method !== 'GET' && event.request.method !== 'HEAD') {
 			return json({ fehler: 'Dieser Schlüssel darf nur lesen.' }, { status: 403 });
 		}
-		event.locals.schluessel = s;
+		// Auch selbst angelegte Schlüssel mit beliebigem Namen geben an die Integration nur Freigegebenes zurück.
+		event.locals.schluessel = !s.haFreigaben && event.request.headers.get('x-pleje-client') === 'home-assistant'
+			? { ...s, haFreigaben: PRIVAT }
+			: s;
 		return fertigen(await resolve(event));
 	}
 	// Prometheus soll merken, dass der Schlüssel fehlt, und nicht die Anmeldeseite lesen.

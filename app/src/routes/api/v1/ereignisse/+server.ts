@@ -8,7 +8,8 @@ import { strom_registrieren, zuhoeren } from '#lib/server/ereignisse';
 
 const HERZSCHLAG_MS = 25_000;
 
-export const GET: RequestHandler = ({ request }) => {
+export const GET: RequestHandler = ({ request, locals }) => {
+	const freigabe = locals.schluessel?.haFreigaben;
 	const kodierer = new TextEncoder();
 	let aufraeumen = () => {};
 	const strom = new ReadableStream<Uint8Array>({
@@ -21,7 +22,10 @@ export const GET: RequestHandler = ({ request }) => {
 				}
 			};
 			schreiben('retry: 3000\n: verbunden\n\n');
-			const abmelden = zuhoeren((e) => schreiben(`event: ${e.art}\ndata: ${JSON.stringify(e.daten)}\n\n`));
+			const abmelden = zuhoeren((e) => {
+				const daten = e.art === 'aufgabe_erledigt' && freigabe && !freigabe.namen ? { ...e.daten, wer: null } : e.daten;
+				schreiben(`event: ${e.art}\ndata: ${JSON.stringify(daten)}\n\n`);
+			});
 			const herz = setInterval(() => schreiben(': herzschlag\n\n'), HERZSCHLAG_MS);
 			herz.unref?.();
 			let austragen = () => {};
@@ -36,7 +40,7 @@ export const GET: RequestHandler = ({ request }) => {
 					// schon zu
 				}
 			};
-			austragen = strom_registrieren(() => aufraeumen());
+			austragen = strom_registrieren(() => aufraeumen(), locals.schluessel?.id);
 			request.signal.addEventListener('abort', () => aufraeumen());
 		},
 		cancel: () => aufraeumen()

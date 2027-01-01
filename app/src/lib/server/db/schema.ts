@@ -25,6 +25,7 @@ import {
 	index,
 	doublePrecision,
 	integer,
+	jsonb,
 	pgTable,
 	primaryKey,
 	real,
@@ -35,6 +36,7 @@ import {
 	uniqueIndex,
 	uuid
 } from 'drizzle-orm/pg-core';
+import type { Freigaben } from '../../ha_freigaben';
 import { sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 
@@ -133,6 +135,8 @@ export const apiSchluessel = pgTable('api_schluessel', {
 	anfang: text('anfang').notNull(),
 	/** `haushalt` (alles) oder `lesen`. */
 	bereich: text('bereich').notNull().default('haushalt'),
+	/** Freigaben der Integration. Andere Programme behalten ihren eigenen API-Vertrag. */
+	haFreigaben: jsonb('ha_freigaben').$type<Freigaben>(),
 	/** Vom Verbund ausgestellt für diese App (`styr`); „Trennen“ löscht ihn mit. */
 	fuer: text('fuer'),
 	/** Über diesen Schlüssel eingetauscht (Home Assistant vermittelt); wird er widerrufen, geht der hier mit. */

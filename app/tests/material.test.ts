@@ -88,6 +88,13 @@ describe('materialliste', () => {
 		const mit = (stand: Stand) => materialliste(lager(0), [], [a(1, 'spaeter', m(0)), a(2, stand, m(0), { art: 'vorlauf', bezugId: 1 })])[0].fehlt;
 		expect([mit('woche'), mit('bald')]).toEqual([1, 0]);
 	});
+	it('eine bereits bestellte Anschaffung zählt bis zur Lieferung als fehlend, ein Vorratskauf nicht', () => {
+		const offen = [{ id: 7, material_id: 1, menge: 1, bestellt_am: '2026-12-22' }];
+		const kauf = { ...a(2, 'spaeter', m(0, 1), { art: 'vorlauf', bezugId: 1 }), faellig: mit_material('vorlauf', f, m(0, 1)) };
+		expect(materialliste(lager(0), offen, [kauf])[0]).toMatchObject({ fehlt: 0, fehlt_insgesamt: 1 });
+		expect(materialliste(lager(0), offen, [])[0]).toMatchObject({ fehlt: 0, fehlt_insgesamt: 0 });
+		expect(materialliste(lager(1), offen, [a(1, 'woche', m(1, 1, 4))])[0]).toMatchObject({ fehlt: 2, fehlt_insgesamt: 3 });
+	});
 	it('Bestelltes fehlt nicht mehr, bleibt aber stehen', () => {
 		const [p] = materialliste(lager(0), [{ id: 7, material_id: 1, menge: 1, bestellt_am: '2026-12-22' }], [a(1, 'woche', m(0, 1))]);
 		expect([p.fehlt, p.unterwegs.length, zu_bestellen(p)]).toEqual([0, 1, true]);

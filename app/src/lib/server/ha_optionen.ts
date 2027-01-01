@@ -1,7 +1,7 @@
 /** Einstellungen › Home Assistant: was dort zu finden ist, Wetter, PV-Prognose und was Pleje mit den Batterien macht. */
 import { einstellung_lesen, einstellung_setzen } from './einstellung';
 import { EingabeFehler } from './fehler';
-import { entity_gueltig, ha, ha_wetter_entity, ha_zustaende } from './ha';
+import { entity_gueltig, ha, ha_lesekonto, ha_wetter_entity, ha_zustaende } from './ha';
 import { ha_gefunden, type Gefunden } from './ha_uebernehmen';
 import { batterien_melden, batterien_mit_stand } from './pflege';
 import { batterien_alle_setzen, batterien_auswahl, PV_STANDARD } from './quelle';
@@ -19,6 +19,7 @@ export type HaOptionen = {
 	pv: string;
 	/** Gibt es den Sensor von Forecast.Solar, den Pleje sonst nimmt? */
 	pv_standard: boolean;
+	lesekonto: boolean;
 	batterien_melden: boolean;
 	/** Nur mit Battery Notes gibt es etwas zurückzumelden und etwas auszuwählen. */
 	battery_notes: boolean;
@@ -46,6 +47,7 @@ export async function ha_optionen(): Promise<HaOptionen | null> {
 			.sort((a, b) => a.name.localeCompare(b.name, 'de')),
 		pv: (await einstellung_lesen('pv_entity')) ?? '',
 		pv_standard: alle.has(PV_STANDARD),
+		lesekonto: await ha_lesekonto(),
 		batterien_melden: await batterien_melden(),
 		battery_notes: auswahl.battery_notes,
 		batterien_alle: auswahl.alle,
@@ -55,7 +57,10 @@ export async function ha_optionen(): Promise<HaOptionen | null> {
 
 /** Eine davon setzen; leer heißt wieder Standard. */
 export async function ha_option_setzen(was: string, wert: string) {
-	if (was === 'batterien_melden') return einstellung_setzen(was, wert === 'an' ? 'an' : 'aus');
+	if (was === 'batterien_melden') {
+		if (wert === 'an' && await ha_lesekonto()) throw new EingabeFehler('Mit dem Lesekonto kann Pleje keine Batteriewechsel zurückmelden.');
+		return einstellung_setzen(was, wert === 'an' ? 'an' : 'aus');
+	}
 	if (was === 'batterien_alle') return batterien_alle_setzen(wert === 'an');
 	if (was !== 'wetter' && was !== 'pv') throw new EingabeFehler('Diese Einstellung gibt es nicht.');
 	if (wert && (!entity_gueltig(wert) || (was === 'wetter') !== wert.startsWith('weather.'))) throw new EingabeFehler('Das ist keine passende Entity.');

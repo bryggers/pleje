@@ -94,6 +94,8 @@ Tippe auf **Aus Vorlagen wählen › Spülmaschine › Ein Gerät anlegen**.
 trage das Datum der letzten Reinigung ein. Nach **Sichern** siehst du,
 wann das Sieb wieder dran ist. Dafür brauchst du kein Home Assistant.
 
+[Verbinde Pleje mit Home Assistant](docs/verbindungen.md#über-home-assistant), indem du die sechsstellige Zahl vergleichst und die Freigaben auswählst. Für Sensoren, Kalender und Fragen an Assist genügen Leserechte.
+
 Die App auf dem Home-Bildschirm und die Mitteilungen brauchen [HTTPS](docs/installation.md#https).
 
 ## Anleitungen

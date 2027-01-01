@@ -271,7 +271,7 @@ describe('Home Assistant startet neu, und seine Integration fragt sofort nach', 
 		w.ha.state = 'STARTING';
 		expect(await fragen()).toBe(false);
 		await warten(2);
-		expect(gehoert).toEqual([]);
+		expect(gehoert.splice(0)).toEqual(['verbund']);
 		w.ha.state = 'RUNNING';
 		await warten(0.5);
 		expect(gehoert).toEqual(['pflege', 'batterien']);
@@ -291,7 +291,7 @@ describe('Home Assistant startet neu, und seine Integration fragt sofort nach', 
 		expect(vi.getTimerCount()).toBe(0);
 		w.aus.clear();
 		await warten(20);
-		expect(gehoert).toEqual([]);
+		expect(gehoert.splice(0)).toEqual(['verbund']);
 		expect(await fragen()).toBe(true);
 		expect(gehoert).toEqual(['pflege', 'batterien']);
 	});

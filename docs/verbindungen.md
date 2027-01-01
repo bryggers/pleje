@@ -10,7 +10,8 @@ und Vink. Aufgaben nach Datum laufen auch ohne Verbindung.
 | Vink | gewechselte Batterien und Erledigtes, am Alarm eingetragen | Alarme für wichtige überfällige Aufgaben und Batterien ohne Ersatz, dazu Zelltyp und Vorrat am Alarm |
 | [Hus](https://github.com/bryggers/hus) über Home Assistant | was du in Hus abhakst oder wieder öffnest | Aufgaben und Material auf der Seite des Geräts |
 
-Für Hus genügt die [Pleje-Integration in Home Assistant](https://github.com/bryggers/pleje-homeassistant).
+Für die Anzeige in Hus genügt die [Pleje-Integration in Home Assistant](https://github.com/bryggers/pleje-homeassistant).
+Zum Abhaken und Zurücknehmen erlaube **Änderungen in Pleje**.
 [Verbinde Hus mit demselben Home Assistant](https://docs.brygge.rs/hus-verbinden/).
 Heißt das Gerät in beiden Apps gleich, fragt Hus auf der Geräteseite, ob es
 dasselbe ist. Sonst wählst du es unter **Einstellungen › Raum › Gerät › Pflege** aus.
@@ -116,18 +117,83 @@ Home Assistant › Integration einrichten** oder gehe direkt zu
    öffne **Einstellungen › Geräte & Dienste › Integration hinzufügen › Pleje**.
 2. Gib die Adresse ein, unter der Home Assistant Pleje erreicht. Lass den
    Schlüssel leer und öffne den Link neben der Zahl.
-3. Vergleiche beide Zahlen. Stimmen sie überein, tippe in Pleje auf
-   **Erlauben** und bestätige in Home Assistant. Die Zahl gilt fünf Minuten.
-4. Lass **Pleje darf … aus Home Assistant lesen** ausgewählt, wenn du zum
-   Beispiel Batteriestände sehen möchtest. Home Assistant legt dafür einen
-   Benutzer ohne Administratorrechte an. Ist Styr eingerichtet, kannst du
-   beide Apps gleich verbinden.
+3. Vergleiche die Zahlen. Stimmen sie überein, wähle in Pleje die Freigaben
+   und tippe auf **Erlauben**. Die Zahl gilt fünf Minuten.
+4. Bestätige in Home Assistant. Wenn du Änderungen erlaubt hast, kannst du
+   jetzt auch den Zugriff von Pleje auf Home Assistant und die Verbindung
+   zu Styr einzeln einschalten. Beide sind zunächst aus.
 
-Bei älteren Versionen legst du unter **Einstellungen › Schlüssel** einen
-Schlüssel für Home Assistant an, der **alles** darf. Dort kannst du auch
-den automatisch angelegten Schlüssel wieder löschen.
+Läuft Pleje als App in Home Assistant, bestätige die gefundene Integration.
+Die App bekommt ihre Messwerte bereits vom Supervisor.
 
-Läuft Pleje als App in Home Assistant, bestätige einfach die gefundene Integration.
+### Was Home Assistant lesen und ändern darf
+
+Neue Verbindungen dürfen Aufgaben, Geräte, Batterien und Material lesen.
+Für die Übersicht, den Kalender und Fragen an Assist genügt das. Die Titel
+von Aufgaben, Geräten und Räumen bleiben sichtbar. Schreibe persönliche
+Angaben deshalb lieber in die Notizen.
+
+| Zusätzliche Freigabe | Was sie erlaubt |
+|---|---|
+| Änderungen in Pleje | Aufgaben abhaken, verschieben oder auslassen, Erledigungen zurücknehmen, Material und Batterien verwalten und Apps verbinden |
+| Namen bei Erledigungen | Wer etwas erledigt hat, im Verlauf und in den Ereignissen |
+| Kosten im Verlauf | Beträge bei erledigten Aufgaben |
+| Notizen in Aufgaben, Kalender und Verlauf | Die persönlichen Notizen aus diesen drei Bereichen |
+
+Alle vier Schalter sind bei der Kopplung aus. Ändere sie jederzeit in Pleje
+unter **Einstellungen › Schlüssel › Freigaben für Home Assistant** beim
+passenden Schlüssel. Bei der App heißt er **Home Assistant (App)**.
+Für vorhandene Verbindungen bleibt die Berechtigung zum Ändern erhalten,
+wenn sie schon erteilt war. Die drei persönlichen Angaben bleiben ohne
+Freigabe privat. Bereits übertragene Angaben können im Verlauf von Home
+Assistant bleiben.
+
+Bei älteren Versionen kannst du einen eigenen Schlüssel unter
+**Einstellungen › Schlüssel** anlegen. Wähle **nur lesen** für die Anzeige
+oder **alles** für Änderungen. Nutze einen eigenen Schlüssel je Programm.
+Die Freigaben gelten für alle, die denselben Schlüssel verwenden.
+
+### Was Pleje aus Home Assistant liest
+
+Wenn du Messwerte in Docker brauchst, erlaube **Änderungen in Pleje** und
+wähle in Home Assistant **Einstellungen › Geräte & Dienste › Pleje ›
+Konfigurieren**. Schalte **Pleje darf Zustände in Home Assistant lesen** ein.
+Gib die Adresse an, unter der dein Pleje-Server Home Assistant erreicht.
+
+Home Assistant legt ein Lesekonto namens „Pleje“ an. Es kann alle Zustände
+und Attribute sowie Geräte und Räume sehen. Pleje nutzt sie für Batterien,
+Zähler, Wetter und ausgewählte Kalender. Das Konto darf keine Geräte
+steuern. Die Integration stellt ihre bisherigen Konten beim Start auf
+Leserechte um. Manuell eingerichtete Zugänge und der Supervisor behalten
+ihre eigenen Rechte.
+
+Die beiden Richtungen sind unabhängig. Wenn du später **Änderungen in Pleje**
+ausschaltest, bekommt Pleje weiter Messwerte. Unter **Verbindungen › Home
+Assistant** kannst du den Abruf trennen. Widerrufst du den Schlüssel, entfernt
+Pleje auch den darüber eingerichteten Zugang. Entfernst du die Integration,
+löscht Home Assistant das Lesekonto.
+
+### Sensoren und Sprachsteuerung
+
+Home Assistant zeigt getrennt, was heute fällig und was heute erledigt ist.
+Überfälliges zählt separat. Ausgelassene Aufgaben und Batteriewechsel zählen
+nicht als erledigte Aufgaben. Das nächste Fälligkeitsdatum ist der früheste
+bekannte Termin ab heute. Ein Gerät mit mehreren fälligen oder überfälligen
+Aufgaben zählt einmal. Bei Aufgaben ohne Datum gilt der Stand des Zählers.
+
+Ein bestellter Filter fehlt bis zur Lieferung, muss aber nicht erneut bestellt
+werden. **Fehlendes Material** zählt die Artikel, **Ausstehende Lieferungen**
+die offenen Bestellungen. **Verbindung von Pleje zu Home Assistant** zeigt, ob Pleje
+Zustände abrufen kann. **Live-Verbindung** überwacht in der anderen Richtung,
+ob Home Assistant Ereignisse von Pleje empfängt.
+
+Unter **Konfigurieren** kannst du **Sensor pro Aufgabe** und **Sensor pro
+Gerät** unabhängig einschalten. Beide sind zunächst aus.
+
+Frag Assist zum Beispiel „Was ist heute in Pleje fällig?“, „Welche Wartungen
+stehen diese Woche an?“ oder „Was ist in Pleje überfällig?“. Diese Woche
+reicht von heute bis einschließlich Sonntag. Für Zähler ohne festen Termin
+fragst du „Was ist in Pleje fällig?“.
 
 ## Home Assistant ohne Integration
 
@@ -200,7 +266,8 @@ Nach dem Verbinden steht im selben Blatt, was Pleje gefunden hat: Geräte zum
   wischen, **Ausblenden**.
   - Welche Zelle hineingehört und wann sie zuletzt gewechselt wurde, weiß die Integration
     [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes). Läuft sie, gehen ihre Angaben vor, und Pleje zeigt
-    auch, was zu besorgen ist. Mit **Batteriewechsel zurückmelden** setzt Pleje dort das Datum.
+    auch, was zu besorgen ist. Mit **Batteriewechsel zurückmelden** setzt Pleje dort das Datum,
+    wenn der Zugang das erlaubt. Mit dem Lesekonto der Integration bleibt der Wechsel in Pleje.
   - Lief Battery Notes schon, als Pleje dazukam, zeigt Pleje nur die Geräte, die dort stehen. Mit **Auch Geräte ohne
     Battery Notes** im Blatt der Verbindung kommen die übrigen dazu.
 - **Wetter:** Pleje nimmt die erste Wetter-Entität. Eine andere wählst du im

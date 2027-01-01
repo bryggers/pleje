@@ -19,6 +19,10 @@ Personen, Aufkleber. Am iPhone fahren sie als Blatt vom Profilbild herunter, ab
 (`VerbindungBlatt`): Server und Schlüssel, „Verbinden“ prüft, darunter „So
 geht’s“ mit Link auf die richtige Seite drüben.
 
+Unter **Schlüssel** öffnet **Freigaben für Home Assistant** dieselben vier
+Schalter wie die Bestätigung mit der sechsstelligen Zahl. Änderungen,
+Namen bei Erledigungen, Kosten und Notizen lassen sich getrennt freigeben.
+
 **Links in andere Apps** (Home Assistant, Styr, Vink, Paperless) bekommen
 `onclick={nach_safari}` (`lib/nach_safari.ts`). Vom Home-Bildschirm aus öffnete iOS sie
 sonst in einem Fenster innerhalb von Pleje, ohne die Anmeldung aus Safari. Direkt in eine

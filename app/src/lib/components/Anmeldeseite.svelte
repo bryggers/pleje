@@ -76,7 +76,7 @@
 		gap: var(--raum-3);
 	}
 
-	.inhalt :global(:is(.haupt, .neben)) {
+	.inhalt :global(:is(a, button):is(.haupt, .neben)) {
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -93,17 +93,17 @@
 		box-sizing: border-box;
 	}
 
-	.inhalt :global(.haupt) {
+	.inhalt :global(:is(a, button).haupt) {
 		background: var(--akzent);
 		color: var(--text-auf-akzent);
 	}
 
-	.inhalt :global(.neben) {
+	.inhalt :global(:is(a, button).neben) {
 		background: var(--akzent-leise);
 		color: var(--akzent);
 	}
 
-	.inhalt :global(:is(.haupt, .neben):disabled) {
+	.inhalt :global(:is(a, button):is(.haupt, .neben):disabled) {
 		opacity: 0.5;
 		cursor: default;
 	}

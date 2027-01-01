@@ -21,7 +21,7 @@ export type KalenderEintrag = {
 	beschreibung: string | null;
 };
 
-export function kalender(aufgaben: Aufgabe[], erledigt: Erledigt[], von: string, bis: string, heute: string): KalenderEintrag[] {
+export function kalender(aufgaben: Aufgabe[], erledigt: Erledigt[], von: string, bis: string, heute: string, mit_notizen = true): KalenderEintrag[] {
 	const nach_id = new Map<number, JahrAufgabe>(aufgaben.map((a) => [a.id, a]));
 	const kuenftig = aufgaben.flatMap((a) =>
 		[...new Set(termine(a, nach_id, heute, bis))]
@@ -35,7 +35,7 @@ export function kalender(aufgaben: Aufgabe[], erledigt: Erledigt[], von: string,
 				raum: a.raum,
 				art: 'faellig',
 				wichtig: a.wichtig,
-				beschreibung: [schlicht(a.termine?.find((t) => t.am === datum || (t.am < heute && datum === heute))?.text ?? a.faellig.rhythmus), a.notiz].filter(Boolean).join('\n') || null
+				beschreibung: [schlicht(a.termine?.find((t) => t.am === datum || (t.am < heute && datum === heute))?.text ?? a.faellig.rhythmus), mit_notizen && a.notiz].filter(Boolean).join('\n') || null
 			}))
 	);
 	const vergangen = erledigt
@@ -49,7 +49,7 @@ export function kalender(aufgaben: Aufgabe[], erledigt: Erledigt[], von: string,
 			raum: null,
 			art: 'erledigt',
 			wichtig: false,
-			beschreibung: e.notiz
+			beschreibung: mit_notizen ? e.notiz : null
 		}));
 	return [...vergangen, ...kuenftig].sort((x, y) => (x.datum < y.datum ? -1 : x.datum > y.datum ? 1 : x.titel.localeCompare(y.titel, 'de')));
 }

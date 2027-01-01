@@ -2,6 +2,10 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2027-01-01: **Noch nicht veröffentlicht · Freigaben für Home Assistant.** Neue Verbindungen dürfen zunächst lesen. Änderungen, Namen, Kosten und Notizen gibst du einzeln frei. Unter **Einstellungen › Schlüssel** kannst du das später ändern.
+  - Die Integration zeigt heute fällige und erledigte Aufgaben, die nächste Fälligkeit, fehlendes Material, ausstehende Lieferungen, Geräte mit Wartungsbedarf und den Verbindungsstand. Sensoren je Gerät und Aufgabe gibt es auf Wunsch.
+  - Assist unterscheidet heute, diese Woche und überfällig. Für Messwerte und Wetter nutzt die Integration auf Wunsch ein eigenes Lesekonto.
+
 - 2027-01-01: **0.5.7 · Home Assistant ohne Schlüsselkopie verbinden.** Öffne **Einstellungen › Home Assistant › Integration einrichten**. Gib in Home Assistant die Adresse von Pleje ein und lass das Schlüsselfeld leer. Vergleiche die sechsstellige Zahl in beiden Apps und bestätige den Zugriff.
 
 - 2026-12-31: **0.5.6 · Styr und Vink nach dem Trennen wiederfinden.** Trennst du die Verbindung in Styr oder Vink, bietet Pleje die App unter **Gefunden** wieder an. Die Einstellungen können dabei offen bleiben.

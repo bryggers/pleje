@@ -5,12 +5,14 @@
  * (hooks.server.ts).
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { and, desc, eq, inArray, lt, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
+import { vergessen } from './abruf';
 import { db } from './db';
 import { apiSchluessel, benutzer, zugang } from './db/schema';
-import { alle_stroeme_schliessen, geaendert } from './ereignisse';
+import { alle_stroeme_schliessen, geaendert, stroeme_schliessen } from './ereignisse';
 import { EingabeFehler } from './fehler';
 import { KLOPFEN_MS } from '#lib/nachbar';
+import { PRIVAT, type Freigaben } from '#lib/ha_freigaben';
 import { ist_uuid } from '#lib/uuid';
 
 export const BEREICHE = ['haushalt', 'lesen'] as const;
@@ -44,6 +46,7 @@ export async function schluessel_anlegen(
 	o: {
 		name: string;
 		bereich?: Bereich;
+		haFreigaben?: Freigaben;
 		von?: string | null;
 		fuer?: 'styr' | 'vink' | null;
 		/** Kennung des Schlüssels, über den dieser hier eingetauscht wurde. */
@@ -64,6 +67,7 @@ export async function schluessel_anlegen(
 			hash: hash(klartext),
 			anfang: klartext.slice(0, 10),
 			bereich: o.bereich ?? 'haushalt',
+			haFreigaben: o.haFreigaben,
 			angelegtVon: o.von ?? null,
 			fuer: o.fuer ?? null,
 			ueberId: o.ueber ?? null,
@@ -81,6 +85,8 @@ export async function schluessel_liste() {
 			name: apiSchluessel.name,
 			anfang: apiSchluessel.anfang,
 			bereich: apiSchluessel.bereich,
+			haFreigaben: apiSchluessel.haFreigaben,
+			verbindetHa: sql<boolean>`exists (select 1 from ${zugang} where ${zugang.dienst} = 'ha' and ${zugang.ueberId} = ${apiSchluessel.id})`,
 			fuer: apiSchluessel.fuer,
 			ueberId: apiSchluessel.ueberId,
 			vonId: apiSchluessel.angelegtVon,
@@ -113,6 +119,10 @@ export async function schluessel_loeschen(welche: SQL | undefined, tx: Tx): Prom
 		.where(or(inArray(apiSchluessel.id, ids), inArray(apiSchluessel.ueberId, ids)));
 	const dienste = PARTNER.filter((p) => apps.some((a) => a.fuer === p));
 	await verbindungen_kappen(or(inArray(zugang.ueberId, ids), dienste.length ? inArray(zugang.dienst, dienste) : undefined), tx);
+	// Den vermittelten Token mit widerrufen. Sonst bliebe er ohne Herkunft als manueller Zugang stehen.
+	await tx.update(zugang)
+		.set({ url: null, schluessel: null, link: null, instanzId: null, gegenseitig: false, angelegtVon: null, geaendertAm: new Date() })
+		.where(and(eq(zugang.dienst, 'ha'), inArray(zugang.ueberId, ids)));
 	await tx.delete(apiSchluessel).where(inArray(apiSchluessel.id, ids));
 	return weg;
 }
@@ -128,6 +138,7 @@ export async function schluessel_widerrufen(id: string): Promise<boolean> {
 		return schluessel_loeschen(eq(apiSchluessel.id, id), tx);
 	});
 	if (!weg.length) return false;
+	vergessen('ha:');
 	alle_stroeme_schliessen();
 	geaendert('verbund');
 	return true;
@@ -185,6 +196,7 @@ export type Treffer = {
 	id: string;
 	name: string;
 	bereich: Bereich;
+	haFreigaben?: Freigaben;
 	/** Gehört dieser App im Verbund; dort darf er nur ihre eigene Verbindung ändern. */
 	fuer: string | null;
 	/** Über welchen Schlüssel er eingetauscht wurde und wer ihn angelegt hat. */
@@ -207,11 +219,25 @@ export async function schluessel_aufloesen(klartext: string, { probe = false } =
 	// Entstand er genau, während die Person entfernt wurde, ist er noch da und gilt trotzdem nicht.
 	if (!z || z.entfernt) return null;
 	const { s } = z;
-	const treffer = { id: s.id, name: s.name, fuer: s.fuer, ueber: s.ueberId, von: s.angelegtVon };
+	// Der Supervisor legt den App-Schlüssel direkt in der Datenbank an.
+	const haFreigaben = s.haFreigaben ?? (!s.fuer && ['Home Assistant', 'Home Assistant (App)'].includes(s.name) ? PRIVAT : undefined);
+	const treffer = { ...(haFreigaben && { haFreigaben }), id: s.id, name: s.name, fuer: s.fuer, ueber: s.ueberId, von: s.angelegtVon };
 	if (s.bereich === 'klopfen') return Date.now() - s.angelegtAm.getTime() < KLOPFEN_MS ? { ...treffer, bereich: 'klopfen' } : null;
 	if (Date.now() - (s.zuletztBenutztAm?.getTime() ?? 0) > 60_000) {
 		await db.update(apiSchluessel).set({ zuletztBenutztAm: new Date() }).where(eq(apiSchluessel.id, s.id));
 		if (s.fuer && !probe) await verbund_weg(and(eq(apiSchluessel.fuer, s.fuer), lt(apiSchluessel.angelegtAm, s.angelegtAm), sql`${apiSchluessel.angelegtAm} < ${eben}`));
 	}
 	return { ...treffer, bereich: ist_bereich(s.bereich) ? s.bereich : 'lesen' };
+}
+
+/** Eine Person in Pleje ändert nur den ausgewählten Zugang. Laufende Ereignisabos lesen die Rechte beim Wiederverbinden neu. */
+export async function ha_freigaben_setzen(id: string, aendern: boolean, daten: Freigaben) {
+	if (!ist_uuid(id)) return false;
+	const [z] = await db.update(apiSchluessel)
+		.set({ haFreigaben: daten, bereich: aendern ? 'haushalt' : 'lesen' })
+		.where(and(eq(apiSchluessel.id, id), isNull(apiSchluessel.fuer), inArray(apiSchluessel.bereich, [...BEREICHE])))
+		.returning({ id: apiSchluessel.id });
+	if (!z) return false;
+	stroeme_schliessen(id);
+	return true;
 }

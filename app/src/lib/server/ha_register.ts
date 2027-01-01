@@ -10,11 +10,11 @@
 import { gemerkt, noch_da, vergessen } from './abruf';
 import { ha, ha_zustaende } from './ha';
 import { grund } from './log';
-import type { Zugang } from './zugang';
+import { fragen } from './ha_socket';
+export { websocket_adresse } from './ha_socket';
 import type { HaGeraet } from '#lib/ha_geraete';
 import { geraete_zusammensetzen, type Register, type RohEntity, type RohGeraet, type RohRaum } from '#lib/ha_zusammen';
 
-const ZEITLIMIT_MS = 8000;
 const SPEICHER_MS = 5 * 60_000;
 /** So lange fragt Pleje nach einem Fehlschlag nicht wieder: Sonst wartete jede Seite von vorn. */
 const PAUSE_MS = 60_000;
@@ -22,47 +22,6 @@ const PAUSE_MS = 60_000;
 const WARTEN_MS = 3000;
 
 const LISTEN = ['config/device_registry/list', 'config/entity_registry/list_for_display', 'config/area_registry/list'] as const;
-
-/** Der Supervisor hat seinen eigenen Weg, sonst liegt sie neben der REST-Schnittstelle. */
-export const websocket_adresse = (url: string) => `${url.replace(/\/+$/, '').replace(/^http/, 'ws')}${/^https?:\/\/supervisor\/core\/?$/.test(url) ? '/websocket' : '/api/websocket'}`;
-
-/** Stellt alle Fragen in einer Verbindung. Wirft, wenn eine davon scheitert. */
-function fragen(z: Zugang, was: readonly string[]): Promise<unknown[]> {
-	return new Promise((fertig, scheitern) => {
-		const ws = new WebSocket(websocket_adresse(z.url));
-		const antworten: unknown[] = [];
-		let offen = was.length;
-		const ende = (fehler?: string) => {
-			clearTimeout(uhr);
-			ws.onmessage = ws.onerror = ws.onclose = null;
-			ws.close();
-			if (fehler) scheitern(new Error(fehler));
-			else fertig(antworten);
-		};
-		const uhr = setTimeout(() => ende('Home Assistant antwortet nicht über Websocket.'), ZEITLIMIT_MS);
-		// Der Browser-Baustein nennt keinen Grund, auch Node nicht.
-		ws.onerror = () => ende('Die Websocket-Verbindung zu Home Assistant kam nicht zustande.');
-		ws.onclose = () => ende('Home Assistant hat die Websocket-Verbindung geschlossen.');
-		ws.onmessage = (e) => {
-			let m: { type?: string; id?: number; success?: boolean; result?: unknown; error?: { code?: string } };
-			try {
-				m = JSON.parse(String(e.data));
-			} catch {
-				return ende('Home Assistant schickt über Websocket etwas anderes als JSON.');
-			}
-			// `null` ist auch JSON. Hier geworfen, beendete es den ganzen Server.
-			if (typeof m !== 'object' || m === null) return ende('Home Assistant schickt über Websocket etwas anderes als erwartet.');
-			if (m.type === 'auth_required') ws.send(JSON.stringify({ type: 'auth', access_token: z.schluessel }));
-			else if (m.type === 'auth_invalid') ende('Home Assistant lehnt den Token über Websocket ab.');
-			else if (m.type === 'auth_ok') was.forEach((type, i) => ws.send(JSON.stringify({ id: i + 1, type })));
-			else if (m.type === 'result' && m.id) {
-				if (!m.success) return ende(`Home Assistant lehnt „${was[m.id - 1]}“ ab: ${m.error?.code ?? 'ohne Grund'}.`);
-				antworten[m.id - 1] = m.result;
-				if (--offen === 0) ende();
-			}
-		};
-	});
-}
 
 /**
  * Wie dringend: `gleich` nimmt, was da ist, und wartet sonst nicht lange, `geduldig` wartet, bis Home Assistant geantwortet hat,

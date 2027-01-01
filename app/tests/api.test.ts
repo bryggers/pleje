@@ -2,7 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '#lib/server/db';
 import { benutzer, erledigt, material, zugang } from '#lib/server/db/schema';
-import { schluessel_anlegen, schluessel_liste, schluessel_widerrufen } from '#lib/server/api_schluessel';
+import { ha_freigaben_setzen, schluessel_anlegen, schluessel_liste, schluessel_widerrufen } from '#lib/server/api_schluessel';
+import { einstellung_setzen } from '#lib/server/einstellung';
+import { ha_option_setzen, ha_optionen } from '#lib/server/ha_optionen';
+import { batterien_melden } from '#lib/server/pflege';
+import { ha, ha_vorhersage } from '#lib/server/ha';
 import { antworten } from '#lib/server/api_v1';
 import { zuhoeren, type Ereignis } from '#lib/server/ereignisse';
 import { heute, plus } from '#lib/faellig';
@@ -13,7 +17,7 @@ import { HA, STYR, STYR_KEY, TOKEN, welt } from './falsche_welt';
 let token = '';
 beforeEach(async () => {
 	await leeren();
-	token = (await schluessel_anlegen({ name: 'Home Assistant' })).klartext;
+	token = (await schluessel_anlegen({ name: 'Werkstatt' })).klartext;
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -138,9 +142,9 @@ describe('Aufgaben', () => {
 		expect(r.status).toBe(200);
 		expect(r.daten).toMatchObject({ titel: 'Filter tauschen', am: heute(), naechste: { stand: 'spaeter', faellig_am: plus(heute(), 6, 'monate') } });
 		expect(gehoert.map((e) => e.art)).toEqual(['aufgabe_erledigt', 'pflege', 'material']);
-		expect(gehoert[0].daten).toMatchObject({ titel: 'Filter tauschen', geraet: 'Lüftung', wer: 'Home Assistant', quelle: 'hand' });
+		expect(gehoert[0].daten).toMatchObject({ titel: 'Filter tauschen', geraet: 'Lüftung', wer: 'Werkstatt', quelle: 'hand' });
 		const v = (await rufen('GET', '/api/v1/erledigt', { token })).daten.eintraege;
-		expect(v).toEqual([expect.objectContaining({ id: r.daten.erledigt_id, kosten: 38.9, wer: 'Home Assistant', aufgabe_id: a.id, notiz: 'neu' })]);
+		expect(v).toEqual([expect.objectContaining({ id: r.daten.erledigt_id, kosten: 38.9, wer: 'Werkstatt', aufgabe_id: a.id, notiz: 'neu' })]);
 		expect((await rufen('DELETE', `/api/v1/erledigt/${r.daten.erledigt_id}`, { token })).daten.zurueckgenommen).toBe(true);
 		expect((await rufen('DELETE', `/api/v1/erledigt/${r.daten.erledigt_id}`, { token })).status).toBe(404);
 	});
@@ -194,13 +198,13 @@ describe('Material', () => {
 		const [m] = await db.insert(material).values({ name: 'Filterset', bestand: 0 }).returning();
 		const a = await aufgabe_neu((await geraet_neu()).id, { startAm: '2020-01-01', materialId: m.id, materialMenge: 1 });
 		const lies = async () => (await rufen('GET', '/api/v1/material', { token })).daten.material[0];
-		expect(await lies()).toMatchObject({ name: 'Filterset', bestand: 0, fehlt: 1 });
+		expect(await lies()).toMatchObject({ name: 'Filterset', bestand: 0, fehlt: 1, fehlt_insgesamt: 1 });
 		const b = (await rufen('POST', `/api/v1/material/${m.id}/bestellen`, { token })).daten.bestellung_id;
-		expect(await lies()).toMatchObject({ fehlt: 0, unterwegs: [{ id: b, menge: 1, bestellt_am: heute() }] });
+		expect(await lies()).toMatchObject({ fehlt: 0, fehlt_insgesamt: 1, unterwegs: [{ id: b, menge: 1, bestellt_am: heute() }] });
 		expect((await rufen('POST', `/api/v1/bestellungen/${b}/angekommen`, { token })).daten).toEqual({ id: b, angekommen: true });
 		expect((await rufen('POST', `/api/v1/bestellungen/${b}/angekommen`, { token })).status).toBe(409);
 		expect((await rufen('POST', '/api/v1/bestellungen/999/angekommen', { token })).status).toBe(404);
-		expect(await lies()).toMatchObject({ bestand: 1, unterwegs: [] });
+		expect(await lies()).toMatchObject({ bestand: 1, fehlt_insgesamt: 0, unterwegs: [] });
 		expect((await rufen('POST', `/api/v1/aufgaben/${a.id}/erledigen`, { token, body: {} })).daten.material).toContain('abgezogen');
 		expect((await rufen('PATCH', `/api/v1/material/${m.id}`, { token, body: { bestand: 5 } })).daten).toEqual({ id: m.id, name: 'Filterset', bestand: 5 });
 		expect((await rufen('PATCH', `/api/v1/material/${m.id}`, { token, body: { bestand: 1.5 } })).status).toBe(400);
@@ -295,4 +299,105 @@ it('ein Fehler im Inneren verrät nichts nach außen', async () => {
 	})({ request: new Request('http://x.test/'), url: new URL('http://x.test/') } as never);
 	expect([r.status, (await r.text()).includes('geheim'), log.mock.calls.length]).toEqual([500, false, 1]);
 	log.mockRestore();
+});
+
+describe('Freigaben der Home-Assistant-Integration', () => {
+	it('schützt Notizen auch bei Kalender, Übersicht, Einzelabfrage und Aktionen', async () => {
+		const a = await aufgabe_neu((await geraet_neu()).id, { startAm: heute(), notiz: 'Vertraulicher Hinweis' });
+		const kopf = { 'X-Pleje-Client': 'home-assistant' };
+		for (const pfad of ['heute', 'aufgaben', 'geraete', 'aufgaben/' + a.id, 'kalender']) {
+			const r = await rufen('GET', '/api/v1/' + pfad, { token, kopf });
+			expect(r.status).toBe(200);
+			expect(JSON.stringify(r.daten)).not.toContain('Vertraulicher Hinweis');
+		}
+		const r = await rufen('POST', '/api/v1/aufgaben/' + a.id + '/verschieben', { token, kopf, body: { bis: plus(heute(), 2, 'tage') } });
+		expect(r.status).toBe(200);
+		expect(r.daten.aufgabe.notiz).toBeNull();
+	});
+	it('sendet ohne Freigabe weder Personen noch Kosten oder Notizen, auch über den Ereigniskanal', async () => {
+		const a = await aufgabe_neu((await geraet_neu()).id);
+		const kopf = { 'X-Pleje-Client': 'home-assistant' };
+		const strom = (await rufen('GET', '/api/v1/ereignisse', { token, kopf })).antwort.body!.pipeThrough(new TextDecoderStream()).getReader();
+		try {
+			await strom.read();
+			await rufen('POST', '/api/v1/aufgaben/' + a.id + '/erledigen', { token, body: { notiz: 'Privat', kosten: 21.25 } });
+			expect((await strom.read()).value).toContain('"wer":null');
+			expect((await rufen('GET','/api/v1/erledigt',{token, kopf})).daten.eintraege[0]).toMatchObject({ kosten: null, notiz: null, wer: null });
+			expect(JSON.stringify((await rufen('GET','/api/v1/kalender',{token, kopf})).daten)).not.toContain('Privat');
+		} finally { await strom.cancel(); }
+	});
+});
+
+it('die Freigaben gelten je Schlüssel und unabhängig voneinander, auch nach Entzug und bei offenem Ereigniskanal', async () => {
+	const a = await aufgabe_neu((await geraet_neu()).id, { notiz: 'Filter F7' });
+	await rufen('POST', '/api/v1/aufgaben/' + a.id + '/erledigen', { token, body: { notiz: 'Nicht weitergeben', kosten: 12.35 } });
+	const s = await schluessel_anlegen({ name: 'Leser', bereich: 'lesen', haFreigaben: { namen: false, kosten: false, notizen: false } });
+	const eintrag = async (wer: string) => (await rufen('GET', '/api/v1/erledigt', { token: wer })).daten.eintraege[0];
+	const alle = { notiz: 'Nicht weitergeben', kosten: 12.35, wer: 'Werkstatt' };
+	expect(await eintrag(s.klartext)).toMatchObject({ notiz: null, kosten: null, wer: null });
+	for (const feld of ['namen', 'kosten', 'notizen']) {
+		const f = { namen: feld === 'namen', kosten: feld === 'kosten', notizen: feld === 'notizen' };
+		expect(await ha_freigaben_setzen(s.id, false, f)).toBe(true);
+		expect(await eintrag(s.klartext)).toMatchObject({ notiz: f.notizen ? alle.notiz : null, kosten: f.kosten ? alle.kosten : null, wer: f.namen ? alle.wer : null });
+	}
+	const strom = (await rufen('GET', '/api/v1/ereignisse', { token: s.klartext })).antwort.body!.getReader();
+	await strom.read();
+	expect(await ha_freigaben_setzen(s.id, false, { namen: false, kosten: false, notizen: false })).toBe(true);
+	expect((await strom.read()).done).toBe(true);
+	expect(await eintrag(s.klartext)).toMatchObject({ notiz: null, kosten: null, wer: null });
+	expect(await eintrag(token)).toMatchObject(alle);
+	expect((await rufen('POST', '/api/v1/aufgaben/' + a.id + '/erledigen', { token: s.klartext })).status).toBe(403);
+	const partner = await schluessel_anlegen({ name: 'Vink', fuer: 'vink' });
+	expect(await ha_freigaben_setzen(partner.id, true, { namen: true, kosten: true, notizen: true })).toBe(false);
+	await schluessel_widerrufen(s.id);
+	expect(await ha_freigaben_setzen(s.id, true, { namen: true, kosten: true, notizen: true })).toBe(false);
+});
+
+it('das vermittelte Lesekonto empfängt die Vorhersage als Abo und meldet den Verbindungsstand', async () => {
+	const { ws, rufe } = welt();
+	const [s] = await schluessel_liste();
+	const stand = async () => (await rufen('GET', '/api/v1/heute', { token })).daten.ha_verbunden;
+	expect(await stand()).toBe(false);
+	await db.insert(zugang).values({ dienst: 'ha', url: HA, schluessel: TOKEN, ueberId: s.id });
+	expect(await ha_vorhersage('weather.home')).toEqual([{ datetime: '2027-01-03T11:00:00Z', templow: -2 }]);
+	expect(ws.fragen).toContain('weather/subscribe_forecast');
+	expect(rufe.some((r) => r.method === 'POST')).toBe(false);
+	expect(await stand()).toBe(true);
+});
+
+it('eine Änderung der Freigaben unterbricht nur den betroffenen Zugang', async () => {
+	const s = await schluessel_anlegen({ name: 'Leser' });
+	const strom = (await rufen('GET', '/api/v1/ereignisse', { token })).antwort.body!.getReader();
+	try {
+		await strom.read();
+		await ha_freigaben_setzen(s.id, false, { namen: false, kosten: false, notizen: false });
+		const a = await aufgabe_neu((await geraet_neu()).id);
+		await rufen('POST', '/api/v1/aufgaben/' + a.id + '/erledigen', { token, body: {} });
+		expect((await strom.read()).done).toBe(false);
+	} finally {
+		await strom.cancel();
+	}
+});
+
+it('das Lesekonto meldet auch mit einer früheren Freigabe keine Batteriewechsel zurück', async () => {
+	welt();
+	const [s] = await schluessel_liste();
+	await einstellung_setzen('batterien_melden', 'an');
+	await ha.sichern({ url: HA, schluessel: TOKEN }, { ueber: s.id });
+	expect(await batterien_melden()).toBe(false);
+	expect(await ha_optionen()).toMatchObject({ lesekonto: true, batterien_melden: false });
+	await expect(ha_option_setzen('batterien_melden', 'an')).rejects.toThrow('Lesekonto');
+});
+
+it('der Widerruf in Pleje trennt nur die über genau diesen Schlüssel eingerichtete Rückverbindung', async () => {
+	welt();
+	const [s] = await schluessel_liste();
+	const anderer = await schluessel_anlegen({ name: 'Anderer' });
+	await ha.sichern({ url: HA, schluessel: TOKEN }, { ueber: s.id });
+	await ha.verbinden({ url: HA, schluessel: null });
+	expect((await ha.zeile())?.ueberId).toBe(s.id);
+	await schluessel_widerrufen(anderer.id);
+	expect(await ha.bereit()).toBe(true);
+	await schluessel_widerrufen(s.id);
+	expect(await ha.bereit()).toBe(false);
 });

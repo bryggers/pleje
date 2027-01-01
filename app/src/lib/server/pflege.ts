@@ -17,7 +17,7 @@ import { HA_SCHREIBEN } from '$app/env/private';
 import { einstellung_lesen } from './einstellung';
 import { EingabeFehler } from './fehler';
 import { geaendert, melden } from './ereignisse';
-import { ha, ha_dienst, batterie_ziel } from './ha';
+import { ha, ha_dienst, ha_lesekonto, batterie_ziel } from './ha';
 import { vergessen } from './abruf';
 import { auf_die_liste, buchung_zuruecknehmen, einkaufsliste, entnehmen, styr, zellvorrat } from './styr';
 import { HAND_NACH_SPRUNG_TAGE, SPRUNG_NACH_HAND_TAGE } from './sprung';
@@ -976,7 +976,7 @@ export async function fehlende_auf_die_liste(): Promise<{ typ: string; menge: nu
 /** Meldet Pleje Batteriewechsel an Battery Notes zurück? Einstellung, sonst HA_SCHREIBEN. */
 export async function batterien_melden(): Promise<boolean> {
 	const e = await einstellung_lesen('batterien_melden');
-	return e === null ? HA_SCHREIBEN : e === 'an';
+	return (e === null ? HA_SCHREIBEN : e === 'an') && !(await ha_lesekonto());
 }
 
 /** So weit zurück übernimmt Pleje Wechsel aus Battery Notes (beim ersten Lauf nicht die ganze Geschichte). */

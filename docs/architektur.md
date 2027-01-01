@@ -27,7 +27,7 @@ für Vink.
 | `material`, `bestellung` | Verbrauchsmaterial mit Bestand (leer = nicht gezählt), auf Wunsch mit dem Zähler eines Geräts; was unterwegs ist oder schon ankam |
 | `batteriewechsel`, `batterie_stand` | eigene Wechsel je Gerät aus Home Assistant; was jedes zuletzt gemeldet hat und woher das kam |
 | `zugang` | Adresse und Schlüssel von Home Assistant, Styr, Vink, und wer verbunden hat. Eine Zeile je Dienst |
-| `api_schluessel` | Schlüssel für `/api/v1/`, nur als Hash. `fuer` = vom Verbund ausgestellt; `angelegt_von`, `ueber_id` = Herkunft |
+| `api_schluessel` | Schlüssel für `/api/v1/`, nur als Hash. `ha_freigaben` steuert Namen, Kosten und Notizen je Zugang. `fuer` = vom Verbund ausgestellt; `angelegt_von`, `ueber_id` = Herkunft |
 | `einstellung`, `haushalt` | einzelne Einstellungen; Kennung der Instanz |
 | `push_anmeldung`, `versand` | Geräte für Mitteilungen, je Gerät `woche` und `abend`, und was schon hinausging |
 
@@ -196,6 +196,12 @@ steht die Aufgabe auf „unbekannt“; keine Seite scheitert daran.
 
 Pleje liest die ganze Zustandsliste (`/api/states`), nicht `/api/template`: Das
 verlangt in Home Assistant einen Administrator, und Pleje soll ohne auskommen.
+
+Die Integration richtet auf Wunsch ein Lesekonto ein. Die Verbindung trägt die
+Kennung des vermittelnden Schlüssels in `zugang.ueber_id`. Pleje abonniert
+die Tagesvorhersage mit `weather/subscribe_forecast` über `ha_socket.ts`
+und sendet über dieses Konto keine Änderungen an Battery Notes. Widerruft
+jemand den Schlüssel, entfernt dieselbe Transaktion den vermittelten Token.
 
 ### Geräte übernehmen
 

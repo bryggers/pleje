@@ -50,3 +50,21 @@ it('Zeitstempel steigen, und jede Datei steht im Verzeichnis', () => {
 	for (let i = 1; i < entries.length; i++) expect(entries[i].when, entries[i].tag).toBeGreaterThan(entries[i - 1].when);
 	expect(readdirSync('drizzle').filter((d) => d.endsWith('.sql')).map((d) => d.slice(0, -4)).sort()).toEqual(entries.map((e) => e.tag).sort());
 });
+
+it('0024 schützt vorhandene Home-Assistant-Zugänge und erhält die Rechte und andere API-Schlüssel', async () => {
+	const pg = new PGlite();
+	try {
+		for (const e of entries.filter((e) => e.idx < 24)) await einspielen(pg, e.tag);
+		await pg.exec(`insert into api_schluessel (name, hash, anfang, bereich) values
+			('Home Assistant', 'a', 'a', 'haushalt'), ('Home Assistant (App)', 'b', 'b', 'lesen'), ('Extern', 'c', 'c', 'lesen')`);
+		await einspielen(pg, entries[24].tag);
+		const privat = { namen: false, kosten: false, notizen: false };
+		expect((await pg.query('select bereich, ha_freigaben from api_schluessel order by hash')).rows).toEqual([
+			{ bereich: 'haushalt', ha_freigaben: privat },
+			{ bereich: 'lesen', ha_freigaben: privat },
+			{ bereich: 'lesen', ha_freigaben: null }
+		]);
+	} finally {
+		await pg.close();
+	}
+});

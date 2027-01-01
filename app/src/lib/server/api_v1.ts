@@ -3,6 +3,7 @@
  * Form, Eingaben prüfen, und wie Aufgaben, Batterien und Material nach
  * außen aussehen. Einlass und Schlüsselbereich prüft hooks.server.ts.
  */
+import type { Freigaben } from '#lib/ha_freigaben';
 import { json, type RequestEvent } from '@sveltejs/kit';
 import { NACH_NUTZUNG, heute, ist_tag, type Faelligkeit } from '#lib/faellig';
 import { schritte } from '#lib/anleitung';
@@ -79,7 +80,7 @@ export function zahl_aus(url: URL, name: string, standard: number, min: number, 
 
 export const faelligkeit_json = (f: Faelligkeit) => ({ stand: f.stand, faellig_am: f.faellig_am, tage: f.tage, text: schlicht(f.rechts) });
 
-export const aufgabe_json = (a: AufgabeMitStand) => ({
+export const aufgabe_json = (a: AufgabeMitStand, f: Freigaben | undefined) => ({
 	id: a.id,
 	titel: a.titel,
 	art: a.art,
@@ -92,7 +93,7 @@ export const aufgabe_json = (a: AufgabeMitStand) => ({
 	...(a.art === 'kalender' ? { termin: a.faellig.termin ?? null } : {}),
 	letzte: a.letzte,
 	verschoben: a.faellig.verschoben ?? false,
-	notiz: a.notiz,
+	notiz: !f || f.notizen ? a.notiz : null,
 	material: a.material
 		? {
 				id: a.material.id,
@@ -135,13 +136,14 @@ export const material_json = (p: Posten) => ({
 	erinnern_ab: p.erinnern_ab,
 	auf_der_liste: p.auf_der_liste,
 	fehlt: p.fehlt,
+	fehlt_insgesamt: p.fehlt_insgesamt,
 	unterwegs: p.unterwegs,
 	aufgaben: p.aufgaben,
 	teilenummer: p.teilenummer,
 	url: p.url
 });
 
-export const verlauf_json = (e: VerlaufEintrag) => ({
+export const verlauf_json = (e: VerlaufEintrag, f: Freigaben | undefined) => ({
 	id: e.id,
 	art: e.art,
 	aufgabe_id: e.aufgabe_id,
@@ -149,8 +151,8 @@ export const verlauf_json = (e: VerlaufEintrag) => ({
 	titel: e.titel,
 	geraet: e.neben,
 	geraet_id: e.geraet_id,
-	notiz: e.notiz,
-	kosten: e.kosten_cent === null ? null : e.kosten_cent / 100,
+	notiz: !f || f.notizen ? e.notiz : null,
+	kosten: (f && !f.kosten) || e.kosten_cent === null ? null : e.kosten_cent / 100,
 	quelle: e.quelle,
-	wer: e.wer
+	wer: !f || f.namen ? e.wer : null
 });

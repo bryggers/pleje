@@ -8,7 +8,7 @@ Drei Wege. Alle bringen ihre Datenbank mit.
 | Docker Compose | eigener Server, amd64 oder arm64 |
 | Docker mit Tailscale | HTTPS ohne offenen Port: [docker/beispiele/tailscale/](../docker/beispiele/tailscale/LIESMICH.md) |
 
-Läuft Pleje schon in Docker, kannst du [Home Assistant über die Integration verbinden](verbindungen.md#über-home-assistant). Alle Daten bleiben in Pleje.
+Läuft Pleje schon in Docker, kannst du [Home Assistant über die Integration verbinden](verbindungen.md#über-home-assistant). Du wählst in Pleje, welche zusätzlichen Angaben Home Assistant bekommt.
 
 ## Docker Compose
 
@@ -406,13 +406,14 @@ schaltet jede Person unter der neuen Adresse wieder ein. Umgekehrt geht es nicht
    [lädst du dich auf dem Server selbst ein](#niemand-kommt-mehr-hinein).
 5. In Home Assistant unter **Einstellungen › Geräte & Dienste › Pleje** im Menü ⋮ **Neu
    konfigurieren** wählen und die neue Adresse und einen neuen Schlüssel eintragen. Den
-   legst du in Pleje unter **Einstellungen › Schlüssel** an, mit **Darf: alles**.
+   legst du in Pleje unter **Einstellungen › Schlüssel** an. Wähle **nur lesen**
+   für die Anzeige oder **alles**, wenn du auch Aufgaben abhaken oder Verbindungen einrichten möchtest.
    Entitäten und Automationen bleiben. Danach die App deinstallieren. Nur angehalten startet
    sie mit dem nächsten Neustart wieder, und die Integration wechselt zu ihr zurück. Neue
    Fassungen der Integration holst du ab jetzt im Marketplace.
-6. Unter **Konfigurieren** verbindet dieselbe Integration Pleje wieder mit Home Assistant
-   und, wenn du dort **Pleje und Styr miteinander verbinden** einschaltest, mit Styr. Als
-   App brauchte Pleje das nicht.
+6. Soll Pleje wieder Messwerte bekommen, erlaube **Änderungen in Pleje**. Schalte
+   unter **Konfigurieren** das Lesekonto für Home Assistant ein. Die Verbindung
+   zu Styr kannst du dort getrennt wählen. [So funktionieren die Freigaben](verbindungen.md#über-home-assistant).
 7. Läuft alles, löschst du `Backup.tar` und `pleje.dump`, auch das Backup unter deinen
    Downloads. Darin stehen Schlüssel, und verschlüsselt ist es dort nicht mehr.
 

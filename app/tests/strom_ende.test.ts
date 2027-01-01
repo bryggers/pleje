@@ -32,7 +32,7 @@ it.each<[string, (anna: Benutzer, ben: Benutzer, sitzung: string) => Promise<unk
 	const anna = await erstes_konto_anlegen({ anzeigename: 'Anna', benutzername: 'anna', passwort: 'ein langes Passwort' });
 	const ben = await konto_mit_einladung((await einladung_anlegen(anna.id)).token, { anzeigename: 'Ben', benutzername: 'ben', passwort: 'noch ein Passwort' });
 	const { id } = await sitzung_anlegen(ben.id);
-	const leser = ((await strom({ request: new Request('https://pleje.test/') } as never)) as Response).body!.getReader();
+	const leser = ((await strom({ locals: { benutzer: ben }, request: new Request('https://pleje.test/') } as never)) as Response).body!.getReader();
 	expect((await leser.read()).done).toBe(false);
 	await tun(anna, ben, id);
 	const zu = async () => { while (!(await leser.read()).done); return 'zu'; };
