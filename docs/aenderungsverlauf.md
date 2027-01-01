@@ -2,6 +2,8 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2027-01-01: **0.5.7 · Home Assistant ohne Schlüsselkopie verbinden.** Öffne **Einstellungen › Home Assistant › Integration einrichten**. Gib in Home Assistant die Adresse von Pleje ein und lass das Schlüsselfeld leer. Vergleiche die sechsstellige Zahl in beiden Apps und bestätige den Zugriff.
+
 - 2026-12-31: **0.5.6 · Styr und Vink nach dem Trennen wiederfinden.** Trennst du die Verbindung in Styr oder Vink, bietet Pleje die App unter **Gefunden** wieder an. Die Einstellungen können dabei offen bleiben.
   - Startet die andere App später, öffne die Einstellungen erneut, sobald beide Apps laufen. Pleje sucht dann sofort wieder.
   - Bei API-Anfragen lehnt Pleje einen fehlerhaft übermittelten Schlüssel auch dann ab, wenn du im Browser angemeldet bist.
