@@ -108,24 +108,26 @@ das Schlüsselfeld leer lassen.
 
 ## Über Home Assistant
 
-Mit der [Integration für Home Assistant](https://github.com/bryggers/pleje-homeassistant)
-richtest du alles in einem Schritt ein:
+Läuft Pleje in Docker, bleibt es dort. Öffne in Pleje **Einstellungen ›
+Home Assistant › Integration einrichten** oder gehe direkt zu
+[Pleje im Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=bryggers&repository=pleje-homeassistant&category=integration).
 
-1. In Pleje unter **Verbindungen › Schlüssel** einen Schlüssel „Home Assistant“
-   anlegen, der **alles** darf. Den Schlüssel kopieren, dazu die direkte Adresse
-   von Pleje, nicht eine interne wie `pleje:3000`.
-2. In Home Assistant unter **Einstellungen › Geräte & Dienste › Integration
-   hinzufügen** die Integration **Pleje** wählen und beides einsetzen.
-3. Im nächsten Schritt das Häkchen bei **Pleje darf … aus Home Assistant lesen**
-   lassen. Home Assistant legt dafür einen eigenen Benutzer ohne
-   Administratorrechte an.
-4. Ist die Integration von Styr auch da, steht darunter **Pleje und Styr
-   miteinander verbinden**.
+1. Installiere die Integration. Falls die Einrichtung nicht von selbst startet,
+   öffne **Einstellungen › Geräte & Dienste › Integration hinzufügen › Pleje**.
+2. Gib die Adresse ein, unter der Home Assistant Pleje erreicht. Lass den
+   Schlüssel leer und öffne den Link neben der Zahl.
+3. Vergleiche beide Zahlen. Stimmen sie überein, tippe in Pleje auf
+   **Erlauben** und bestätige in Home Assistant. Die Zahl gilt fünf Minuten.
+4. Lass **Pleje darf … aus Home Assistant lesen** ausgewählt, wenn du zum
+   Beispiel Batteriestände sehen möchtest. Home Assistant legt dafür einen
+   Benutzer ohne Administratorrechte an. Ist Styr eingerichtet, kannst du
+   beide Apps gleich verbinden.
 
-Läuft Pleje als App in Home Assistant, entfallen die Schritte 1 bis 3: Die App
-wird gefunden, du bestätigst nur.
+Bei älteren Versionen legst du unter **Einstellungen › Schlüssel** einen
+Schlüssel für Home Assistant an, der **alles** darf. Dort kannst du auch
+den automatisch angelegten Schlüssel wieder löschen.
 
-Was die Integration kann, steht in ihrem README.
+Läuft Pleje als App in Home Assistant, bestätige einfach die gefundene Integration.
 
 ## Home Assistant ohne Integration
 

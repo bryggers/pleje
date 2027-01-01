@@ -8,6 +8,8 @@ Drei Wege. Alle bringen ihre Datenbank mit.
 | Docker Compose | eigener Server, amd64 oder arm64 |
 | Docker mit Tailscale | HTTPS ohne offenen Port: [docker/beispiele/tailscale/](../docker/beispiele/tailscale/LIESMICH.md) |
 
+Läuft Pleje schon in Docker, kannst du [Home Assistant über die Integration verbinden](verbindungen.md#über-home-assistant). Alle Daten bleiben in Pleje.
+
 ## Docker Compose
 
 Du brauchst ein Linux mit 64 Bit, Docker Engine ab 24 und Compose ab 2.20.

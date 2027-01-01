@@ -14,6 +14,7 @@
 	import Schalter from './Schalter.svelte';
 	import { aktion, kam_an } from '#lib/aktion';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
+	import { pfad } from '#lib/pfad';
 	import { nach_safari } from '#lib/nach_safari';
 	import { gelesen, nachfragen } from '#lib/tippen';
 	import { adresse_glatt, host_glatt, im_browser_erreichbar, type Dienst } from '#lib/zugang';
@@ -121,6 +122,11 @@
 		<p class="blatt-fussnote">Pleje läuft als App in Home Assistant und ist von selbst verbunden. Hier gibt es nichts einzutragen.</p>
 		{#if offen}<HaOptionen />{/if}
 	{:else}
+	{#if dienst === 'ha'}
+		<a class="blatt-zeile" href={pfad('/home-assistant')} data-sveltekit-reload>Integration einrichten</a>
+		<p class="blatt-fussnote">Vergleiche die Zahl in beiden Apps. Die Integration kann den Zugang für Pleje anlegen.</p>
+		<h3 class="blatt-kopf">Mit eigenem Token</h3>
+	{/if}
 	<form id="verbindung-{dienst}" onsubmit={verbinden} oninput={() => (fehler = null)} novalidate>
 		<div class="blatt-karte">
 			<label class="blatt-zeile">

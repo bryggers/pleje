@@ -16,8 +16,8 @@ Schlüssel**; Pleje speichert nur den SHA-256 und zeigt den Schlüssel einmal.
 | `lesen` | nur `GET`, auch `/metrics` |
 | `klopfen` | nur, sich zu verbinden, fünf Minuten lang. Entsteht beim [Anklopfen](#anklopfen), nicht von Hand |
 
-- Ohne gültigen Schlüssel **401**, mit zu wenig Rechten **403**. Nur
-  [Anklopfen](#anklopfen) geht ohne.
+- Ohne gültigen Schlüssel **401**, mit zu wenig Rechten **403**. Ausnahmen sind
+  [Anklopfen](#anklopfen) und [Home Assistant verbinden](#home-assistant-verbinden).
 - Ein Schlüssel öffnet nur `/api/` und `/metrics`, keine Seite. Eine angemeldete
   Sitzung darf `/api/v1/` ebenfalls benutzen, `/metrics` nicht.
 - Falsche Eingaben **400**, Unbekanntes **404**, „geht gerade nicht“ **409**.
@@ -179,6 +179,21 @@ Was ein Schlüssel hier darf:
 - **`GET /api/v1/verbund`** → `{ "home_assistant": { "stand", "url", "gegenseitig", "fest" }, "styr": {…, "instanz_id" }, "vink": {…, "instanz_id", "melden": true } }`; `stand` ist `verbunden`, `aus` oder `fehler`. `instanz_id` sagt, welche Installation dort gerade antwortet. Daran und an `stand` sehen Styr und Vink, ob Pleje sie noch kennt und erreicht. `fest` ist auch bei einem Ausfall wahr, wenn der Supervisor die Verbindung verwaltet.
 - **`DELETE /api/v1/verbund/{app}`** trennt. Mit der Kopfzeile `x-instanz` nennt die App ihre Kennung: Ist Pleje mit einer anderen Installation verbunden, bleibt diese Verbindung stehen. Pleje trennt erst bei sich und sagt dann der anderen App Bescheid, außer der Aufruf kam mit deren eigenem Schlüssel. Ist der inzwischen abgelöst, galt das Trennen der Verbindung davor und ändert nichts.
 - `instanz_id` und `fest` in `GET /api/v1/verbund` und die Kopfzeile `x-instanz` kennt Pleje ab 0.5.0.
+
+## Home Assistant verbinden
+
+`POST /api/v1/home-assistant` nimmt JSON ohne Anmeldung an.
+Mit `{"action":"start","app":"pleje"}` erhält die Integration eine sechsstellige
+Zahl (`user_code`), einen geheimen `device_code` und die Frist `expires_in` in
+Sekunden. Nur die Zahl steht im Link `/home-assistant?code=123456`.
+Den Zugriff bestätigt die angemeldete Person in der App.
+
+Mit `{"action":"redeem","app":"pleje","device_code":"…"}` erhält die Integration
+einmalig `api_key` für den Bereich `haushalt`. Bis zur Freigabe antwortet die
+App mit 202. Bei fehlender Berechtigung oder vollem Schlüsselspeicher gilt 409,
+bei Ablehnung, Ablauf oder erneutem Abruf 410 und bei zu vielen Starts 429.
+Offene Anfragen verfallen nach fünf Minuten und bei einem Neustart.
+Verwende HTTPS oder ein vertrautes privates Netz.
 
 ## Anklopfen
 

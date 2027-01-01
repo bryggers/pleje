@@ -104,6 +104,7 @@ const offen = [
 	'/gesundheit',
 	// Styr und Vink von nebenan (lib/server/klopfen.ts).
 	'/api/v1/anklopfen',
+	'/api/v1/home-assistant',
 	// Prüft seinen eigenen Schlüssel.
 	'/ha/ueberblick',
 	'/manifest.webmanifest',

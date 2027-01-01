@@ -273,7 +273,7 @@
 		{/if}
 		<li>
 			<button class="zeile" type="button" onclick={() => (schluessel_offen = true)}>
-				<span class="inhalt"><span class="haupt">Schlüssel</span><span class="neben">für die Integration in Home Assistant und eigene Skripte</span></span>
+				<span class="inhalt"><span class="haupt">Schlüssel</span><span class="neben">für eigene Skripte und ältere Integrationen</span></span>
 				<span class="wert">{data.schluessel.filter((s) => !s.fuer).length || 'keine'}</span>
 				<span class="winkel"><Symbol name="winkel-rechts" groesse="1em" /></span>
 			</button>
