@@ -68,6 +68,12 @@ es zurück. Ist alles abgehakt, schließt es sich von selbst.
 verschluckt hat, „Ansehen“ führt hin. Von selbst springt Pleje nicht: Angetippt und
 weggewischt sieht für die App gleich aus ([architektur.md](architektur.md), „Mitteilungen“).
 
+## Suche
+
+Tab und ⌘F oder Strg+F zeigen den Fokusring um das Suchfeld. Ist ein Blatt offen,
+sucht die Tastenkombination nur dort. Gibt es kein Suchfeld, bleibt sie beim Browser.
+Ein Tipp oder Klick lässt den Ring weg. Auch / führt in die Gerätesuche.
+
 ## Gesten
 
 - Aufgabe nach links wischen: heute erledigt, Hinweis mit Rückgängig. Bis der Server
@@ -142,6 +148,8 @@ Was man dabei leicht wieder kaputtmacht:
 - **Nach dem Warten** nichts mehr aus den Daten der Seite lesen: Sie gehören dann vielleicht schon zu einer anderen.
 - **Startbilder** im Kopf der Seite ohne `device-height` ([WebKit 326500](https://bugs.webkit.org/show_bug.cgi?id=326500)).
 
+Bei „Bewegung reduzieren“ bleiben die Leiste und ihre Zeichen auch beim Rollen und Drücken gleich groß.
+
 ## Titel
 
 In den Bereichen steht der große Titel auf der Höhe des Profilbilds, auf Unterseiten unter „‹ …“
@@ -167,7 +175,16 @@ Knöpfe, steht er darunter.
 ## Farbe
 
 Akzent Pflaume wie das Symbol, fest: hell `#6E3B7E` (8,1:1 auf Weiß), dunkel
-`#C49AD6` (7,3:1 auf `#1C1C1E`), als Fläche dunkel `#7D4A8E`. Arten der
+`#C49AD6` (7,2:1 auf `#1C1C1E`). Der Hauptknopf trägt `--akzent-voll` und
+`--text-auf-voll`, im Dunkeln Weiß auf `#7D4A8E`. Bei erhöhtem Kontrast im
+Dunkeln ist die Schrift dunkel auf hellem Grund. Ruhende Knöpfe und der
+Platzhalter der Suche nutzen `--text-zweit` auf `--ruhend` (hell 4,72:1, dunkel 4,86:1).
+
+Beim Wischen steht „Erledigt“ oder „Gewechselt“ in Weiß auf `--erledigt`
+(`#237E37`, 5,11:1). Der Batteriebalken zeigt den Stand mit `--schwere-behoben`,
+`--schwere-warnung` oder `--schwere-kritisch`.
+
+Arten der
 Geräte als farbige Quadrate wie in den iOS-Einstellungen
 (`lib/arten.ts`, `ArtSymbol.svelte`). Überfällig rot, diese Woche
 orange, immer mit Text („seit 6 Tagen“), nie Farbe allein.

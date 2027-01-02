@@ -198,7 +198,7 @@
 	}
 
 	.zerstoerend {
-		color: var(--signal-leer);
+		color: var(--schwere-kritisch);
 	}
 
 	.abbrechen {

@@ -27,6 +27,7 @@
 	import { nach_tipp_sehen } from '#lib/angetippt';
 	import { aufgesetzt, doppelklick, gehalten } from '#lib/doppelklick';
 	import { nicht_oeffnen } from '#lib/fallen';
+	import { suchziel } from '#lib/eingabe';
 	import { fokus_bewahren } from '#lib/fokus';
 	import { nur_gemeintes } from '#lib/gemeint';
 	import { hinweis_zeigen } from '#lib/hinweis.svelte';
@@ -274,13 +275,22 @@
 	/*
 	 * Am Mac und am iPad mit Tastatur: 1 bis 4 und ⌘1 bis ⌘4 wechseln die
 	 * Bereiche (⌘ wie in Styr), / springt in die Suche der Geräte, ⌘F in
-	 * die Suche der Seite, wo es eine gibt (sonst
+	 * die Suche im Blatt oder auf der Seite (sonst
 	 * bleibt es die Suche des Browsers). ctrl ⌘ S blendet die
 	 * Seitenleiste ein und aus.
 	 */
 	function taste(e: KeyboardEvent) {
 		// „/“ liegt auf einer deutschen Tastatur auf ⇧7.
 		if (e.altKey || (e.shiftKey && e.key !== '/') || e.defaultPrevented || ohne_leiste) return;
+		if (e.metaKey !== e.ctrlKey && e.key.toLowerCase() === 'f') {
+			const feld = suchziel(!page.state.einstellungen);
+			if (!feld) return;
+			e.preventDefault();
+			document.documentElement.classList.remove('zeiger');
+			feld.focus();
+			feld.select();
+			return;
+		}
 		if (document.querySelector('dialog[open]') || page.state.einstellungen) return;
 		if (e.metaKey && e.ctrlKey) {
 			if (e.key.toLowerCase() === 's' && breit()) {
@@ -294,12 +304,6 @@
 			if (i >= 0) {
 				e.preventDefault();
 				void goto(pfad(TABS[i].href));
-			} else if (e.key.toLowerCase() === 'f') {
-				const feld = document.querySelector<HTMLInputElement>('main input[type="search"]');
-				if (!feld) return;
-				e.preventDefault();
-				feld.focus();
-				feld.select();
 			}
 			return;
 		}
@@ -311,6 +315,7 @@
 			void goto(pfad(TABS[i].href));
 		} else if (e.key === '/') {
 			e.preventDefault();
+			document.documentElement.classList.remove('zeiger');
 			const suchen = () => document.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
 			if (ort === '/geraete') suchen();
 			else void goto(pfad('/geraete')).then(suchen);
@@ -627,8 +632,10 @@
 			outline-offset: -2px;
 		}
 
-		.tabs a:active .symbol {
-			transform: scale(0.9);
+		@media (prefers-reduced-motion: no-preference) {
+			.tabs a:active .symbol {
+				transform: scale(0.9);
+			}
 		}
 
 		/* Ohne Wort größer, etwa wie Styr (rund 26 px). */

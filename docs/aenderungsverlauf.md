@@ -2,6 +2,8 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2027-01-02: **Suche und Knöpfe.** Tab und ⌘F zeigen, wo du suchst, auch im Blatt. Mit „Bewegung reduzieren“ bleiben die Zeichen der Leiste beim Drücken gleich groß. Hauptknöpfe tragen auch im Dunkeln kräftiges Pflaume und werden beim Warten grau. „Erledigt“ und „Gewechselt“ sind auf dunklerem Grün besser lesbar.
+
 - 2027-01-01: **0.5.8 · Freigaben für Home Assistant.** Neue Verbindungen dürfen zunächst lesen. Änderungen, Namen, Kosten und Notizen gibst du einzeln frei. Unter **Einstellungen › Schlüssel** kannst du das später ändern.
   - Die Integration zeigt heute fällige und erledigte Aufgaben, die nächste Fälligkeit, fehlendes Material, ausstehende Lieferungen, Geräte mit Wartungsbedarf und den Verbindungsstand. Sensoren je Gerät und Aufgabe gibt es auf Wunsch.
   - Assist unterscheidet heute, diese Woche und überfällig. Für Messwerte und Wetter nutzt die Integration auf Wunsch ein eigenes Lesekonto.

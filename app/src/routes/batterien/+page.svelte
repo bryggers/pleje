@@ -108,7 +108,7 @@
 	{@const neben = [zellen(b), raum(b), b.nie_gesehen ? 'hat noch nichts gemeldet' : b.still ? `seit ${seit(b.still_seit_tagen)} still` : monate(b.alter_tage)].filter(Boolean).join('\u00a0· ')}
 	<Wischzeile
 		rechts_davor={b.sensor ? { beschriftung: 'Ausblenden', vorlesen: `${b.name} ausblenden`, farbe: 'var(--stumm)', ausfuehren: () => ausblenden(b) } : null}
-		rechts={{ beschriftung: 'Gewechselt', vorlesen: `Batterie gewechselt: ${b.name}`, farbe: 'var(--signal-gut-flaeche)', ausfuehren: () => gewechselt(b) }}
+		rechts={{ beschriftung: 'Gewechselt', vorlesen: `Batterie gewechselt: ${b.name}`, farbe: 'var(--erledigt)', ausfuehren: () => gewechselt(b) }}
 	>
 		<!-- Mit `tabindex`: Ist die Zeile darüber abgehakt, bekommt diese den Fokus (lib/fokus.ts). -->
 		<div class="zeile" class:laeuft aria-busy={laeuft ? 'true' : undefined} tabindex="-1" {...EIN_SATZ}>
@@ -336,7 +336,7 @@
 
 	.balken span {
 		border-radius: 1.5px;
-		background: var(--signal-gut-flaeche);
+		background: var(--schwere-behoben);
 	}
 
 	.stand.bald {

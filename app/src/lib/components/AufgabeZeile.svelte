@@ -54,13 +54,13 @@
 	rechts_davor={{
 		beschriftung: 'Später',
 		vorlesen: `Später: ${a.titel}`,
-		farbe: '#5856d6',
+		farbe: 'var(--stumm)',
 		ausfuehren: onspaeter
 	}}
 	rechts={{
 		beschriftung: 'Erledigt',
 		vorlesen: `Heute erledigt: ${a.titel}`,
-		farbe: 'var(--signal-gut-flaeche)',
+		farbe: 'var(--erledigt)',
 		ausfuehren: () => onerledigen(true)
 	}}
 >

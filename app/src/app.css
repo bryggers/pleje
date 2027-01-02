@@ -24,7 +24,7 @@
 	   hatte (#UX-1). */
 	--text-zweit: #66666a; /* 5.7:1 auf --flaeche, 5.1:1 auf --flaeche-tief */
 	--text-dritt: #8e8e93; /* 3.5:1 – nur ab 18px oder fett */
-	--text-auf-akzent: #ffffff; /* 11.6:1 auf --akzent */
+	--text-auf-akzent: #ffffff; /* 8.1:1 auf --akzent */
 
 	/* --- Linien ------------------------------------------------------ */
 	--linie: #d1d1d6;
@@ -35,7 +35,6 @@
 	   Akzent sieht nach defektem Knopf aus statt nach "noch nichts zu
 	   tun" – und der Kontrast reicht fuer das Symbol nicht. */
 	--ruhend: #e9e9ee;
-	--ruhend-inhalt: #8e8e93;
 
 	/* --- Akzent: Pflaume (Pleje, 2026-12-20) -------------------------- */
 	/* Pflaume wie das Symbol, fest, ohne Auswahl. */
@@ -46,20 +45,6 @@
 	--akzent-voll: #6e3b7e;
 	--text-auf-voll: #ffffff;
 
-	/* --- Signale ----------------------------------------------------- */
-	/* Nie allein tragend. color.md > Inclusive color: "Avoid relying
-	   solely on color to differentiate between objects, indicate
-	   interactivity, or communicate essential information." */
-	--signal-gut: #17541f; /* 8.1:1 – genug da */
-	--signal-knapp: #8a4200; /* 6.1:1 – geht zur Neige */
-	--signal-leer: #9b1c1c; /* 7.5:1 – alle / abgelaufen */
-	--signal-gut-flaeche: #2f9e44;
-	--signal-knapp-flaeche: #e57000;
-	--signal-leer-flaeche: #d13438;
-	/* Schrift auf den Flächen, für Meldekarten (Scanner, 2026-12-06).
-	   Grau darauf war kaum lesbar. Knapp 5.4:1, leer 4.9:1. */
-	--text-auf-knapp: #1c1c1e;
-	--text-auf-leer: #ffffff;
 	/* Grund zerstörender Aktionen (Wischen → Löschen), Schrift weiß:
 	   4.9:1. Gilt auch im Dunkeln – das helle Rot der Füllstände trüge
 	   Weiß dort nur mit 2.8:1 (Issue #44). */
@@ -86,7 +71,6 @@
 	   konzentrisch (26 − 8). Klein sind nur Vorschaubilder und Symbolkästchen. */
 	--radius: 26px;
 	--radius-innen: 18px;
-	--radius-klein: 8px;
 	--radius-gross: 38px;
 	--radius-rund: 999px;
 	/* So hoch ist eine Zeile mindestens, ein Knopf über die ganze Breite auch. */
@@ -128,7 +112,6 @@
 	--hinweis: calc(1em - 1.02px);
 	--unterzeile: min(1em - 2.04px, 0.933em - 0.5px);
 	--fussnote: max(12px, min(1em - 4.08px, 0.833em - 0.2px));
-	--bildunterschrift: max(11px, min(1em - 5.1px, 0.833em - 1.2px));
 
 	color-scheme: light dark;
 	accent-color: var(--akzent);
@@ -165,7 +148,7 @@
 		--text: #f2f2f7; /* 15.0:1 auf --flaeche */
 		--text-zweit: #98989f; /* 5.9:1 auf --flaeche */
 		--text-dritt: #8e8e93; /* 5.2:1 */
-		--text-auf-akzent: #1c1c1e; /* 12.6:1 auf --akzent */
+		--text-auf-akzent: #1c1c1e; /* 7.2:1 auf --akzent */
 
 		--linie: #38383a;
 		--linie-stark: #48484a;
@@ -176,18 +159,6 @@
 		--akzent-voll: #7d4a8e; /* Weiss darauf 6.5:1 */
 
 		--ruhend: #2c2c2e;
-		--ruhend-inhalt: #8e8e93;
-
-		--signal-gut: #6fd97e;
-		--signal-knapp: #ffab4d;
-		--signal-leer: #ff6b6b;
-		/* Die Flaechen (Fuellstandsbalken) brauchen im Dunkeln mehr
-		   Helligkeit als auf Weiss, sonst verschwinden sie im Grund. */
-		--signal-gut-flaeche: #51cf66;
-		--signal-knapp-flaeche: #ff922b;
-		--signal-leer-flaeche: #ff6b6b;
-		--text-auf-knapp: #1c1c1e; /* 7.6:1 */
-		--text-auf-leer: #1c1c1e; /* 6.1:1 */
 
 		--schatten-schwebend: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
 	}
@@ -238,19 +209,11 @@
    materials.md: Glas nur auf der Bedienebene, nie im Inhalt. */
 :root {
 	--glas: rgb(255 255 255 / 0.64);
-	/* materials.md › regular: deckender, wo viel Text steht
-	   (Menüs, Blätter). */
-	--glas-dick: rgb(249 249 251 / 0.8);
 	/* Die Linse hinter dem gewählten Tab: neutral, nicht im Akzent.
 	   color.md › Liquid Glass color: Farbe sparsam, das Symbol trägt sie. */
 	--linse: rgb(118 118 128 / 0.15);
 	/* Grund der Seitenleiste ab 768 px, eine Stufe neben der Seite. */
 	--seitengrund: #e9e9ef;
-	/* Grau hinter der gewählten Zeile einer Liste, die zum Inhalt daneben
-	   führt (Rezeptspalte am iPad). focus-and-selection.md: ohne Fokus
-	   „standard text color and a gray background highlight“, den Akzent
-	   bekommt die Zeile erst, wenn die Liste den Fokus hat. */
-	--auswahl: rgb(118 118 128 / 0.2);
 	/* Lichtkante: Glanz oben, Gegenglanz unten, außen eine hauchfeine Kante. */
 	--glanz: rgb(255 255 255 / 1);
 	--glanz-leise: rgb(255 255 255 / 0.45);
@@ -275,10 +238,8 @@
 @media (prefers-color-scheme: dark) {
 	:root {
 		--glas: rgb(44 44 48 / 0.6);
-		--glas-dick: rgb(30 30 32 / 0.8);
 		--linse: rgb(255 255 255 / 0.13);
 		--seitengrund: #141416;
-		--auswahl: rgb(255 255 255 / 0.17);
 		--glanz: rgb(255 255 255 / 0.45);
 		--glanz-leise: rgb(255 255 255 / 0.1);
 		--woelbung: rgb(255 255 255 / 0.06);
@@ -451,11 +412,9 @@ a[href^='/'] img {
 	}
 }
 
-/* --- Schwere eines Alarms (Vink, 2026-12-18) --------------------- */
-/* Nie allein tragend: Jede Schwere hat dazu ihr eigenes Symbol
-   (Achteck, Dreieck, Kreis) und steht als Wort im Vorlesetext. */
+/* Zustände haben neben der Farbe immer ein Zeichen oder einen Text. */
 :root {
-	/* Stummschalten, Indigo wie der Fokus-Modus von iOS; Weiß darauf 5.6:1. */
+	--erledigt: #237e37; /* Weiß darauf 5,1:1, auch im Dunkeln. */
 	--stumm: #5856d6;
 	--schwere-kritisch: #c4161c; /* 6.0:1 auf weiss */
 	--schwere-warnung: #a14d00; /* 5.6:1 */
@@ -524,7 +483,7 @@ button {
 
 /* Unter dem Finger werden Zeilen grau (siehe dort), alle übrigen Knöpfe blasser,
    überall gleich stark. Was hier ausgenommen ist, wird selbst grau. */
-button:active:not(:disabled, .zeile, .kern, .blatt-zeile, .blatt-knopfzeile, .segmente > *, .gruppe-knoepfe > *, [role='menuitem'], [role='checkbox']),
+button:active:not(:disabled, [aria-disabled='true'], .zeile, .kern, .blatt-zeile, .blatt-knopfzeile, .segmente > *, .gruppe-knoepfe > *, [role='menuitem'], [role='checkbox']),
 a:is(.zurueck, .voll, .ton, .haupt, .neben, .knopf-voll, .mehr, .verweis):active,
 p a:active {
 	opacity: 0.6;
@@ -552,7 +511,9 @@ html.zeiger :focus-visible:not(input, textarea, select) {
 	outline: none;
 }
 
-:focus-visible {
+:focus-visible,
+html:not(.zeiger) .suchfeld:has(input:focus),
+html:not(.zeiger) .blatt-feld[enterkeyhint='search']:focus {
 	outline: 3px solid var(--akzent);
 	outline-offset: 2px;
 }
@@ -815,7 +776,7 @@ button.zeile:active,
 /* Meist ist die Antwort da, ehe man es sieht. Ohne den Aufschub blitzten alle Knöpfe der Liste kurz grau auf. */
 .kapselknopf:is(:disabled, [aria-disabled='true']) {
 	background: var(--ruhend);
-	color: var(--ruhend-inhalt);
+	color: var(--text-zweit);
 	transition:
 		background-color 0.2s 0.25s,
 		color 0.2s 0.25s;
@@ -846,7 +807,7 @@ button.zeile:active,
 }
 
 .zeile.knopf:disabled {
-	color: var(--ruhend-inhalt);
+	color: var(--text-zweit);
 }
 
 /* --- Große Schrift --------------------------------------------------------- */
@@ -1427,7 +1388,7 @@ html.einstellungen-offen body {
 	margin-bottom: var(--raum-4);
 	padding: 0 0 0 var(--raum-4);
 	border-radius: var(--radius-rund);
-	background: color-mix(in srgb, var(--text) 8%, transparent);
+	background: var(--ruhend);
 	color: var(--text-zweit);
 }
 
@@ -1466,7 +1427,7 @@ html.einstellungen-offen body {
 	padding: 0;
 	border: none;
 	background: none;
-	color: var(--text-dritt);
+	color: var(--text-zweit);
 	cursor: pointer;
 }
 
