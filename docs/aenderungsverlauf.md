@@ -2,6 +2,8 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2027-01-02: **0.5.9 · Besser lesbare Knöpfe und Suche.** Hauptknöpfe sind im Dunkeln kräftig und beim Warten grau. Ein Rahmen zeigt, wo du mit der Tastatur suchst. Die Einträge darunter beschreiben alles einzeln.
+
 - 2027-01-02: **Wischknöpfe mit der Tastatur.** Wer mit der Tastatur auf „Erledigt“ oder „Gewechselt“ springt, sieht den Knopf auch dann, wenn die Seite dafür rollen muss. Nach Escape gilt schon der erste Tipp auf die Rückfrage.
 
 - 2027-01-02: **Geräte übernehmen.** Der Knopf über der Leiste bleibt beim Rollen bis zum unteren Rand scharf.
