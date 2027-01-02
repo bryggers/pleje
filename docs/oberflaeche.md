@@ -99,7 +99,7 @@ Kopf jeder Datei:
 | `lib/haptik.ts`, `lib/eingabe.ts` | der spürbare Tipp, die Eingabetaste |
 | `lib/zeile.ts`, `lib/wo_war.ts` | die angetippte Zeile bleibt grau, jeder Bereich merkt sich zehn Minuten, wo man war |
 | `lib/nachschub.svelte.ts`, `ListenEnde.svelte` | eine lange Liste kommt beim Rollen nach. Wer zurückkommt, findet sie so lang vor, wie sie war, und Frisches holt sie in einem Zug |
-| `Formblatt.svelte`: `fragt`, `ruht`, `tippen` | nachfragen vor dem Verwerfen, „Sichern“ grau ohne Änderung, gleich mit Tastatur |
+| `Formblatt.svelte`: `fragt`, `ruht`, `tippen` | nachfragen vor dem Verwerfen, mit `fragt` auch ohne Knopf rechts, „Sichern“ grau ohne Änderung, gleich mit Tastatur |
 | `lib/fokus.ts`, `lib/ansage.ts`, `lib/vorlesen.ts` | VoiceOver: wohin der Fokus geht, wenn eine Zeile geht, was angesagt wird, eine Zeile als ein Satz |
 | `lib/auftrag.ts` | was gerade zum Server unterwegs ist. Ein Auftrag gehört keiner Seite |
 | `lib/still.ts`, `lib/nachlesen.ts` | nachladen, ohne die Seite zu riskieren |
@@ -127,7 +127,11 @@ Was man dabei leicht wieder kaputtmacht:
 - **Die Leiste steht im Dokument nach dem Inhalt,** in einer Zeile kommen die Wischknöpfe zuletzt. So liest VoiceOver
   von oben nach unten. Ab 768 px rückt `grid-area` die Leiste nach links.
 - **Namen für Felder** stehen am Feld (`aria-label`), der Text daneben ist `aria-hidden`. In Blättern macht das
-  `feldnamen` in `Formblatt.svelte` von selbst.
+  `feldnamen` in `Formblatt.svelte` von selbst. Einen Namen, den ein Feld selbst mitbringt, lässt es stehen.
+- **Der Doppeltipp auf das, was ein Blatt öffnet,** zählt 350 ms ab dem ersten Aufsetzen (`lib/dialog.ts`). Ein Tastendruck
+  dazwischen hebt ihn auf: Nach Escape gilt der erste Tipp auf die Rückfrage.
+- **Eine Wischzeile mit Fokus** schließt beim Rollen erst nach zwei Bildern: WebKit rollt den Knopf bisweilen erst danach
+  ins Bild. Unter dem Finger schließt schon die erste Bewegung der Seite.
 - **Blätter haben `overflow: clip`,** nicht `hidden`: Sonst rollt Safari den Dialog zum Knopf mit dem Fokus, während das Blatt
   noch draußen ist, und alles kommt zu hoch herein.
 - **In einem Blatt, das hereinfährt, rollt nichts** (`kommt` in `lib/lauf.ts`). Ein Rollbereich hat in WebKit eine eigene Ebene, und

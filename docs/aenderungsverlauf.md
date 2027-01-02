@@ -2,6 +2,8 @@
 
 Neue Einträge **oben** anfügen, Format: `- JJJJ-MM-TT: **Titel.** Text`
 
+- 2027-01-02: **Wischknöpfe mit der Tastatur.** Wer mit der Tastatur auf „Erledigt“ oder „Gewechselt“ springt, sieht den Knopf auch dann, wenn die Seite dafür rollen muss. Nach Escape gilt schon der erste Tipp auf die Rückfrage.
+
 - 2027-01-02: **Geräte übernehmen.** Der Knopf über der Leiste bleibt beim Rollen bis zum unteren Rand scharf.
 
 - 2027-01-02: **Pflaume im Dunkeln.** Knöpfe in der Zeile sind leicht getönt. Beim Übernehmen von Geräten wird der Knopf grau, während Pleje speichert. „Erneut versuchen“ hat auch ohne Netz die Farbe der App.
