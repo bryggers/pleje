@@ -674,6 +674,11 @@
 			pointer-events: none;
 		}
 
+		/* Der feste Knopf über der Leiste muss bis zum unteren Rand scharf bleiben. */
+		.geruest:has(:global([data-klebt-unten])) .rand-unten {
+			height: calc(var(--kapsel-unten) + var(--kapsel-hoehe) + var(--raum-3));
+		}
+
 		.rand-unten:not(.fein, .weich) {
 			background: linear-gradient(
 				to top,
