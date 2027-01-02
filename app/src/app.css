@@ -155,7 +155,7 @@
 
 		/* Helle Pflaume; als Flaeche die gesaettigte Fassung. */
 		--akzent: #c49ad6; /* 7.3:1 auf --flaeche, 5.9:1 auf --flaeche-hoch */
-		--akzent-leise: #2c2c2e; /* Akzent darauf 5.9:1 */
+		--akzent-leise: #482b50; /* Akzent darauf 5,15:1 */
 		--akzent-voll: #7d4a8e; /* Weiss darauf 6.5:1 */
 
 		--ruhend: #2c2c2e;
@@ -1409,7 +1409,8 @@ html.einstellungen-offen body {
 	appearance: none;
 }
 
-.suchfeld input::placeholder {
+.suchfeld input::placeholder,
+.blatt-feld[enterkeyhint='search']::placeholder {
 	color: var(--text-zweit);
 	opacity: 1;
 }

@@ -174,8 +174,8 @@
 		cursor: pointer;
 	}
 
-	.hauptknopf:disabled {
-		background: var(--flaeche);
+	.hauptknopf:is(:disabled, [aria-disabled='true']) {
+		background: var(--ruhend);
 		color: var(--text-zweit);
 		cursor: default;
 	}

@@ -180,6 +180,10 @@ Akzent Pflaume wie das Symbol, fest: hell `#6E3B7E` (8,1:1 auf Weiß), dunkel
 Dunkeln ist die Schrift dunkel auf hellem Grund. Ruhende Knöpfe und der
 Platzhalter der Suche nutzen `--text-zweit` auf `--ruhend` (hell 4,72:1, dunkel 4,86:1).
 
+Die Knöpfe in der Zeile tragen den Akzent auf einer leichten Tönung
+(`--akzent-leise`, im Dunkeln `#482B50`, 5,15:1). Die Seite „Keine Verbindung“
+im Service Worker enthält die Hauptknopffarben direkt, damit sie auch ohne Netz laden.
+
 Beim Wischen steht „Erledigt“ oder „Gewechselt“ in Weiß auf `--erledigt`
 (`#237E37`, 5,11:1). Der Batteriebalken zeigt den Stand mit `--schwere-behoben`,
 `--schwere-warnung` oder `--schwere-kritisch`.
