@@ -71,6 +71,7 @@
 	   konzentrisch (26 − 8). Klein sind nur Vorschaubilder und Symbolkästchen. */
 	--radius: 26px;
 	--radius-innen: 18px;
+	--radius-klein: 8px;
 	--radius-gross: 38px;
 	--radius-rund: 999px;
 	/* So hoch ist eine Zeile mindestens, ein Knopf über die ganze Breite auch. */
@@ -112,6 +113,7 @@
 	--hinweis: calc(1em - 1.02px);
 	--unterzeile: min(1em - 2.04px, 0.933em - 0.5px);
 	--fussnote: max(12px, min(1em - 4.08px, 0.833em - 0.2px));
+	--bildunterschrift: max(11px, min(1em - 5.1px, 0.833em - 1.2px));
 
 	color-scheme: light dark;
 	accent-color: var(--akzent);
@@ -415,6 +417,7 @@ a[href^='/'] img {
 /* Zustände haben neben der Farbe immer ein Zeichen oder einen Text. */
 :root {
 	--erledigt: #237e37; /* Weiß darauf 5,1:1, auch im Dunkeln. */
+	--schwere-behoben-flaeche: #2f9e44; /* Balken ohne Schrift */
 	--stumm: #5856d6;
 	--schwere-kritisch: #c4161c; /* 6.0:1 auf weiss */
 	--schwere-warnung: #a14d00; /* 5.6:1 */
@@ -430,6 +433,7 @@ a[href^='/'] img {
 		--schwere-warnung: #ffb340;
 		--schwere-info: #70b4ff;
 		--schwere-behoben: #6fd97e;
+		--schwere-behoben-flaeche: #51cf66;
 		--schwere-kritisch-leise: #3a1517;
 		--schwere-warnung-leise: #3a2810;
 	}

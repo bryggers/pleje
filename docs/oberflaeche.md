@@ -185,7 +185,7 @@ Die Knöpfe in der Zeile tragen den Akzent auf einer leichten Tönung
 im Service Worker enthält die Hauptknopffarben direkt, damit sie auch ohne Netz laden.
 
 Beim Wischen steht „Erledigt“ oder „Gewechselt“ in Weiß auf `--erledigt`
-(`#237E37`, 5,11:1). Der Batteriebalken zeigt den Stand mit `--schwere-behoben`,
+(`#237E37`, 5,11:1). Der Batteriebalken zeigt den Stand mit `--schwere-behoben-flaeche`,
 `--schwere-warnung` oder `--schwere-kritisch`.
 
 Arten der

@@ -336,7 +336,7 @@
 
 	.balken span {
 		border-radius: 1.5px;
-		background: var(--schwere-behoben);
+		background: var(--schwere-behoben-flaeche);
 	}
 
 	.stand.bald {
